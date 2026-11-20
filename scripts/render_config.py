@@ -52,7 +52,7 @@ def agents(profile: str) -> list[dict]:
                 "import_path": "agents.moca:Moca",
                 "model_name": zen,
                 "kwargs": {
-                    "version": env("MOCA_VERSION", "v0.7.12"),
+                    "version": env("MOCA_VERSION", "v0.8.3"),
                     "max_steps": env_int("MOCA_MAX_STEPS", 250),
                     # Rendered, not inherited: v0.7.2 changed moca's default
                     # permission mode to `auto`, so the protocol's yolo stance
@@ -70,7 +70,7 @@ def agents(profile: str) -> list[dict]:
                 # install + the run command and inherits everything else.
                 "import_path": "agents.opencode_v2:OpenCodeV2",
                 "model_name": zen,
-                "kwargs": {"version": env("OPENCODE_VERSION", "2.1.4")},
+                "kwargs": {"version": env("OPENCODE_VERSION", "2.3.2")},
             },
         ),
         (
@@ -78,7 +78,7 @@ def agents(profile: str) -> list[dict]:
             {
                 "name": "pi",
                 "model_name": zen,
-                "kwargs": {"version": env("PI_VERSION", "1.4.0")},
+                "kwargs": {"version": env("PI_VERSION", "1.6.0")},
             },
         ),
         (
