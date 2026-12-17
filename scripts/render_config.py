@@ -45,20 +45,33 @@ def agents(profile: str) -> list[dict]:
         return [{"name": "oracle"}, {"name": "nop"}]
     zen = env("ZEN_MODEL", "opencode-go/deepseek-v4.1-flash")
     claude = env("CLAUDE_MODEL", "anthropic/claude-sonnet-5")
+    moca_kwargs: dict = {
+        "version": env("MOCA_VERSION", "v0.9.2"),
+        "max_steps": env_int("MOCA_MAX_STEPS", 250),
+        # Rendered, not inherited: v0.7.2 changed moca's default
+        # permission mode to `auto`, so the protocol's yolo stance
+        # has to be visible in the recorded job config.
+        "mode": env("MOCA_MODE", "yolo"),
+        # Experimental tool surface (v0.9.0+): off | on. Rendered so each
+        # arm's stance is visible in the recorded job config.
+        "codemode": env("MOCA_CODEMODE", "off"),
+    }
+    # An ollama/* model is served by a LAN/cloud Ollama server that needs a
+    # baseUrl, not an API key; the window is the server's serving_context_length
+    # because a num_ctx-less Modelfile leaves moca at its 16384 assumption.
+    ollama_base_url = env("OLLAMA_BASE_URL")
+    if ollama_base_url:
+        moca_kwargs["ollama_base_url"] = ollama_base_url
+    ollama_window = env("OLLAMA_CONTEXT_WINDOW")
+    if ollama_window:
+        moca_kwargs["ollama_context_window"] = env_int("OLLAMA_CONTEXT_WINDOW", 0)
     entries: list[tuple[str, dict]] = [
         (
             "moca",
             {
                 "import_path": "agents.moca:Moca",
                 "model_name": zen,
-                "kwargs": {
-                    "version": env("MOCA_VERSION", "v0.7.12"),
-                    "max_steps": env_int("MOCA_MAX_STEPS", 250),
-                    # Rendered, not inherited: v0.7.2 changed moca's default
-                    # permission mode to `auto`, so the protocol's yolo stance
-                    # has to be visible in the recorded job config.
-                    "mode": env("MOCA_MODE", "yolo"),
-                },
+                "kwargs": moca_kwargs,
             },
         ),
         (
@@ -70,7 +83,7 @@ def agents(profile: str) -> list[dict]:
                 # install + the run command and inherits everything else.
                 "import_path": "agents.opencode_v2:OpenCodeV2",
                 "model_name": zen,
-                "kwargs": {"version": env("OPENCODE_VERSION", "2.1.4")},
+                "kwargs": {"version": env("OPENCODE_VERSION", "2.5.1")},
             },
         ),
         (
@@ -78,7 +91,7 @@ def agents(profile: str) -> list[dict]:
             {
                 "name": "pi",
                 "model_name": zen,
-                "kwargs": {"version": env("PI_VERSION", "1.4.0")},
+                "kwargs": {"version": env("PI_VERSION", "1.10.0")},
             },
         ),
         (

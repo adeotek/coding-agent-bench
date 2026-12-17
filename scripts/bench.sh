@@ -267,7 +267,11 @@ cmd_run() { # profile [extra harbor args...]
   # parsing keeps working.
   local shard_tag=""
   if [ -n "${SHARD:-}" ]; then shard_tag="-s${SHARD//\//of}"; fi
-  local job_name="cab-$profile$shard_tag-$run_id"
+  # A readable arm label (e.g. codemode-on) so five single-agent jobs of the
+  # same profile are distinguishable in results/jobs and the reports.
+  local label_tag=""
+  if [ -n "${JOB_LABEL:-}" ]; then label_tag="-${JOB_LABEL}"; fi
+  local job_name="cab-$profile$shard_tag$label_tag-$run_id"
   local manifest="results/manifests/$job_name.json"
   local hp; hp="$("$(uv tool dir)/harbor/bin/python" -V 2>/dev/null | awk '{print $2}')"
   local shard_args=()
@@ -280,12 +284,15 @@ cmd_run() { # profile [extra harbor args...]
     --harbor-version "$(harbor_version)" --harbor-python "${hp:-unknown}" \
     --knob "HARBOR_VERSION=$HARBOR_VERSION" --knob "HARBOR_PYTHON=$HARBOR_PYTHON" \
     --knob "MOCA_VERSION=${MOCA_VERSION:-}" --knob "MOCA_MAX_STEPS=${MOCA_MAX_STEPS:-}" \
-    --knob "MOCA_MODE=${MOCA_MODE:-}" --knob "OPENCODE_VERSION=${OPENCODE_VERSION:-}" \
+    --knob "MOCA_MODE=${MOCA_MODE:-}" --knob "MOCA_CODEMODE=${MOCA_CODEMODE:-}" \
+    --knob "OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}" --knob "OLLAMA_CONTEXT_WINDOW=${OLLAMA_CONTEXT_WINDOW:-}" \
+    --knob "OPENCODE_VERSION=${OPENCODE_VERSION:-}" \
     --knob "PI_VERSION=${PI_VERSION:-}" --knob "CLAUDE_VERSION=${CLAUDE_VERSION:-}" \
     --knob "ZEN_MODEL=${ZEN_MODEL:-}" --knob "CLAUDE_MODEL=${CLAUDE_MODEL:-}" \
     --knob "N_ATTEMPTS=${N_ATTEMPTS:-}" --knob "N_CONCURRENT=${N_CONCURRENT:-}" \
     --knob "AGENTS=${AGENTS:-all}" --knob "TASK_NAMES=${TASK_NAMES:-}" \
     --knob "SHARD=${SHARD:-}" --knob "TASK_FILE=${TASK_FILE:-}" \
+    --knob "JOB_LABEL=${JOB_LABEL:-}" \
     || echo "WARN: could not write the run manifest (the run continues)" >&2
 
   set +e

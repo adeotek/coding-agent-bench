@@ -16,13 +16,17 @@ agents/opencode_v2.py   Harbor integration for OpenCode v2 (@opencode/cli)
 scripts/bench.sh        main entry point (setup | doctor | probe | dry-run | run | view | prune)
 scripts/render_config.py renders the effective Harbor JobConfig JSON per profile
 scripts/bench_report.py re-derives the report tables from results/jobs (runs|summary|matrix|steps|compare|json)
+scripts/compare_arms.py paired multi-arm comparison from results/jobs: tables + SVG charts (make arms)
+scripts/codemode_check.py codemode mechanism audit for moca jobs (prompt markers, tool-call counts)
 scripts/probe-auth.sh   live 1-token credential probes (local binaries, scratch state)
 test/                   unit tests for the moca run line and the report parsers (make test)
 docs/tb2-subset-12.txt       the fixed 12-task subset every comparison uses
 docs/tb2-subset-24.txt       the comparison set: the fixed 12 + 12 cells moca cannot pass cheaply
+docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 codemode round (subset-24 + 4 never-run cells)
 docs/tb2-screen.txt          the 77 never-run tasks, ordered cheap-first (make screen BATCH=N)
 docs/moca-bench-report.md    every moca run, cross-version, with the next-release actions
 docs/agents-bench-report.md  moca vs Claude Code vs OpenCode vs Pi
+docs/bench-2026-12-17-codemode-comparison.md  the five-arm codemode/local-model round (tables + charts)
 Makefile                thin wrappers around bench.sh (make help)
 results/                job results + rendered configs (gitignored)
 .env                    your credentials + run knobs (gitignored)
@@ -149,13 +153,17 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca + OpenCode + Pi |
+| `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca + OpenCode + Pi (an `ollama/<id>` value drives the ollama provider — set `OLLAMA_BASE_URL` + `OLLAMA_CONTEXT_WINDOW` too) |
 | `CLAUDE_MODEL` | `anthropic/claude-sonnet-5` | model for Claude Code |
-| `MOCA_VERSION` | `v0.7.12` | pinned moca release package |
+| `MOCA_VERSION` | `v0.9.2` | pinned moca release package |
 | `MOCA_MAX_STEPS` | `250` | moca `context.maxSteps` (moca's own default is 40; limits are reported) |
 | `MOCA_MODE` | `yolo` | moca permission mode, rendered into the job config (v0.7.2 made `auto` moca's default) |
-| `OPENCODE_VERSION` | `2.1.4` | pinned OpenCode release (npm `@opencode/cli`) |
-| `PI_VERSION` | `1.4.0` | pinned Pi release (npm `@earendil-works/pi-coding-agent`) |
+| `MOCA_CODEMODE` | `off` | moca's experimental codemode surface (`on`/`off`, v0.9.0+): `on` replaces the eight-tool prompt with one `codemode` tool; rendered into the job config and, when `on`, written as `codemode.mode` into the generated `config.jsonc` |
+| `OLLAMA_BASE_URL` | — | `providers.ollama.baseUrl` for an `ollama/*` model — the Ollama server's root, set in `.env` (never in tracked files, this repo is public) |
+| `OLLAMA_CONTEXT_WINDOW` | — | `providers.ollama.defaultContextWindow` — the server's `serving_context_length`; without it moca assumes 16384 (its `MinContextWindow`) |
+| `JOB_LABEL` | — | optional slug inserted into the job name (`cab-<profile>-<label>-<stamp>-<pid>`) so single-agent arms are distinguishable in the store |
+| `OPENCODE_VERSION` | `2.5.1` | pinned OpenCode release (npm `@opencode/cli`) |
+| `PI_VERSION` | `1.10.0` | pinned Pi release (npm `@earendil-works/pi-coding-agent`) |
 | `CLAUDE_VERSION` | `2.1.310` | pinned Claude Code release (npm) |
 | `N_TASKS` | `20` | subset size |
 | `TASK_NAMES` | — | comma-separated task names (overrides `N_TASKS`) |
@@ -393,7 +401,7 @@ Add the row (moca report) or the column (agents report), re-derive the matrix, w
 
 ## Status & history
 
-Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.7.12 · OpenCode 2.1.4 · Pi 1.4.0 · Claude Code 2.1.310 · dataset `terminal-bench@2.0` with the checked-in 12-task subset.
+Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.2 · OpenCode 2.5.1 · Pi 1.10.0 · Claude Code 2.1.310 · dataset `terminal-bench@2.0` with the checked-in 12-task subset.
 
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` passes both profiles (smoke = 4 trials; subset with `docs/tb2-subset-12.txt` = 48 trials).

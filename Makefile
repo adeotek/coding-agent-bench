@@ -14,6 +14,9 @@ doctor: ## check docker/harbor/adapter/credentials (ARGS=--probe for live probes
 
 test: ## harness unit tests: moca run line + session mirror, report parsers, harbor pin guard (no spend)
 	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/moca_run_command_test.py
+	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/moca_agent_config_test.py
+	python3 test/bench_moca_knobs_test.py
+	python3 test/compare_arms_test.py
 	python3 test/bench_cell_stability_test.py
 	python3 test/bench_local_tasks_test.py
 	python3 test/bench_report_steps_test.py
@@ -70,6 +73,9 @@ determinism: ## probe whether the model endpoint repeats itself (temperature 0 /
 
 audit-watch: ## re-audit the cells that are not healthy (no tokens) — did any get fixed, or rot?
 	./scripts/audit-watch.sh
+
+arms: ## paired single-agent arm comparison + SVG charts (ARGS="label=job …", OUT=docs/x.md)
+	python3 scripts/compare_arms.py $(ARGS) $(if $(OUT),--out=$(OUT),)
 
 report: ## tables from results/jobs: ARGS="runs|summary <job>|matrix <job>…|compare <job>…"; JOBS="<job>…" regenerates docs/bench-latest.md
 	@if [ -n "$(JOBS)" ]; then \
