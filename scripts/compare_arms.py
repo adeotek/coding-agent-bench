@@ -1,0 +1,663 @@
+#!/usr/bin/env python3
+"""Compare single-agent benchmark arms from results/jobs — tables and SVG charts.
+
+An arm is one Harbor job that ran one agent (the bench's five-arm comparison
+rounds launch one job per arm so each arm has its own manifest). Pairing is
+by task: every arm ran the same cells, so a per-cell rate difference cancels
+task difficulty, and the 95 % CI comes from a task-cluster bootstrap with a
+fixed seed. Cells listed in docs/task-side.json are excluded from every score
+(they have a demonstrated verifier defect); cells the watch list dropped never
+ran at all.
+
+Usage
+-----
+  scripts/compare_arms.py moca-off=<job> moca-on=<job> moca-ollama=<job> \
+      pi=<job> opencode=<job> [--out=<file.md>] [--charts=<dir>] [--iters=N] [--seed=N]
+
+`--out` writes the generated markdown section (tables + chart links) to a file;
+without it the section is printed. `--charts` writes the SVG files there
+(default docs/charts). Everything is stdlib and deterministic: same store, same
+output.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import math
+import random
+import sys
+from collections import Counter
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+JOBS = REPO / "results" / "jobs"
+SEED = 20261217
+ITERS = 2000
+
+_spec = importlib.util.spec_from_file_location("bench_report", REPO / "scripts" / "bench_report.py")
+assert _spec and _spec.loader
+br = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(br)
+
+
+# --- statistics (stdlib, deterministic) --------------------------------------
+
+def percentile(sorted_xs: list[float], q: float) -> float:
+    if not sorted_xs:
+        return 0.0
+    pos = q * (len(sorted_xs) - 1)
+    lo, hi = int(pos), min(int(pos) + 1, len(sorted_xs) - 1)
+    return sorted_xs[lo] + (sorted_xs[hi] - sorted_xs[lo]) * (pos - lo)
+
+
+def median(xs: list[float]) -> float:
+    if not xs:
+        return 0.0
+    s = sorted(xs)
+    n = len(s)
+    return s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+
+
+def boot_ci(values: list[float], iters: int | None = None, seed: int | None = None) -> tuple[float, float]:
+    """Percentile CI of the mean, resampling the list's elements (cells/tasks)."""
+    if not values:
+        return (0.0, 0.0)
+    rng = random.Random(SEED if seed is None else seed)
+    n = len(values)
+    means = sorted(sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(ITERS if iters is None else iters))
+    return (percentile(means, 0.025), percentile(means, 0.975))
+
+
+def boot_ratio_ci(pairs: list[tuple[float, float]], iters: int | None = None, seed: int | None = None) -> tuple[float, float]:
+    """CI of sum(num)/sum(den) over cells, resampling cells with replacement."""
+    usable = [(a, b) for a, b in pairs if b > 0]
+    if not usable:
+        return (0.0, 0.0)
+    rng = random.Random(SEED if seed is None else seed)
+    n = len(usable)
+    out = []
+    for _ in range(ITERS if iters is None else iters):
+        num = den = 0.0
+        for _ in range(n):
+            a, b = usable[rng.randrange(n)]
+            num += a
+            den += b
+        out.append(num / den if den else 0.0)
+    out.sort()
+    return (percentile(out, 0.025), percentile(out, 0.975))
+
+
+def mcnemar_exact(a_only: int, b_only: int) -> float:
+    from math import comb
+
+    n = a_only + b_only
+    if n == 0:
+        return 1.0
+    tail = sum(comb(n, i) for i in range(min(a_only, b_only) + 1)) / (2 ** n)
+    return min(1.0, 2 * tail)
+
+
+# --- loading -----------------------------------------------------------------
+
+def load_arms(pairs: list[tuple[str, str]]) -> tuple[list[dict], dict[str, str]]:
+    task_side = br.task_side_tasks(REPO)
+    arms = []
+    for label, job_name in pairs:
+        job = br.load_job(JOBS, job_name)
+        rows = job["rows"]
+        if not rows:
+            sys.exit(f"compare_arms: job {job_name} has no trials")
+        agents = {r["agent"] for r in rows}
+        if len(agents) != 1:
+            sys.exit(f"compare_arms: job {job_name} ran {sorted(agents)} — expected a single-agent job")
+        agent = next(iter(agents))
+        arms.append(
+            {
+                "label": label,
+                "job": job_name,
+                "agent": agent,
+                "version": rows[0].get("version"),
+                "model": rows[0].get("model"),
+                "rows": rows,
+                "job_dir": JOBS / job_name,
+            }
+        )
+    return arms, task_side
+
+
+def cells_of(arm: dict, task_side: dict[str, str]) -> dict[str, dict]:
+    """task -> {rows, scoreable, rates(list of 1/0 for scored attempts), no_verdict, ...}"""
+    out: dict[str, dict] = {}
+    for row in arm["rows"]:
+        task = row["task"]
+        cell = out.setdefault(task, {"rows": [], "scoreable": task not in task_side, "rates": [], "no_verdict": 0})
+        cell["rows"].append(row)
+        v = br.verdict(row)
+        if v == "?":
+            cell["no_verdict"] += 1
+        else:
+            cell["rates"].append(1.0 if v == "P" else 0.0)
+    for cell in out.values():
+        cell["rate"] = (sum(cell["rates"]) / len(cell["rates"])) if cell["rates"] else None
+        cell["attempts"] = len(cell["rows"])
+    return out
+
+
+def credit_totals(arm: dict) -> tuple[int, int]:
+    passed = total = 0
+    for row in arm["rows"]:
+        c = br.credit_of(JOBS, arm["job"], row["trial"])
+        if c and c["total"]:
+            passed += c["passed"]
+            total += c["total"]
+    return passed, total
+
+
+def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> dict:
+    scored_cells = [t for t, c in cells.items() if c["scoreable"]]
+    rates = [cells[t]["rate"] for t in scored_cells if cells[t]["rate"] is not None]
+    attempts = sum(len(cells[t]["rates"]) for t in scored_cells)
+    solved = sum(sum(cells[t]["rates"]) for t in scored_cells)
+    lo, hi = boot_ci(rates)
+    wlo, whi = br.wilson(int(solved), attempts) if attempts else (0.0, 0.0)
+
+    rows = [r for c in cells.values() if c["scoreable"] for r in c["rows"]]
+    secs = [r["agent_seconds"] for r in rows if r.get("agent_seconds") is not None]
+    secs_sorted = sorted(secs)
+    exc = Counter(r.get("exception") for r in rows if r.get("exception"))
+
+    in_tok = sum(r.get("input_tokens") or 0 for r in rows)
+    cache_tok = sum(r.get("cache_tokens") or 0 for r in rows)
+    out_tok = sum(r.get("output_tokens") or 0 for r in rows)
+    costs = [r.get("cost_usd") or 0.0 for r in rows]
+    toks_per_trial = sorted(((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0)) for r in rows)
+
+    passed, tests = credit_totals(arm)
+    solved_int = int(round(solved))
+    return {
+        "label": arm["label"],
+        "job": arm["job"],
+        "agent": arm["agent"],
+        "version": arm["version"],
+        "model": arm["model"],
+        "cells": len(scored_cells),
+        "all_cells": len(cells),
+        "attempts": attempts,
+        "solved": solved_int,
+        "score": (solved / attempts) if attempts else 0.0,
+        "ci": (lo, hi),
+        "wilson": (wlo, whi),
+        "no_verdict": sum(c["no_verdict"] for c in cells.values() if c["scoreable"]),
+        "exceptions": exc,
+        "credit_passed": passed,
+        "credit_total": tests,
+        "credit": (passed / tests) if tests else None,
+        "median_agent_seconds": median(secs),
+        "mean_agent_seconds": (sum(secs) / len(secs)) if secs else 0.0,
+        "p90_agent_seconds": percentile(secs_sorted, 0.9),
+        "minutes_per_solved": (sum(secs) / 60.0 / solved_int) if solved_int else None,
+        "input_tokens": in_tok,
+        "cache_tokens": cache_tok,
+        "output_tokens": out_tok,
+        "tokens_per_solved": ((in_tok + out_tok) / solved_int) if solved_int else None,
+        "output_per_solved": (out_tok / solved_int) if solved_int else None,
+        "median_tokens_per_trial": median(toks_per_trial),
+        "cost_usd": sum(costs),
+        "cost_per_solved": (sum(costs) / solved_int) if solved_int and sum(costs) > 0 else None,
+        "trial_count": len(rows),
+    }
+
+
+def pair_outcomes(arms: list[dict], cells_by_arm: dict[str, dict[str, dict]], task_side: dict[str, str]):
+    """Pairwise correctness + token + speed comparisons over shared scoreable cells."""
+    labels = [a["label"] for a in arms]
+    shared = None
+    for label in labels:
+        tasks = {t for t, c in cells_by_arm[label].items() if c["scoreable"] and c["rate"] is not None}
+        shared = tasks if shared is None else (shared & tasks)
+    shared = sorted(shared or [])
+
+    correctness = []
+    for i, la in enumerate(labels):
+        for lb in labels[i + 1 :]:
+            deltas, a_only, b_only = [], 0, 0
+            for t in shared:
+                ra, rb = cells_by_arm[la][t]["rate"], cells_by_arm[lb][t]["rate"]
+                deltas.append(ra - rb)
+                if ra >= 0.5 and rb < 0.5:
+                    a_only += 1
+                elif rb >= 0.5 and ra < 0.5:
+                    b_only += 1
+            lo, hi = boot_ci(deltas)
+            correctness.append(
+                {
+                    "a": la,
+                    "b": lb,
+                    "n": len(deltas),
+                    "delta": sum(deltas) / len(deltas) if deltas else 0.0,
+                    "lo": lo,
+                    "hi": hi,
+                    "a_only": a_only,
+                    "b_only": b_only,
+                    "p": mcnemar_exact(a_only, b_only),
+                }
+            )
+
+    token_ratios, speed_ratios = [], []
+    for i, la in enumerate(labels):
+        for lb in labels[i + 1 :]:
+            tok_pairs, out_pairs, sec_pairs = [], [], []
+            for t in shared:
+                ca, cb = cells_by_arm[la][t], cells_by_arm[lb][t]
+                ta = sum((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0) for r in ca["rows"])
+                tb = sum((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0) for r in cb["rows"])
+                oa = sum((r.get("output_tokens") or 0) for r in ca["rows"])
+                ob = sum((r.get("output_tokens") or 0) for r in cb["rows"])
+                sa = [r["agent_seconds"] for r in ca["rows"] if r.get("agent_seconds") is not None]
+                sb = [r["agent_seconds"] for r in cb["rows"] if r.get("agent_seconds") is not None]
+                tok_pairs.append((tb, ta))
+                out_pairs.append((ob, oa))
+                sec_pairs.append((median(sb), median(sa)))
+            if tok_pairs:
+                lo, hi = boot_ratio_ci(tok_pairs)
+                total_b = sum(x for x, _ in tok_pairs)
+                total_a = sum(y for _, y in tok_pairs)
+                token_ratios.append(
+                    {
+                        "a": la,
+                        "b": lb,
+                        "ratio": total_b / total_a if total_a else 0.0,
+                        "lo": lo,
+                        "hi": hi,
+                    }
+                )
+                lo, hi = boot_ratio_ci(out_pairs)
+                total_b = sum(x for x, _ in out_pairs)
+                total_a = sum(y for _, y in out_pairs)
+                token_ratios.append(
+                    {
+                        "a": la,
+                        "b": lb,
+                        "ratio": total_b / total_a if total_a else 0.0,
+                        "lo": lo,
+                        "hi": hi,
+                        "metric": "output",
+                    }
+                )
+                lo, hi = boot_ratio_ci(sec_pairs)
+                total_b = sum(x for x, _ in sec_pairs)
+                total_a = sum(y for _, y in sec_pairs)
+                speed_ratios.append(
+                    {
+                        "a": la,
+                        "b": lb,
+                        "ratio": total_b / total_a if total_a else 0.0,
+                        "lo": lo,
+                        "hi": hi,
+                    }
+                )
+    return shared, correctness, token_ratios, speed_ratios
+
+
+# --- SVG charts --------------------------------------------------------------
+
+PALETTE = ["#2563eb", "#16a34a", "#dc2626", "#9333ea", "#ea580c", "#0891b2", "#4b5563"]
+
+
+def _esc(s: str) -> str:
+    return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace('"', "&quot;"))
+
+
+def _nice_max(v: float) -> float:
+    if v <= 0:
+        return 1.0
+    exp = math.floor(math.log10(v))
+    base = 10 ** exp
+    for m in (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10):
+        if v <= m * base:
+            return m * base
+    return 10 * base
+
+
+def svg_bar_chart(
+    path: Path,
+    title: str,
+    subtitle: str,
+    labels: list[str],
+    series: list[dict],
+    unit: str,
+    y_max: float | None = None,
+    stacked: bool = False,
+) -> None:
+    """Bar chart. `series` = [{"name", "values", "errors":[(lo,hi)]|None, "color"}].
+
+    With stacked=True the series stack vertically (first at the bottom); errors
+    belong to the first series' total (or are omitted).
+    """
+    W, H = 860, 420
+    left, right, top, bottom = 64, 24, 64, 64
+    plot_w, plot_h = W - left - right, H - top - bottom
+    n = len(labels)
+    slot = plot_w / max(n, 1)
+    bar_w = min(72, slot * 0.62)
+    totals = [sum(s["values"][i] for s in series) for i in range(n)] if stacked else [
+        max(s["values"][i] for s in series) for i in range(n)
+    ]
+    raw_max = y_max if y_max is not None else _nice_max(max(totals + [0.0001]))
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="system-ui, sans-serif">',
+        f'<rect width="{W}" height="{H}" fill="#ffffff"/>',
+        f'<text x="{left}" y="26" font-size="17" font-weight="600" fill="#111827">{_esc(title)}</text>',
+        f'<text x="{left}" y="46" font-size="12" fill="#6b7280">{_esc(subtitle)}</text>',
+    ]
+    # y grid + ticks
+    ticks = 5
+    for i in range(ticks + 1):
+        val = raw_max * i / ticks
+        y = top + plot_h - plot_h * i / ticks
+        out.append(f'<line x1="{left}" y1="{y:.1f}" x2="{W - right}" y2="{y:.1f}" stroke="#e5e7eb" stroke-width="1"/>')
+        label = f"{val:.2f}" if raw_max <= 3 else (f"{val:.1f}" if raw_max <= 30 else f"{val:,.0f}")
+        out.append(f'<text x="{left - 8}" y="{y + 4:.1f}" font-size="11" fill="#6b7280" text-anchor="end">{label}</text>')
+    out.append(f'<text x="14" y="{top + plot_h / 2:.0f}" font-size="11" fill="#6b7280" transform="rotate(-90 14 {top + plot_h / 2:.0f})" text-anchor="middle">{_esc(unit)}</text>')
+    # bars
+    for i, lab in enumerate(labels):
+        cx = left + slot * i + slot / 2
+        colour = series[0].get("color") if len(series) == 1 else None
+        if stacked:
+            base = top + plot_h
+            for s in series:
+                v = s["values"][i]
+                h = plot_h * v / raw_max
+                base -= h
+                out.append(
+                    f'<rect x="{cx - bar_w / 2:.1f}" y="{base:.1f}" width="{bar_w:.1f}" height="{h:.1f}" fill="{s["color"]}" rx="2"/>'
+                )
+            top_val = totals[i]
+            out.append(f'<text x="{cx:.1f}" y="{base - 6:.1f}" font-size="11" fill="#111827" text-anchor="middle">{top_val:,.2f} M</text>'
+                       if unit.startswith("M") else
+                       f'<text x="{cx:.1f}" y="{base - 6:.1f}" font-size="11" fill="#111827" text-anchor="middle">{top_val:,.2f}</text>')
+            err = series[0].get("errors")
+            if err:
+                lo, hi = err[i]
+                y_hi = top + plot_h - plot_h * hi / raw_max
+                y_lo = top + plot_h - plot_h * lo / raw_max
+                out.append(f'<line x1="{cx:.1f}" y1="{y_hi:.1f}" x2="{cx:.1f}" y2="{y_lo:.1f}" stroke="#111827" stroke-width="2"/>')
+                out.append(f'<line x1="{cx - 7:.1f}" y1="{y_hi:.1f}" x2="{cx + 7:.1f}" y2="{y_hi:.1f}" stroke="#111827" stroke-width="2"/>')
+                out.append(f'<line x1="{cx - 7:.1f}" y1="{y_lo:.1f}" x2="{cx + 7:.1f}" y2="{y_lo:.1f}" stroke="#111827" stroke-width="2"/>')
+        else:
+            for k, s in enumerate(series):
+                v = s["values"][i]
+                h = plot_h * v / raw_max
+                y = top + plot_h - h
+                colour = s.get("color") or PALETTE[i % len(PALETTE)]
+                x = cx - bar_w / 2 if len(series) == 1 else cx - bar_w / 2 + k * (bar_w / len(series))
+                w = bar_w if len(series) == 1 else bar_w / len(series)
+                out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{max(w - 1, 2):.1f}" height="{h:.1f}" fill="{colour}" rx="2"/>')
+                err = s.get("errors")
+                if err and err[i]:
+                    lo, hi = err[i]
+                    y_hi = top + plot_h - plot_h * hi / raw_max
+                    y_lo = top + plot_h - plot_h * lo / raw_max
+                    out.append(f'<line x1="{x + w / 2:.1f}" y1="{y_hi:.1f}" x2="{x + w / 2:.1f}" y2="{y_lo:.1f}" stroke="#111827" stroke-width="2"/>')
+                    out.append(f'<line x1="{x + w / 2 - 6:.1f}" y1="{y_hi:.1f}" x2="{x + w / 2 + 6:.1f}" y2="{y_hi:.1f}" stroke="#111827" stroke-width="2"/>')
+                    out.append(f'<line x1="{x + w / 2 - 6:.1f}" y1="{y_lo:.1f}" x2="{x + w / 2 + 6:.1f}" y2="{y_lo:.1f}" stroke="#111827" stroke-width="2"/>')
+                if len(series) == 1:
+                    suffix = unit if unit == "%" else f" {unit}"
+                    out.append(f'<text x="{cx:.1f}" y="{y - 7:.1f}" font-size="11" fill="#111827" text-anchor="middle">{v:.1f}{_esc(suffix)}</text>')
+        out.append(f'<text x="{cx:.1f}" y="{top + plot_h + 20}" font-size="12" fill="#111827" text-anchor="middle">{_esc(lab)}</text>')
+    # legend for series (when >1)
+    if len(series) > 1:
+        lx = left
+        for s in series:
+            out.append(f'<rect x="{lx}" y="{H - 26}" width="12" height="12" fill="{s["color"]}" rx="2"/>')
+            out.append(f'<text x="{lx + 17}" y="{H - 16}" font-size="11" fill="#374151">{_esc(s["name"])}</text>')
+            lx += 24 + 7 * len(s["name"])
+    out.append("</svg>")
+    path.write_text("\n".join(out) + "\n")
+
+
+def svg_heatmap(path: Path, title: str, subtitle: str, tasks: list[str], labels: list[str],
+                rates: dict[tuple[str, str], float | None]) -> None:
+    row_h, gap = 22, 2
+    left, top, right = 240, 66, 24
+    col_w = 74
+    W = left + col_w * len(labels) + right
+    H = top + row_h * len(tasks) + 46
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="system-ui, sans-serif">',
+        f'<rect width="{W}" height="{H}" fill="#ffffff"/>',
+        f'<text x="16" y="26" font-size="17" font-weight="600" fill="#111827">{_esc(title)}</text>',
+        f'<text x="16" y="46" font-size="12" fill="#6b7280">{_esc(subtitle)}</text>',
+    ]
+    for j, lab in enumerate(labels):
+        out.append(f'<text x="{left + col_w * j + col_w / 2:.0f}" y="{top - 10}" font-size="11" font-weight="600" fill="#111827" text-anchor="middle">{_esc(lab)}</text>')
+    for i, task in enumerate(tasks):
+        y = top + row_h * i
+        out.append(f'<text x="{left - 8}" y="{y + row_h - 7}" font-size="11" fill="#374151" text-anchor="end">{_esc(task)}</text>')
+        for j, lab in enumerate(labels):
+            r = rates.get((task, lab))
+            if r is None:
+                fill, txt = "#f3f4f6", "–"
+            elif r >= 1.0:
+                fill, txt = "#86efac", "3/3"
+            elif r >= 0.66:
+                fill, txt = "#bbf7d0", "2/3"
+            elif r >= 0.33:
+                fill, txt = "#fef08a", "1/3"
+            else:
+                fill, txt = "#fecaca", "0/3"
+            out.append(f'<rect x="{left + col_w * j + gap / 2:.0f}" y="{y + gap / 2:.0f}" width="{col_w - gap}" height="{row_h - gap}" fill="{fill}" rx="2"/>')
+            out.append(f'<text x="{left + col_w * j + col_w / 2:.0f}" y="{y + row_h - 7}" font-size="10" fill="#374151" text-anchor="middle">{txt}</text>')
+    out.append("</svg>")
+    path.write_text("\n".join(out) + "\n")
+
+
+# --- rendering ---------------------------------------------------------------
+
+def fmt_money(x: float | None) -> str:
+    return "—" if x is None else f"${x:.4f}"
+
+
+def fmt_tok(x: float | None) -> str:
+    if x is None:
+        return "—"
+    if x >= 1_000_000:
+        return f"{x / 1_000_000:.2f} M"
+    return f"{x / 1_000:.0f} k"
+
+
+def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], correctness: list[dict],
+                    token_ratios: list[dict], speed_ratios: list[dict], cells_by_arm: dict[str, dict],
+                    charts: dict[str, Path]) -> str:
+    order = [s["label"] for s in stats]
+    by_label = {s["label"]: s for s in stats}
+    L: list[str] = []
+
+    L.append("## Correctness\n")
+    L.append("![Solve rate by arm](charts/codemode-comparison-correctness.svg)\n")
+    L.append("| arm | agent | version | model | solved trials | rate (95 % Wilson) | score (task bootstrap 95 % CI) | no verdict | exceptions |")
+    L.append("|---|---|---|---|---|---|---|---|---|")
+    for s in stats:
+        exc = ", ".join(f"{k} ×{v}" for k, v in sorted(s["exceptions"].items())) or "—"
+        L.append(
+            f"| **{s['label']}** | {s['agent']} | {s['version']} | `{s['model']}` | {s['solved']}/{s['attempts']} "
+            f"| {s['score'] * 100:.1f} % ({s['wilson'][0] * 100:.0f}–{s['wilson'][1] * 100:.0f} %) "
+            f"| {s['score'] * 100:.1f} % ({s['ci'][0] * 100:.1f}–{s['ci'][1] * 100:.1f} %) | {s['no_verdict']} | {exc} |"
+        )
+    L.append("")
+    L.append(f"Scoreable cells: {len(shared)} (task-side cells excluded). Partial credit (tests passed / run): " +
+             ", ".join(f"**{s['label']}** {100 * s['credit']:.1f} %" if s["credit"] is not None else f"**{s['label']}** —" for s in stats) + ".")
+    L.append("")
+    L.append("![Per-cell matrix](charts/codemode-comparison-matrix.svg)\n")
+    L.append("| cell | " + " | ".join(order) + " |")
+    L.append("|---|" + "---|" * len(order))
+    for t in sorted(shared):
+        row = []
+        for lab in order:
+            cell = cells_by_arm[lab].get(t)
+            if cell is None:
+                row.append("–")
+            else:
+                row.append(f"{int(round(sum(cell['rates'])))}/{cell['attempts']}")
+        L.append(f"| `{t}` | " + " | ".join(row) + " |")
+    L.append("")
+    L.append("| pair | Δ (pts) | 95 % CI (task bootstrap) | discordant (> / <) | McNemar p | reading |")
+    L.append("|---|---|---|---|---|---|")
+    for p in correctness:
+        call = "difference" if (p["lo"] > 0 or p["hi"] < 0) and p["p"] < 0.10 else "no difference detected at this power"
+        L.append(
+            f"| {p['a']} − {p['b']} | {p['delta'] * 100:+.1f} | {p['lo'] * 100:+.1f} … {p['hi'] * 100:+.1f} "
+            f"| {p['a_only']} / {p['b_only']} | {p['p']:.3f} | {call} |"
+        )
+    L.append("")
+
+    L.append("## Speed (agent phase)\n")
+    L.append("![Speed by arm](charts/codemode-comparison-speed.svg)\n")
+    L.append("| arm | median agent time | mean | p90 | agent-minutes per solved task |")
+    L.append("|---|---|---|---|---|")
+    for s in stats:
+        mps = "—" if s["minutes_per_solved"] is None else f"{s['minutes_per_solved']:.1f} min"
+        L.append(
+            f"| **{s['label']}** | {s['median_agent_seconds'] / 60:.1f} min | {s['mean_agent_seconds'] / 60:.1f} min "
+            f"| {s['p90_agent_seconds'] / 60:.1f} min | {mps} |"
+        )
+    L.append("")
+    L.append("| pair | median-time ratio | 95 % CI (task bootstrap) | reading |")
+    L.append("|---|---|---|---|")
+    for r in speed_ratios:
+        if (r["lo"] > 1.0 or r["hi"] < 1.0) and (r["ratio"] >= 1.20 or r["ratio"] <= 1 / 1.20):
+            call = "difference"
+        else:
+            call = "no difference detected at this power"
+        L.append(f"| {r['b']} ÷ {r['a']} | {r['ratio']:.2f}× | {r['lo']:.2f}–{r['hi']:.2f} | {call} |")
+    L.append("")
+
+    L.append("## Tokens and cost\n")
+    L.append("![Tokens per solved task](charts/codemode-comparison-tokens.svg)\n")
+    L.append("| arm | input tokens (incl. cache) | of which cache | output tokens | tokens per solved task | output per solved | cost | $ / solved |")
+    L.append("|---|---|---|---|---|---|---|---|")
+    for s in stats:
+        L.append(
+            f"| **{s['label']}** | {fmt_tok(s['input_tokens'])} | {fmt_tok(s['cache_tokens'])} | {fmt_tok(s['output_tokens'])} "
+            f"| {fmt_tok(s['tokens_per_solved'])} | {fmt_tok(s['output_per_solved'])} | {fmt_money(s['cost_usd'])} | {fmt_money(s['cost_per_solved'])} |"
+        )
+    L.append("")
+    L.append("| pair | tokens ratio (all tokens) | 95 % CI | output ratio | reading |")
+    L.append("|---|---|---|---|---|")
+    by_pair: dict[tuple[str, str], dict] = {}
+    for r in token_ratios:
+        by_pair.setdefault((r["a"], r["b"]), {})
+        by_pair[(r["a"], r["b"])]["output" if r.get("metric") == "output" else "all"] = r
+    for key, d in by_pair.items():
+        a, b = key
+        allr = d.get("all")
+        outr = d.get("output")
+        if not allr:
+            continue
+        sep = max(abs(allr["ratio"] - 1), abs(outr["ratio"] - 1) if outr else 0)
+        cross = (allr["lo"] > 1 or allr["hi"] < 1) or (outr and (outr["lo"] > 1 or outr["hi"] < 1))
+        call = "difference" if sep >= 0.20 and cross else "no difference detected at this power"
+        out_txt = f"{outr['ratio']:.2f}× [{outr['lo']:.2f}, {outr['hi']:.2f}]" if outr else "—"
+        L.append(f"| {b} ÷ {a} | {allr['ratio']:.2f}× [{allr['lo']:.2f}, {allr['hi']:.2f}] | {allr['lo']:.2f}–{allr['hi']:.2f} | {out_txt} | {call} |")
+    L.append("")
+    return "\n".join(L) + "\n"
+
+
+def main() -> int:
+    global ITERS, SEED
+    pairs: list[tuple[str, str]] = []
+    out_path: str | None = None
+    charts_dir = REPO / "docs" / "charts"
+    iters, seed = ITERS, SEED
+    args = sys.argv[1:]
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a.startswith("--out="):
+            out_path = a.split("=", 1)[1]
+        elif a.startswith("--charts="):
+            charts_dir = Path(a.split("=", 1)[1])
+        elif a.startswith("--iters="):
+            iters = int(a.split("=", 1)[1])
+        elif a.startswith("--seed="):
+            seed = int(a.split("=", 1)[1])
+        elif "=" in a:
+            label, job = a.split("=", 1)
+            pairs.append((label, job))
+        else:
+            sys.exit(f"compare_arms: unexpected argument {a!r} (want label=job)")
+        i += 1
+    if not pairs:
+        sys.exit(__doc__)
+
+    arms, task_side = load_arms(pairs)
+    ITERS, SEED = iters, seed
+    charts_dir.mkdir(parents=True, exist_ok=True)
+
+    cells_by_arm = {a["label"]: cells_of(a, task_side) for a in arms}
+    stats = [arm_stats(a, cells_by_arm[a["label"]], task_side) for a in arms]
+    shared, correctness, token_ratios, speed_ratios = pair_outcomes(arms, cells_by_arm, task_side)
+
+    labels = [a["label"] for a in arms]
+    correct_chart = charts_dir / "codemode-comparison-correctness.svg"
+    svg_bar_chart(
+        correct_chart,
+        "Task solve rate by arm",
+        f"mean of per-cell pass rates over {len(shared)} cells, k=3 attempts per cell · error bars: 95 % task-bootstrap CI",
+        labels,
+        [{"name": "solve rate", "values": [s["score"] * 100 for s in stats],
+          "errors": [(s["ci"][0] * 100, s["ci"][1] * 100) for s in stats]}],
+        "%",
+        y_max=100.0,
+    )
+    speed_chart = charts_dir / "codemode-comparison-speed.svg"
+    svg_bar_chart(
+        speed_chart,
+        "Median agent-phase time per trial",
+        "agent_execution.started_at → finished_at, minutes; all scoreable trials of each arm",
+        labels,
+        [{"name": "median agent time", "values": [s["median_agent_seconds"] / 60 for s in stats]}],
+        "min",
+    )
+    token_chart = charts_dir / "codemode-comparison-tokens.svg"
+    svg_bar_chart(
+        token_chart,
+        "Tokens per solved task",
+        "input tokens (incl. cache) and output tokens, millions, divided by solved trials",
+        labels,
+        [
+            {"name": "input tokens", "color": "#2563eb",
+             "values": [(s["input_tokens"] / s["solved"] / 1e6) if s["solved"] else 0.0 for s in stats]},
+            {"name": "output tokens", "color": "#f59e0b",
+             "values": [(s["output_tokens"] / s["solved"] / 1e6) if s["solved"] else 0.0 for s in stats]},
+        ],
+        "M",
+        stacked=True,
+    )
+    matrix_chart = charts_dir / "codemode-comparison-matrix.svg"
+    svg_heatmap(
+        matrix_chart,
+        "Per-cell pass matrix (k=3)",
+        "task-side cells excluded · green 3/3 · yellow 1/3 · red 0/3",
+        sorted(shared),
+        labels,
+        {(t, lab): cells_by_arm[lab][t]["rate"] for t in shared for lab in labels},
+    )
+
+    md = render_markdown(
+        arms, stats, shared, correctness, token_ratios, speed_ratios, cells_by_arm,
+        {"correctness": correct_chart, "speed": speed_chart, "tokens": token_chart, "matrix": matrix_chart},
+    )
+    if out_path:
+        Path(out_path).write_text(md)
+        print(f"wrote {out_path}")
+    else:
+        print(md)
+    for name, path in (("correctness", correct_chart), ("speed", speed_chart), ("tokens", token_chart), ("matrix", matrix_chart)):
+        print(f"chart: {path.relative_to(REPO) if path.is_absolute() and REPO in path.parents else path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

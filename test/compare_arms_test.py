@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Contract tests for scripts/compare_arms.py — the five-arm comparison math (no spend).
+
+Builds a tiny synthetic job store (two single-agent jobs, three attempts per
+cell) and checks: the score is the mean of per-cell pass rates; task-side cells
+are excluded from every score; the token ratio is B/A aggregated over cells; the
+bootstrap is deterministic for a fixed seed; the exact McNemar values match the
+table the pre-registration quotes; and the SVG writers emit the expected marks.
+"""
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("compare_arms", REPO / "scripts" / "compare_arms.py")
+assert spec and spec.loader
+ca = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ca)
+
+FAILS: list[str] = []
+
+
+def check(name: str, cond: bool, detail: str = "") -> None:
+    print(f"{'ok  ' if cond else 'FAIL'} {name}" + (f" — {detail}" if detail and not cond else ""))
+    if not cond:
+        FAILS.append(name)
+
+
+def trial(job_dir: Path, task: str, n: int, reward: float, in_tok: int, out_tok: int, seconds: float) -> None:
+    d = job_dir / f"{task}__{n:04d}"
+    d.mkdir(parents=True)
+    start = "2026-12-17T00:00:00+00:00"
+    (d / "result.json").write_text(json.dumps({
+        "task_name": task,
+        "trial_name": d.name,
+        "agent_info": {"name": job_dir.name, "version": "vX", "model_info": {"name": "m"}},
+        "agent_result": {"n_input_tokens": in_tok, "n_cache_tokens": in_tok // 2,
+                         "n_output_tokens": out_tok, "cost_usd": 0.001},
+        "verifier_result": {"rewards": {"reward": reward}},
+        "exception_info": None,
+        "started_at": start,
+        "finished_at": start,
+        "agent_execution": {"started_at": start, "finished_at": f"2026-12-17T00:{int(seconds // 60):02d}:{int(seconds % 60):02d}+00:00"},
+    }))
+
+
+def make_store(tmp: Path) -> None:
+    a, b = tmp / "arm-a", tmp / "arm-b"
+    for job, reward_t1, tok in ((a, 1.0, 1000), (b, 1.0, 500)):
+        scale = 1.0 if job is a else 0.5
+        for n in range(3):
+            trial(job, "task-one", n, reward_t1 if (job is a or n == 0) else 0.0, tok, 100, 60 * scale)
+            trial(job, "task-two", n, 0.0, tok, 100, 120 * scale)
+            trial(job, "configure-git-webserver", n, 1.0, 999999, 999999, 500)  # task-side → excluded
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        make_store(tmp)
+        ca.JOBS = tmp
+        arms, task_side = ca.load_arms([("A", "arm-a"), ("B", "arm-b")])
+        check("load: two arms", [a["label"] for a in arms] == ["A", "B"], str(arms))
+        check("load: task-side registry read", "configure-git-webserver" in task_side, str(task_side))
+        cells = {a["label"]: ca.cells_of(a, task_side) for a in arms}
+        stats = {a["label"]: ca.arm_stats(a, cells[a["label"]], task_side) for a in arms}
+        check("score: A is 1/2 (task-one 3/3, task-two 0/3)", abs(stats["A"]["score"] - 0.5) < 1e-9, str(stats["A"]["score"]))
+        check("score: B is 1/6 (task-one 1/3, task-two 0/3)", abs(stats["B"]["score"] - 1 / 6) < 1e-9, str(stats["B"]["score"]))
+        check("task-side cell excluded from scored cells", stats["A"]["cells"] == 2, str(stats["A"]["cells"]))
+        check("task-side tokens excluded from totals", stats["A"]["input_tokens"] == 2 * 3 * 1000, str(stats["A"]["input_tokens"]))
+        check("tokens per solved = total / solved trials",
+              abs(stats["A"]["tokens_per_solved"] - (stats["A"]["input_tokens"] + stats["A"]["output_tokens"]) / 3) < 1e-9,
+              str(stats["A"]["tokens_per_solved"]))
+
+        shared, correctness, tok_ratios, speed_ratios = ca.pair_outcomes(arms, cells, task_side)
+        check("pair: shared cells exclude task-side", shared == ["task-one", "task-two"], str(shared))
+        p = correctness[0]
+        check("pair: Δ = 0.5 − 1/6", abs(p["delta"] - (0.5 - 1 / 6)) < 1e-9, str(p))
+        check("pair: discordant counts", (p["a_only"], p["b_only"]) == (1, 0), str((p["a_only"], p["b_only"])))
+        check("pair: McNemar p for 1 discordant is 1.0", abs(p["p"] - 1.0) < 1e-9, str(p["p"]))
+        tok = next(r for r in tok_ratios if r.get("metric") != "output")
+        # A: 6 trials × (1000+100); B: 6 trials × (500+100) + same output
+        check("token ratio: B ÷ A tokens", abs(tok["ratio"] - 3600 / 6600) < 1e-9, str(tok))
+        sec = speed_ratios[0]
+        check("speed ratio: B ÷ A median time", abs(sec["ratio"] - 0.5) < 1e-9, str(sec))
+
+    # deterministic bootstrap + exact McNemar values the pre-registration quotes
+    check("mcnemar(5,0)=0.0625", abs(ca.mcnemar_exact(5, 0) - 0.0625) < 1e-9)
+    check("mcnemar(4,0)=0.125", abs(ca.mcnemar_exact(4, 0) - 0.125) < 1e-9)
+    check("mcnemar(0,0)=1.0", ca.mcnemar_exact(0, 0) == 1.0)
+    v = [0.1, 0.2, 0.3, 0.4, 0.5]
+    check("bootstrap is deterministic for a fixed seed", ca.boot_ci(v) == ca.boot_ci(v), str((ca.boot_ci(v), ca.boot_ci(v))))
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        ca.svg_bar_chart(tmp / "c.svg", "Title", "Sub", ["a", "b"], [{"name": "x", "values": [1.0, 2.0], "errors": [(0.5, 1.5), (1.5, 2.5)]}], "%", y_max=10)
+        s = (tmp / "c.svg").read_text()
+        check("bar chart: svg with title, bars and error bars",
+              "<svg" in s and "Title" in s and s.count("<rect") >= 3 and "<line" in s)
+        ca.svg_heatmap(tmp / "m.svg", "T", "S", ["task-one"], ["A", "B"], {("task-one", "A"): 1.0, ("task-one", "B"): 0.0})
+        h = (tmp / "m.svg").read_text()
+        check("heatmap: draws rate labels", "3/3" in h and "0/3" in h, h[:200])
+
+    print()
+    if FAILS:
+        print(f"{len(FAILS)} check(s) failed: {', '.join(FAILS)}")
+        return 1
+    print("PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
