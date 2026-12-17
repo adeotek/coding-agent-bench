@@ -100,26 +100,36 @@ def mcnemar_exact(a_only: int, b_only: int) -> float:
 # --- loading -----------------------------------------------------------------
 
 def load_arms(pairs: list[tuple[str, str]]) -> tuple[list[dict], dict[str, str]]:
+    """`label=job` or `label=job1+job2` (a pool: e.g. an arm's main job plus its
+    supplementary top-up job for under-measured cells)."""
     task_side = br.task_side_tasks(REPO)
     arms = []
-    for label, job_name in pairs:
-        job = br.load_job(JOBS, job_name)
-        rows = job["rows"]
-        if not rows:
-            sys.exit(f"compare_arms: job {job_name} has no trials")
-        agents = {r["agent"] for r in rows}
-        if len(agents) != 1:
-            sys.exit(f"compare_arms: job {job_name} ran {sorted(agents)} — expected a single-agent job")
-        agent = next(iter(agents))
+    for label, job_spec in pairs:
+        job_names = [j for j in job_spec.split("+") if j]
+        rows: list[dict] = []
+        for job_name in job_names:
+            job = br.load_job(JOBS, job_name)
+            if not job["rows"]:
+                sys.exit(f"compare_arms: job {job_name} has no trials")
+            agents = {r["agent"] for r in job["rows"]}
+            if len(agents) != 1:
+                sys.exit(f"compare_arms: job {job_name} ran {sorted(agents)} — expected a single-agent job")
+            for row in job["rows"]:
+                row["_job"] = job_name
+                rows.append(row)
+        first = rows[0]
+        if len({r["agent"] for r in rows}) != 1 or len({r.get("version") for r in rows}) != 1 \
+                or len({r.get("model") for r in rows}) != 1:
+            sys.exit(f"compare_arms: pooled jobs for {label} disagree on agent/version/model")
         arms.append(
             {
                 "label": label,
-                "job": job_name,
-                "agent": agent,
-                "version": rows[0].get("version"),
-                "model": rows[0].get("model"),
+                "job": "+".join(job_names),
+                "agent": first["agent"],
+                "version": first.get("version"),
+                "model": first.get("model"),
                 "rows": rows,
-                "job_dir": JOBS / job_name,
+                "job_dir": JOBS / job_names[0],
             }
         )
     return arms, task_side
@@ -146,7 +156,7 @@ def cells_of(arm: dict, task_side: dict[str, str]) -> dict[str, dict]:
 def credit_totals(arm: dict) -> tuple[int, int]:
     passed = total = 0
     for row in arm["rows"]:
-        c = br.credit_of(JOBS, arm["job"], row["trial"])
+        c = br.credit_of(JOBS, row.get("_job") or arm["job"], row["trial"])
         if c and c["total"]:
             passed += c["passed"]
             total += c["total"]
@@ -160,6 +170,10 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
     solved = sum(sum(cells[t]["rates"]) for t in scored_cells)
     lo, hi = boot_ci(rates)
     wlo, whi = br.wilson(int(solved), attempts) if attempts else (0.0, 0.0)
+    # Pre-registered score: the mean of the per-cell pass rates (cells with no
+    # verdict at all are dropped from their own cell's denominator, never scored
+    # as failures). With equal attempts per cell it equals solved/attempts.
+    score = (sum(rates) / len(rates)) if rates else 0.0
 
     rows = [r for c in cells.values() if c["scoreable"] for r in c["rows"]]
     secs = [r["agent_seconds"] for r in rows if r.get("agent_seconds") is not None]
@@ -184,7 +198,7 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
         "all_cells": len(cells),
         "attempts": attempts,
         "solved": solved_int,
-        "score": (solved / attempts) if attempts else 0.0,
+        "score": score,
         "ci": (lo, hi),
         "wilson": (wlo, whi),
         "no_verdict": sum(c["no_verdict"] for c in cells.values() if c["scoreable"]),
@@ -418,7 +432,8 @@ def svg_bar_chart(
 
 
 def svg_heatmap(path: Path, title: str, subtitle: str, tasks: list[str], labels: list[str],
-                rates: dict[tuple[str, str], float | None]) -> None:
+                rates: dict[tuple[str, str], float | None],
+                texts: dict[tuple[str, str], str] | None = None) -> None:
     row_h, gap = 22, 2
     left, top, right = 240, 66, 24
     col_w = 74
@@ -439,7 +454,7 @@ def svg_heatmap(path: Path, title: str, subtitle: str, tasks: list[str], labels:
             r = rates.get((task, lab))
             if r is None:
                 fill, txt = "#f3f4f6", "–"
-            elif r >= 1.0:
+            elif r >= 0.999:
                 fill, txt = "#86efac", "3/3"
             elif r >= 0.66:
                 fill, txt = "#bbf7d0", "2/3"
@@ -447,6 +462,8 @@ def svg_heatmap(path: Path, title: str, subtitle: str, tasks: list[str], labels:
                 fill, txt = "#fef08a", "1/3"
             else:
                 fill, txt = "#fecaca", "0/3"
+            if texts is not None:
+                txt = texts.get((task, lab), txt)
             out.append(f'<rect x="{left + col_w * j + gap / 2:.0f}" y="{y + gap / 2:.0f}" width="{col_w - gap}" height="{row_h - gap}" fill="{fill}" rx="2"/>')
             out.append(f'<text x="{left + col_w * j + col_w / 2:.0f}" y="{y + row_h - 7}" font-size="10" fill="#374151" text-anchor="middle">{txt}</text>')
     out.append("</svg>")
@@ -476,13 +493,14 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
 
     L.append("## Correctness\n")
     L.append("![Solve rate by arm](charts/codemode-comparison-correctness.svg)\n")
-    L.append("| arm | agent | version | model | solved trials | rate (95 % Wilson) | score (task bootstrap 95 % CI) | no verdict | exceptions |")
+    L.append("| arm | agent | version | model | solved trials | trial rate (95 % Wilson) | score = mean of cell rates (task bootstrap 95 % CI) | no verdict | exceptions |")
     L.append("|---|---|---|---|---|---|---|---|---|")
     for s in stats:
         exc = ", ".join(f"{k} ×{v}" for k, v in sorted(s["exceptions"].items())) or "—"
+        trial_rate = 100.0 * s["solved"] / s["attempts"] if s["attempts"] else 0.0
         L.append(
             f"| **{s['label']}** | {s['agent']} | {s['version']} | `{s['model']}` | {s['solved']}/{s['attempts']} "
-            f"| {s['score'] * 100:.1f} % ({s['wilson'][0] * 100:.0f}–{s['wilson'][1] * 100:.0f} %) "
+            f"| {trial_rate:.1f} % ({s['wilson'][0] * 100:.0f}–{s['wilson'][1] * 100:.0f} %) "
             f"| {s['score'] * 100:.1f} % ({s['ci'][0] * 100:.1f}–{s['ci'][1] * 100:.1f} %) | {s['no_verdict']} | {exc} |"
         )
     L.append("")
@@ -559,7 +577,7 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
         cross = (allr["lo"] > 1 or allr["hi"] < 1) or (outr and (outr["lo"] > 1 or outr["hi"] < 1))
         call = "difference" if sep >= 0.20 and cross else "no difference detected at this power"
         out_txt = f"{outr['ratio']:.2f}× [{outr['lo']:.2f}, {outr['hi']:.2f}]" if outr else "—"
-        L.append(f"| {b} ÷ {a} | {allr['ratio']:.2f}× [{allr['lo']:.2f}, {allr['hi']:.2f}] | {allr['lo']:.2f}–{allr['hi']:.2f} | {out_txt} | {call} |")
+        L.append(f"| {b} ÷ {a} | {allr['ratio']:.2f}× | {allr['lo']:.2f}–{allr['hi']:.2f} | {out_txt} | {call} |")
     L.append("")
     return "\n".join(L) + "\n"
 
@@ -604,7 +622,7 @@ def main() -> int:
     svg_bar_chart(
         correct_chart,
         "Task solve rate by arm",
-        f"mean of per-cell pass rates over {len(shared)} cells, k=3 attempts per cell · error bars: 95 % task-bootstrap CI",
+        f"mean of per-cell pass rates over {len(shared)} scoreable cells · error bars: 95 % task-bootstrap CI",
         labels,
         [{"name": "solve rate", "values": [s["score"] * 100 for s in stats],
           "errors": [(s["ci"][0] * 100, s["ci"][1] * 100) for s in stats]}],
@@ -638,11 +656,13 @@ def main() -> int:
     matrix_chart = charts_dir / "codemode-comparison-matrix.svg"
     svg_heatmap(
         matrix_chart,
-        "Per-cell pass matrix (k=3)",
-        "task-side cells excluded · green 3/3 · yellow 1/3 · red 0/3",
+        "Per-cell pass matrix",
+        "task-side cells excluded · green pass · red fail · label = solved / attempts",
         sorted(shared),
         labels,
         {(t, lab): cells_by_arm[lab][t]["rate"] for t in shared for lab in labels},
+        {(t, lab): f"{int(round(sum(cells_by_arm[lab][t]['rates'])))}/{cells_by_arm[lab][t]['attempts']}"
+         for t in shared for lab in labels},
     )
 
     md = render_markdown(

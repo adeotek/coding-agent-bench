@@ -32,14 +32,15 @@ def check(name: str, cond: bool, detail: str = "") -> None:
         FAILS.append(name)
 
 
-def trial(job_dir: Path, task: str, n: int, reward: float, in_tok: int, out_tok: int, seconds: float) -> None:
+def trial(job_dir: Path, task: str, n: int, reward: float, in_tok: int, out_tok: int, seconds: float,
+          agent: str | None = None) -> None:
     d = job_dir / f"{task}__{n:04d}"
-    d.mkdir(parents=True)
+    d.mkdir(parents=True, exist_ok=True)
     start = "2026-12-17T00:00:00+00:00"
     (d / "result.json").write_text(json.dumps({
         "task_name": task,
         "trial_name": d.name,
-        "agent_info": {"name": job_dir.name, "version": "vX", "model_info": {"name": "m"}},
+        "agent_info": {"name": agent or job_dir.name, "version": "vX", "model_info": {"name": "m"}},
         "agent_result": {"n_input_tokens": in_tok, "n_cache_tokens": in_tok // 2,
                          "n_output_tokens": out_tok, "cost_usd": 0.001},
         "verifier_result": {"rewards": {"reward": reward}},
@@ -96,6 +97,20 @@ def main() -> int:
     check("mcnemar(0,0)=1.0", ca.mcnemar_exact(0, 0) == 1.0)
     v = [0.1, 0.2, 0.3, 0.4, 0.5]
     check("bootstrap is deterministic for a fixed seed", ca.boot_ci(v) == ca.boot_ci(v), str((ca.boot_ci(v), ca.boot_ci(v))))
+
+    # a pooled arm: main job + top-up job, same agent/version/model
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        make_store(tmp)
+        pool = tmp / "arm-pool"
+        trial(pool, "task-one", 0, 1.0, 1000, 100, 60, agent="arm-a")
+        trial(pool, "task-two", 0, 0.0, 1000, 100, 120, agent="arm-a")
+        ca.JOBS = tmp
+        pooled, _ = ca.load_arms([("P", "arm-a+arm-pool")])
+        check("pooled arm: rows from both jobs", len(pooled[0]["rows"]) == 11, str(len(pooled[0]["rows"])))
+        check("pooled arm: job spec recorded", pooled[0]["job"] == "arm-a+arm-pool", pooled[0]["job"])
+        pcells = ca.cells_of(pooled[0], {})
+        check("pooled arm: attempts accumulate per cell", pcells["task-one"]["attempts"] == 4, str(pcells["task-one"]["attempts"]))
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)

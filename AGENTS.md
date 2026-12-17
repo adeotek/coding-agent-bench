@@ -95,6 +95,23 @@ make -n <target>             # show what a target would run, without running it
   (`matrix` prints `k/n rate (95% Wilson interval)` and **refuses** a job whose cells were attempted once
   — exit 2, `--allow-n1` for forensics; a letter from a single draw is how four cell-level claims in this
   repo's history got written). (`runs | summary <job> | matrix <job>… | steps <job>… | credit <job>… | export <job>… | report <job>… | compare <job>… | diff <job> <task> | json <job>…`). `steps` reads the agent transcript rather than `result.json` — moca's `moca-session.jsonl` (one record per assistant turn, own `usage`) and the other agents' ATIF `trajectory.json` (one `source: agent` step per turn) — and reports turns, tool calls, tokens/turn and proximity to the step cap; its moca token total must equal `result.json`'s `n_input_tokens` (verified: 8.54 M on `…100949-2263993`). The job store is ground truth; the report prose is not. Reading `verifier_result.reward` instead of `verifier_result.rewards.reward` yields `None` for every trial — the script exists partly to keep that mistake out of the reports.
+- **`scripts/compare_arms.py` + `make arms`** — the multi-arm comparison tool (built for the 2026-12-17
+  codemode round): paired correctness / speed / token tables from `results/jobs/` — arm score = mean of
+  per-cell pass rates with a task-bootstrap 95 % CI (2000 resamples, seed `20261217`), exact McNemar on
+  majority flips (rate ≥ 0.5 vs < 0.5), token and median-time ratios sum(B)/sum(A) — plus four SVG charts.
+  Args are `label=job` pairs; a label may **pool** jobs (`label=job1+job2`, e.g. an arm plus a top-up job
+  for cells left under-measured by no-verdict failures). No-verdict trials leave the denominators;
+  `AgentTimeoutError` trials stay in the denominator as 0.0 (the verifier still runs). `test/compare_arms_test.py`
+  pins the math in `make test`.
+- **`scripts/codemode_check.py`** — codemode mechanism audit for moca jobs: per-job counts of session
+  prompt markers (codemode "sandboxed reactor" vs the tool-list prompt), trials with ≥1 `codemode` tool
+  call, tool-call counts and model/version per session.
+- **Dated rounds (`docs/bench-2026-*.md` + `docs/charts/`)** — a round wider than the two tracking
+  reports' fixed comparison (a new knob, a new model) gets its own pre-registered document
+  (`docs/prereg-2026-*.md`) and its own dated report, regenerated from the job store — the 2026-12-17
+  round is `docs/bench-2026-12-17-codemode-comparison.md` (moca codemode off/on, local qwen4, Pi,
+  OpenCode; four SVGs under `docs/charts/`). The two tracking reports still get the row/headline in the
+  same commit.
 - **`docs/tb2-subset-24.txt`** — the comparison set for post-screening rounds: the fixed 12 (byte-identical
   prefix, so `grep -v '^#' … | head -12` reproduces the old set) plus 12 cells chosen from the screening
   sweep because moca fails them or only passes them by grinding. Expected moca score ~18–20/24; the

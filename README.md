@@ -16,13 +16,17 @@ agents/opencode_v2.py   Harbor integration for OpenCode v2 (@opencode/cli)
 scripts/bench.sh        main entry point (setup | doctor | probe | dry-run | run | view | prune)
 scripts/render_config.py renders the effective Harbor JobConfig JSON per profile
 scripts/bench_report.py re-derives the report tables from results/jobs (runs|summary|matrix|steps|compare|json)
+scripts/compare_arms.py paired multi-arm comparison from results/jobs: tables + SVG charts (make arms)
+scripts/codemode_check.py codemode mechanism audit for moca jobs (prompt markers, tool-call counts)
 scripts/probe-auth.sh   live 1-token credential probes (local binaries, scratch state)
 test/                   unit tests for the moca run line and the report parsers (make test)
 docs/tb2-subset-12.txt       the fixed 12-task subset every comparison uses
 docs/tb2-subset-24.txt       the comparison set: the fixed 12 + 12 cells moca cannot pass cheaply
+docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 codemode round (subset-24 + 4 never-run cells)
 docs/tb2-screen.txt          the 77 never-run tasks, ordered cheap-first (make screen BATCH=N)
 docs/moca-bench-report.md    every moca run, cross-version, with the next-release actions
 docs/agents-bench-report.md  moca vs Claude Code vs OpenCode vs Pi
+docs/bench-2026-12-17-codemode-comparison.md  the five-arm codemode/local-model round (tables + charts)
 Makefile                thin wrappers around bench.sh (make help)
 results/                job results + rendered configs (gitignored)
 .env                    your credentials + run knobs (gitignored)

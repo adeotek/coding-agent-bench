@@ -4,11 +4,59 @@ Four agents, one fixed task set, one Docker sandbox, the task's own verifier. Th
 cross-agent view; the release-by-release moca history is in
 [`moca-bench-report.md`](moca-bench-report.md).
 
-> **This is a snapshot, not a live ranking.** The only four-agent sweep is the 2026-10-16 job
-> (`cab-subset-20261016-004433`). Since then only moca has been re-run — five times — and it
-> moved from 6/12 to 10/12 and back to 8/12 (see the moca report). The other three agents have
-> not been measured since. Treat the table below as *what the field looked like at those pins*;
-> the current-pin comparison is the run this report is waiting for.
+> **Where the current numbers are.** The current-pin comparison is the pre-registered five-arm round
+> of **2026-12-17** (moca v0.9.2 with `codemode` off and on, Pi 1.10.0, OpenCode 2.5.1 on
+> `opencode-go/deepseek-v4.1-flash`, plus a local `ollama/qwen4:35b-a3b` arm; 27 cells × 3 attempts) —
+> headline below, full tables and charts in
+> [`bench-2026-12-17-codemode-comparison.md`](bench-2026-12-17-codemode-comparison.md). The 2026-10-28
+> and 2026-10-31 sweeps that follow it sit at earlier pins and are kept as history.
+
+## Headline — 2026-12-17, five-arm comparison on the current pins (27 cells × 3 attempts, pre-registered)
+
+moca v0.9.2 (`codemode` off and on), Pi 1.10.0 and OpenCode 2.5.1 on `opencode-go/deepseek-v4.1-flash`,
+plus moca v0.9.2 on a local `ollama/qwen4:35b-a3b`. Task set `docs/tb2-comparison-27.txt` — 27 cells
+× 3 attempts, 25 scoreable (task-side cells excluded) — 405 trials plus a 33-trial top-up for the
+OpenCode arm, 21.9 h wall, $3.08 harness-reported for the three cost-reporting zen arms.
+
+| arm | score (95 % task-bootstrap CI) | solved trials | median agent time | tokens / solved | $ / solved | exceptions / no verdict |
+|---|---|---|---|---|---|---|
+| **moca-on v0.9.2** | 85.3 % (70.7–96.0) | 64/75 | 1.8 min | 424 k | $0.0155 | 3 timeouts |
+| **OpenCode 2.5.1** | 84.0 % (73.3–93.3) | 77/90 | 1.8 min | 333 k | not reported | 18 no-verdict, 6 with verdict |
+| **moca-off v0.9.2** | 81.3 % (66.7–93.3) | 61/75 | 1.7 min | 374 k | $0.0145 | 2 timeouts |
+| **Pi 1.10.0** | 78.7 % (64.0–92.0) | 59/75 | 1.6 min | **312 k** | **$0.0135** | 2 timeouts |
+| **moca v0.9.2 @ qwen4:35b-a3b** | 52.0 % (36.0–68.0) | 39/75 | 15.0 min | 510 k | — | 39 timeouts + 1 exit code |
+
+**The four deepseek arms are one instrument at this power.** Every pairwise correctness interval
+includes zero and no McNemar p clears 0.10: moca-on − moca-off +4.0 pts (CI −1.3…+9.4, p = 0.50),
+moca-on − Pi +6.7 (p = 0.50), moca-off − Pi +2.7 (p = 1.00), moca-off − OpenCode −2.7 (p = 1.00),
+OpenCode vs the two moca arms and Pi within 1–5 pts. Median agent times sit within ±8 % of each other
+(ratio CIs all 0.92–1.08); total tokens per solved task do not separate either (Pi 312 k, OpenCode
+333 k, moca-off 374 k, moca-on 424 k; all ratio CIs cover 1). What does separate: **OpenCode emits
+0.30× moca-off's output tokens** (CI 0.21–0.49) — shorter transcripts, and its two visible losses
+(`sanitize-git-repo` 1/6, `db-wal-recovery` 1/3) are the bill.
+
+**`codemode` is not a measurable win or loss.** Two cells flip to "on" (`large-scale-text-editing`,
+`pytorch-model-cli`, both 1/3 → 2/3), one to "off" (`dna-assembly`, 1/3 → 0/3); speed 1.08× (CI
+0.95–1.31); tokens 1.19× (CI 0.95–1.42, under the 20 % bar). The mechanism was audited, not assumed:
+81/81 moca-on sessions carry the codemode system prompt and 81/81 trials made ≥1 `codemode` call
+(1 159 calls; 0 in the off arm); all 243 moca sessions report `mocaVersion v0.9.2`
+(`scripts/codemode_check.py`).
+
+**The local model is the round's only correctness difference.** `qwen4:35b-a3b` scores 52.0 % — 26.7
+pts behind Pi, 29.3 behind moca-off, 32.0 behind OpenCode, 33.3 behind moca-on (McNemar p ≤ 0.039
+for each) — at 5.35× moca-off's median agent time (CI 3.62–8.01), with 39 of 75 scored attempts
+ending at the task's agent timeout (counted as failures; the verifier still runs). Its 0/3 cells
+(`circuit-fibsqrt`, `custom-memory-heap-crash`, `mailman`, `password-recovery`) are 3/3 for every
+deepseek arm. Zero dollars, and the price is the wall clock and the score.
+
+**Caveat that rides the OpenCode column.** The OpenCode arm's main job lost 17 trials to no-verdict
+infrastructure failures (15 `AgentSetupTimeoutError` — Harbor's OpenCode `install()` apt-installs
+`nodejs`+`npm` and blew the 360 s setup cap under load — and 2 `VerifierTimeoutError`), leaving 11
+scoreable cells under 3 scored attempts; a 33-trial top-up job re-ran exactly those cells
+(`--agent-setup-timeout-multiplier 3 --verifier-timeout-multiplier 2`, `N_CONCURRENT=1`) and the two
+jobs are pooled as the arm (90 scored attempts of 108; the score weights cells equally, so it is
+84.0 % against a 85.6 % trial rate). That is the only deviation from the pre-registration; the
+complete list is in the prereg outcome.
 
 ## Headline — 2026-10-28, 23-cell sweep on the current pins (92 trials, 4 h 39 m, $14.84)
 

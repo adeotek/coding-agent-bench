@@ -8,12 +8,16 @@ trusting this prose. The cross-agent comparison lives in
 produced the diagnoses below are [`bench-2026-10-11-…`](bench-2026-10-11-moca-claude-code-pi.md)
 and [`bench-2026-10-16-…`](bench-2026-10-16-moca-claude-code-pi-opencode.md).
 
-> **Pin vs measurement.** `MOCA_VERSION` is **v0.7.11** (released 2026-10-28, the truncated-turn
-> retry) and it is measured: **18/23 on the four-agent sweep of 2026-10-28** and on the truncation arms
-> (two cells, k=3 and k=10). The 12-task subset has **not** been re-run on this pin — its newest number
-> is still **v0.7.10, 11/12 on 2026-10-25** (`…20261025-014057-1313816`), and that round also changed the
-> model and the step budget, so read it as a new baseline: the earlier glm rows at 100 steps are history,
-> not the other arm of a controlled comparison.
+> **Pin vs measurement.** `MOCA_VERSION` is **v0.9.2** (released 2026-12-15) and its measured round is
+> the pre-registered five-arm **codemode comparison of 2026-12-17** ([`bench-2026-12-17-codemode-comparison.md`](bench-2026-12-17-codemode-comparison.md)):
+> on the 25 scoreable cells of `docs/tb2-comparison-27.txt` at k = 3, moca v0.9.2 solves **81.3 %** with
+> `codemode` off and **85.3 %** with it on (+4.0 pts, CI −1.3…+9.4, McNemar p = 0.50 — no difference
+> detected), at 374 k / 424 k tokens per solved task. Pi 1.10.0 (78.7 %) and OpenCode 2.5.1 (84.0 %) on
+> the same model are inside the same noise; moca on a local `qwen4:35b-a3b` (52.0 %, 5.35× slower) is a
+> measured step down. The 12-task subset has **not** been re-run since v0.7.10 — its newest number is
+> **11/12 on 2026-10-25** (`…20261025-014057-1313816`), and that round also changed the model and the
+> step budget, so read it as a baseline: the earlier glm rows at 100 steps are history, not the other arm
+> of a controlled comparison.
 
 ## Protocol
 
@@ -544,10 +548,57 @@ because `build-cython-ext` rotted from "all agents pass" to "oracle fails" **ins
 the audit is now a gate to re-run before every round, not a one-off. Full evidence:
 `docs/task-defects.md`.
 
+## Codemode comparison — 2026-12-17, v0.9.2: `codemode` off vs on (27 cells, k = 3, pre-registered)
+
+The first round on the v0.8.x–v0.9.x line, and the first to measure moca's experimental
+`codemode` surface on Terminal-Bench. Pre-registered in
+[`prereg-2026-12-17-codemode-comparison.md`](prereg-2026-12-17-codemode-comparison.md); full tables,
+four SVG charts and the per-cell notes in
+[`bench-2026-12-17-codemode-comparison.md`](bench-2026-12-17-codemode-comparison.md). Same task set
+(`docs/tb2-comparison-27.txt`, 27 cells × 3 attempts), same model
+(`opencode-go/deepseek-v4.1-flash`), same Harbor 0.25.0.
+
+| arm | job (all 2026-12-17) | solved trials | score (95 % task-bootstrap CI) | median agent time | tokens / solved | $ / solved |
+|---|---|---|---|---|---|---|
+| v0.9.2, codemode off | `cab-subset-moca-off-20261217-015401-210288` (81) | 61/75 | 81.3 % (66.7–93.3) | 1.7 min | 374 k | $0.0145 |
+| v0.9.2, codemode on | `cab-subset-moca-on-20261217-050228-535386` (81) | 64/75 | 85.3 % (70.7–96.0) | 1.8 min | 424 k | $0.0155 |
+| v0.9.2, `qwen4:35b-a3b` (off) | `cab-subset-moca-ollama-20261217-012606-136960` (81) | 39/75 | 52.0 % (36.0–68.0) | 15.0 min | 510 k | — |
+
+**Codemode is not a measurable win or loss at this power.** moca-on − moca-off = **+4.0 pts**
+(task-bootstrap 95 % CI −1.3…+9.4; 2 cells flip to "on", 0 to "off"; exact McNemar p = 0.50) — the
+pre-registered rule needs CI ≠ 0 and p < 0.10 at 5+ majority flips. The flips: `large-scale-text-editing`
+and `pytorch-model-cli` go 1/3 → 2/3 to on, `dna-assembly` goes 1/3 → 0/3 to off; a 1/3 ↔ 2/3 move
+is one attempt. Speed: on ÷ off 1.08× (CI 0.95–1.31). Tokens: 1.19× on (CI 0.95–1.42 — under the registered 20 % bar and
+the CI covers 1); output tokens alone 1.13× (CI 1.04–1.28 — excludes 1, under
+the bar; moca's own campaign measured 1.25× for small tasks). The pre-registered guess that the saving
+would concentrate in `large-scale-text-editing`-style cells did not hold per trial: 1.39 M vs 1.26 M
+tokens on that cell (1.10×); its per-solved drop (1.26 M → 0.69 M) is 2/3 vs 1/3 solved.
+
+**Codemode mechanism, audited not assumed** (`scripts/codemode_check.py`, all 243 sessions):
+moca-on — 81/81 system prompts carry the codemode description, 81/81 trials made ≥1 `codemode` call
+(1 159 calls, plus 7 `web`); moca-off and moca-ollama — 81/81 tool-list prompt, 0 codemode calls; all
+sessions `mocaVersion v0.9.2`. The v0.9.2 codemode surface is `codemode` + a direct `web` tool.
+
+**The local-model arm is the round's only correctness difference.** `qwen4:35b-a3b` behind the same
+harness: 52.0 %, 26.7–33.3 pts behind every moca/deepseek arm (McNemar p = 0.039 against off, 0.004
+against on); 5.35× slower median agent time (CI 3.62–8.01); 39 of 75 scored attempts ended at the
+task's agent timeout (counted as failures — the verifier still runs); 0/3 on `circuit-fibsqrt`,
+`custom-memory-heap-crash`, `mailman` and `password-recovery`, all 3/3 for the deepseek arms. Zero
+dollars, and the price is the wall clock and the score.
+
+**Notes.** Exceptions: moca-off 2 × `AgentTimeoutError`, moca-on 3 ×, ollama 39 × `AgentTimeoutError`
++ 1 × exit-code. No arm had a no-verdict trial (all exceptions still received a verifier verdict).
+The round ran beside the four-arm comparison (Pi 1.10.0 78.7 %, OpenCode 2.5.1 84.0 % on the same 25
+cells, no pair separable from moca) — see the agents report. Spend: harness-reported $1.0173 (off) +
+$1.0812 (on) whole-job; the ollama arm is free (LAN server).
+
 ## Summary — where the current pin stands, against every earlier release
 
-**The pin is v0.7.12 and the 12-task numbers below are still v0.7.10's.** v0.7.12 (2026-10-30) raises the
-per-turn output ceiling on the retry after a truncated turn — `min(model limit, context.reserveTokens) ×
+**The pin is v0.9.2 and its measured round is the 27-cell codemode comparison of 2026-12-17 above**
+(81.3 % with codemode off, 85.3 % with it on, 25 scoreable cells at k = 3; level with Pi 1.10.0 and
+OpenCode 2.5.1 on the same model). The opening of this Summary is the v0.7.12 measurement, the last
+release-explicit round before the v0.8.x–v0.9.x line; the 12-task numbers below are still v0.7.10's.
+v0.7.12 (2026-10-30) raises the per-turn output ceiling on the retry after a truncated turn — `min(model limit, context.reserveTokens) ×
 2^attempt`, capped at the model's own limit — and allows three rescues per run, reset by any tool call.
 Measured at k=10 on the cell that motivated it, against both earlier releases on the same cell:
 
