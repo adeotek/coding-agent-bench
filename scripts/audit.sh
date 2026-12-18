@@ -18,6 +18,7 @@
 #   KEEP_IMAGES=1 ./scripts/audit.sh      # never delete images
 #   FORCE=1 ./scripts/audit.sh            # re-run batches that already have a job
 set -euo pipefail
+shopt -s nullglob
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
@@ -44,9 +45,13 @@ subset = pathlib.Path("docs/tb2-subset-24.txt")
 keep = {l.split()[0] for l in subset.read_text().splitlines() if l.strip() and not l.strip().startswith("#")} if subset.is_file() else set()
 
 done: set[str] = set()
+# Audit jobs from earlier rounds live in results/archive/jobs — resolve both so a
+# queue resumed against the archived store does not re-audit every cell.
+roots = (pathlib.Path("results/jobs"), pathlib.Path("results/archive/jobs"))
 for marker in sorted((out / "jobs").glob("batch-*.job")):
-    job = pathlib.Path("results/jobs") / marker.read_text().strip()
-    if not job.is_dir():
+    name = marker.read_text().strip()
+    job = next((root / name for root in roots if (root / name).is_dir()), None)
+    if job is None:
         continue
     for trial in job.iterdir():
         if (trial / "result.json").is_file():

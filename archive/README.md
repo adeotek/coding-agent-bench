@@ -28,18 +28,28 @@ and `AGENTS.md`.
 - `determinism_probe.py` — asked the zen endpoint whether sampling noise is removable (`determinism.md`)
 - `codemode_check.py` — one-off mechanism audit of the 2026-12-17 moca sessions
 
-**`results/`** (gitignored, host-only) — everything moved out of `results/jobs`
-to keep only the current round there:
+**`results/`** (gitignored, host-only) — the job store was reduced to the
+current round when this archive was made:
 
-- `results/archive/jobs/` — every job before the 2026-12-17 round, the moca
-  Ollama arm of that round (`cab-subset-moca-ollama-*`, `cab-smoke-smoke-ollama-*`),
-  every audit / repair / local-audit job
-- `results/archive/audit/` — the audit job store and logs (the `.job` markers
-  `make runlist` reads; `bench_report.py load_job` falls back to
-  `results/archive/jobs` so the archived jobs still resolve)
-- `results/archive/manifests/`, `results/archive/effective/`, `results/archive/logs/`,
-  `results/archive/arms/` — their manifests, rendered configs, run logs and the
-  hand-driven arm scripts/logs of the 2026-12-17 round
+- `results/jobs/` — only the current (2026-12-17, non-ollama) round.
+- `results/archive/jobs/` — the old rounds, slimmed to what is still evidence:
+  the oracle/nop audit jobs and the repair/authored local-audit jobs are kept
+  in full (they back `make runlist` and `docs/task-repairs.json`), the
+  `configure-git-webserver__*` trials of the job cited in
+  `docs/task-repairs.json` are kept in full, and every other old job keeps
+  only `result.json` + `verifier/ctrf.json` per trial plus its job-level
+  config/manifest/result. The multi-GB agent transcripts, sqlite session DBs
+  and workspace artifacts were deleted; the moca Ollama arms and the old
+  smoke runs were dropped outright. `bench_report.py load_job` falls back to
+  this directory so archived jobs still resolve.
+- `results/audit/` — the audit marker/label store (`jobs/*.job`), still active:
+  `make runlist` derives `docs/tb2-measurable.txt` / `docs/tb2-watch.txt` from
+  it, and `scripts/audit.sh` resumes against it (it resolves job dirs in
+  `results/jobs` first, then `results/archive/jobs`).
+- `results/archive/manifests/`, `results/archive/effective/`,
+  `results/archive/logs/`, `results/archive/arms/` — their manifests, rendered
+  configs, run logs and the hand-driven arm scripts/logs of the 2026-12-17
+  round.
 
 ## Policy
 

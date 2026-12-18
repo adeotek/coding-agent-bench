@@ -33,7 +33,7 @@ docs/task-repairs.json       evidence for the repaired cells under tasks/repairs
 docs/bench-2026-12-17-codemode-comparison.md  the five-arm round write-up (2026-12-17)
 archive/                superseded docs, scripts and the pre-round notes (see archive/README.md)
 Makefile                thin wrappers around bench.sh (make help)
-results/                job results + rendered configs (gitignored; archive/ holds the old rounds)
+results/                job results + rendered configs (gitignored; results/archive/ holds the slimmed old rounds)
 .env                    your credentials + run knobs (gitignored)
 ```
 
@@ -311,7 +311,7 @@ python3 scripts/bench_report.py diff <job> <task>      # why one cell went diffe
 make audit                                            # oracle/nop: is every task a task?
 make sharded PROFILE=subset SHARDS=4                  # same set, N sequential jobs, images pruned between
 SHARD=2/5 TASK_FILE=docs/tb2-all.txt make dry-run ARGS=full   # what one shard would run
-python3 scripts/bench_report.py audit $(cat results/archive/audit/jobs/*.job | sort -u)  # the findings (archived audit store)
+python3 scripts/bench_report.py audit $(cat results/audit/jobs/*.job | sort -u)  # the findings (audit jobs resolve from results/archive/jobs)
 
 `compare` is the only command that makes a claim. Every agent runs the same
 cells, so it pairs them **by task**: the delta is the mean per-task pass-rate

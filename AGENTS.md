@@ -155,9 +155,13 @@ make -n <target>             # show what a target would run, without running it
   and it resolves ~3.4× finer than binary on this set (82 tests vs 24 cells).
 - **`Makefile`** — thin wrappers; each target documented with a `## ` comment (that feeds `make help`).
   `make local-audit` runs the oracle/nop audit of `tasks/` through `scripts/audit-local.sh` (zero tokens).
-- **`results/`** — gitignored output; `results/jobs` holds the current round only, older rounds and
-  the ollama/audit/local jobs live in `results/archive/` (jobs, manifests, effective configs, logs,
-  audit markers). Treat transcripts and logs as potentially sensitive; never commit.
+- **`results/`** — gitignored output; `results/jobs` holds the current round only. `results/archive/`
+  holds the old rounds, slimmed: audit jobs and repair/authored local audits in full, the
+  `configure-git-webserver` trials cited by `docs/task-repairs.json` in full, every other old job as
+  `result.json` + `verifier/ctrf.json` only (the big agent transcripts and DBs were deleted; the
+  ollama arms and old smokes dropped). `results/audit/` is the active audit marker store
+  (`make runlist` reads it; `scripts/audit.sh` resumes against it and resolves job dirs in `results/jobs`
+  then `results/archive/jobs`). Treat transcripts and logs as potentially sensitive; never commit.
 
 ## Credentials (how each agent receives its key)
 
