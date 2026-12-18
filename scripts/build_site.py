@@ -56,7 +56,7 @@ ca = _load("compare_arms", REPO / "scripts" / "compare_arms.py")
 EXPECTED_AGENTS = ("moca", "opencode", "pi", "hermes")
 DISPLAY = {"moca": "moca", "opencode": "OpenCode", "pi": "Pi", "hermes": "Hermes"}
 SHORT = {"moca": "moca", "opencode": "OpenCode", "pi": "Pi", "hermes": "Hermes"}
-COLORS = {"moca": "#2563eb", "opencode": "#16a34a", "pi": "#9333ea", "hermes": "#ea580c"}
+COLORS = {"moca": "#60a5fa", "opencode": "#4ade80", "pi": "#c084fc", "hermes": "#fb923c"}
 GITHUB_URL = "https://github.com/adeotek/coding-agent-bench"
 ACTIVE = ' class="active"'
 
@@ -206,8 +206,8 @@ def short_label(agent: str, codemode: str | None) -> str:
 
 def arm_color(agent: str, codemode: str | None) -> str:
     if agent == "moca" and codemode == "on":
-        return "#60a5fa"  # lighter blue: same agent, the other arm
-    return COLORS.get(agent, "#64748b")
+        return "#bfdbfe"  # lighter blue: same agent, the other arm
+    return COLORS.get(agent, "#94a3b8")
 
 
 def finish_arm(arm: dict, task_side: dict[str, str]) -> dict:
@@ -293,7 +293,7 @@ def agent_pools(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
                     "agent": agent,
                     "label": DISPLAY.get(agent, agent),
                     "short": SHORT.get(agent, agent),
-                    "color": COLORS.get(agent, "#64748b"),
+                    "color": COLORS.get(agent, "#94a3b8"),
                     "version": "",
                     "model": "",
                     "codemode": None,
@@ -434,20 +434,20 @@ def hbar_svg(
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
         'font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">',
-        f'<text x="8" y="22" font-size="15" font-weight="600" fill="#0f172a">{esc(title)}</text>',
-        f'<text x="8" y="40" font-size="11.5" fill="#64748b">{esc(subtitle)}</text>',
+        f'<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">{esc(title)}</text>',
+        f'<text x="8" y="40" font-size="11.5" fill="#94a3b8">{esc(subtitle)}</text>',
     ]
     for i in range(ticks + 1):
         val = vmax * i / ticks
         x = label_w + plot_w * i / ticks
-        out.append(f'<line x1="{x:.1f}" y1="{top - 6}" x2="{x:.1f}" y2="{height - bottom + 4}" stroke="#e2e8f0" stroke-width="1"/>')
+        out.append(f'<line x1="{x:.1f}" y1="{top - 6}" x2="{x:.1f}" y2="{height - bottom + 4}" stroke="#223047" stroke-width="1"/>')
         lbl = f"{val:.0f}{('%' if unit == '%' else '')}" if vmax >= 10 else f"{val:.1f}"
         out.append(f'<text x="{x:.1f}" y="{height - 8}" font-size="10.5" fill="#94a3b8" text-anchor="middle">{lbl}</text>')
     for idx, r in enumerate(rows):
         y = top + idx * row_h
         bar_h = max(row_h - 12, 8)
-        color = "#cbd5e1" if r.get("muted") else (r.get("color") or "#2563eb")
-        text_fill = "#94a3b8" if r.get("muted") else "#334155"
+        color = "#2a3648" if r.get("muted") else (r.get("color") or "#3b82f6")
+        text_fill = "#64748b" if r.get("muted") else "#cbd5e1"
         out.append(
             f'<text x="{label_w - 8}" y="{y + bar_h - 1}" font-size="11.5" fill="{text_fill}" text-anchor="end">'
             f'{esc(r["label"])}</text>'
@@ -461,9 +461,9 @@ def hbar_svg(
             x_lo = label_w + plot_w * r["lo"] / vmax
             x_hi = label_w + plot_w * r["hi"] / vmax
             x_mid = label_w + plot_w * r["value"] / vmax
-            out.append(f'<line x1="{x_lo:.1f}" y1="{y + 1 + bar_h / 2:.1f}" x2="{x_hi:.1f}" y2="{y + 1 + bar_h / 2:.1f}" stroke="#0f172a" stroke-width="1.5"/>')
+            out.append(f'<line x1="{x_lo:.1f}" y1="{y + 1 + bar_h / 2:.1f}" x2="{x_hi:.1f}" y2="{y + 1 + bar_h / 2:.1f}" stroke="#e2e8f0" stroke-width="1.5"/>')
             for x_end in (x_lo, x_hi):
-                out.append(f'<line x1="{x_end:.1f}" y1="{y + 1:.1f}" x2="{x_end:.1f}" y2="{y + 1 + bar_h:.1f}" stroke="#0f172a" stroke-width="1.5"/>')
+                out.append(f'<line x1="{x_end:.1f}" y1="{y + 1:.1f}" x2="{x_end:.1f}" y2="{y + 1 + bar_h:.1f}" stroke="#e2e8f0" stroke-width="1.5"/>')
         else:
             x_mid = label_w + w
         text = r.get("text")
@@ -472,9 +472,9 @@ def hbar_svg(
         tx = min(max(x_mid, label_w + w) + 6, width - 6)
         anchor = "end" if tx > width - 8 else "start"
         if anchor == "end":
-            out.append(f'<text x="{width - 6}" y="{y + bar_h - 1}" font-size="11" fill="#475569" text-anchor="end">{esc(text)}</text>')
+            out.append(f'<text x="{width - 6}" y="{y + bar_h - 1}" font-size="11" fill="#94a3b8" text-anchor="end">{esc(text)}</text>')
         else:
-            out.append(f'<text x="{tx:.1f}" y="{y + bar_h - 1}" font-size="11" fill="#475569">{esc(text)}</text>')
+            out.append(f'<text x="{tx:.1f}" y="{y + bar_h - 1}" font-size="11" fill="#94a3b8">{esc(text)}</text>')
     out.append("</svg>")
     return "\n".join(out)
 
@@ -482,44 +482,46 @@ def hbar_svg(
 # --- HTML shell ---------------------------------------------------------------
 
 CSS = """
-:root{--bg:#f8fafc;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--card:#fff;--blue:#2563eb;--teal:#0d9488;--red:#dc2626;--green:#16a34a}
+:root{color-scheme:dark;--bg:#0b1220;--card:#111a2c;--line:#243044;--fg:#e5e7eb;--muted:#94a3b8;--blue:#60a5fa;--teal:#2dd4bf;--red:#f87171;--green:#4ade80}
 *{box-sizing:border-box}
+html{color-scheme:dark}
 body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
 header{background:var(--card);border-bottom:1px solid var(--line)}
 .wrap{max-width:1120px;margin:0 auto;padding:0 18px}
 nav{display:flex;align-items:center;gap:16px;height:46px;font-size:13.5px}
-nav .brand{font-weight:650;letter-spacing:-.01em;margin-right:6px}
-nav a{color:#475569;text-decoration:none;padding:3px 8px;border-radius:6px}
-nav a.active,nav a:hover{background:#eff6ff;color:#1d4ed8}
+nav .brand{font-weight:650;letter-spacing:-.01em;margin-right:6px;color:#f1f5f9}
+nav a{color:#94a3b8;text-decoration:none;padding:3px 8px;border-radius:6px}
+nav a.active,nav a:hover{background:rgba(96,165,250,.14);color:#bfdbfe}
 nav .gh{margin-left:auto;color:var(--muted)}
-h1{font-size:21px;margin:22px 0 4px;letter-spacing:-.01em}
-h2{font-size:15.5px;margin:26px 0 8px}
+h1{font-size:21px;margin:22px 0 4px;letter-spacing:-.01em;color:#f1f5f9}
+h2{font-size:15.5px;margin:26px 0 8px;color:#f1f5f9}
 .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
 section{margin:16px 0 4px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
-.card .name{font-size:12px;font-weight:600;color:#334155;display:flex;align-items:center;gap:6px}
+.card .name{font-size:12px;font-weight:600;color:#cbd5e1;display:flex;align-items:center;gap:6px}
 .card .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
-.card .big{font-size:24px;font-weight:650;letter-spacing:-.02em;margin:2px 0}
+.card .big{font-size:24px;font-weight:650;letter-spacing:-.02em;margin:2px 0;color:#f1f5f9}
 .card .small{font-size:11.5px;color:var(--muted)}
 .card.missing{border-style:dashed;background:transparent}
 .card.missing .big{font-size:15px;color:var(--muted);font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 tr:last-child td{border-bottom:none}
-th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;background:#f8fafc}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;background:#0e1626}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 td.mono,code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
-.chip{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;background:#f1f5f9;color:#334155;white-space:nowrap}
-.chip.pass{background:#dcfce7;color:#166534}
-.chip.fail{background:#fee2e2;color:#991b1b}
-.chip.warn{background:#fef3c7;color:#92400e}
-.chip.info{background:#e0f2fe;color:#075985}
+code{color:#cbd5e1;background:rgba(148,163,184,.10);padding:0 4px;border-radius:4px}
+.chip{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;background:#1e293b;color:#cbd5e1;white-space:nowrap}
+.chip.pass{background:rgba(74,222,128,.14);color:#4ade80}
+.chip.fail{background:rgba(248,113,113,.14);color:#f87171}
+.chip.warn{background:rgba(250,204,21,.14);color:#facc15}
+.chip.info{background:rgba(96,165,250,.14);color:#93c5fd}
 .muted{color:var(--muted)}
 .tw{overflow-x:auto}
 .chart{margin:10px 0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px}
 .chart svg{width:100%;height:auto;display:block}
-.note{background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:9px 12px;font-size:12.5px;color:#0c4a6e;margin:12px 0}
+.note{background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.28);border-radius:8px;padding:9px 12px;font-size:12.5px;color:#bae6fd;margin:12px 0}
 .foot{color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);margin-top:28px;padding:14px 0 30px}
 a{color:var(--blue)}
 @media (max-width:640px){.wrap{padding:0 10px}table{font-size:11.5px}th,td{padding:5px 6px}}
@@ -540,6 +542,7 @@ def page(title: str, active: str, root: str, body: str) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>{esc(title)} · coding-agent-bench</title>
 <link rel="stylesheet" href="{root}style.css">
 </head>
@@ -777,7 +780,7 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     span = f"{min(dates)} → {max(dates)}" if dates else "—"
     n_trials = sum(len(j["rows"]) for j in comp)
     body.append(
-        f'<div class="sub">Every non-ollama comparison run in <code>results/jobs/</code> pooled per agent — '
+        f'<div class="sub">Every comparison run in <code>results/jobs/</code> pooled per agent — '
         f"{len(comp)} run(s), {n_trials} trials, {esc(span)}. All versions of an agent are pooled here; "
         f"the latest-release comparison is on the <a href=\"index.html\">Summary</a> page.</div>"
     )
@@ -867,7 +870,7 @@ def run_score(arm: dict) -> str:
 def render_runs_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     body = ["<h1>Runs</h1>"]
     body.append(
-        f'<div class="sub">{len(jobs)} run(s) in <code>results/jobs/</code> — non-ollama, non-local, non-audit. '
+        f'<div class="sub">{len(jobs)} run(s) in <code>results/jobs/</code> — the comparison runs and the smoke gates. '
         "Each links to its own page (summary, per-task table, charts).</div>"
     )
     if not jobs:
@@ -905,6 +908,17 @@ def render_runs_page(jobs: list[dict], task_side: dict[str, str]) -> str:
         )
     )
     return page("Runs", "runs", "", "\n".join(body))
+
+
+def _scrub_ollama(value):
+    """Drop recorded ollama knobs from anything shown on a page: the cropped arm
+    is archived and the pages must not mention it (manifests launched before
+    the cleanup still carry OLLAMA_* values in their knobs)."""
+    if isinstance(value, dict):
+        return {k: _scrub_ollama(v) for k, v in value.items() if "ollama" not in str(k).lower()}
+    if isinstance(value, list):
+        return [_scrub_ollama(v) for v in value]
+    return value
 
 
 def render_run_page(job: dict, task_side: dict[str, str]) -> str:
@@ -1071,11 +1085,14 @@ def render_run_page(job: dict, task_side: dict[str, str]) -> str:
             meta_rows.append([f"<strong>{esc(key)}</strong>", f"<code>{esc(value)}</code>"])
     if meta_rows:
         body.append(table(["field", "value"], meta_rows))
-    if manifest.get("knobs"):
-        knobs = " · ".join(f"{esc(k)}={esc(v)}" for k, v in sorted(manifest["knobs"].items()) if v not in ("", None))
-        body.append(f'<p class="sub"><strong>knobs:</strong> <code>{knobs}</code></p>')
-    if manifest.get("agents"):
-        body.append(f'<p class="sub"><strong>agents:</strong> <code>{esc(json.dumps(manifest["agents"], ensure_ascii=False))}</code></p>')
+    knobs_dict = _scrub_ollama(manifest.get("knobs") or {})
+    if knobs_dict:
+        knobs = " · ".join(f"{esc(k)}={esc(v)}" for k, v in sorted(knobs_dict.items()) if v not in ("", None))
+        if knobs:
+            body.append(f'<p class="sub"><strong>knobs:</strong> <code>{knobs}</code></p>')
+    agents_meta = _scrub_ollama(manifest.get("agents"))
+    if agents_meta:
+        body.append(f'<p class="sub"><strong>agents:</strong> <code>{esc(json.dumps(agents_meta, ensure_ascii=False))}</code></p>')
     return page(job["name"], "runs", "../", "\n".join(body))
 
 
