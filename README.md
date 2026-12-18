@@ -1,12 +1,13 @@
 # coding-agent-bench
 
-Compare coding agents — **[moca](https://github.com/adeotek/moca)**, **OpenCode**, **Pi**, and **Claude Code** — on the same tasks, using [**Terminal-Bench 2.0**](https://www.tbench.ai/) through [**Harbor**](https://github.com/harbor-framework/harbor), the evaluation framework from the Terminal-Bench team.
+Compare coding agents — **[moca](https://github.com/adeotek/moca)**, **OpenCode**, **Pi**, and **Hermes Agent** — on the same tasks, using [**Terminal-Bench 2.0**](https://www.tbench.ai/) through [**Harbor**](https://github.com/harbor-framework/harbor), the evaluation framework from the Terminal-Bench team.
 
 Harbor runs every trial in a Docker container: it installs the agent CLI *inside* the task environment, hands it the task instruction, and scores the result with the task's own verifier. All four agents therefore run under identical task conditions, and the scores are comparable to the public Terminal-Bench leaderboard.
 
-- **moca, OpenCode, Pi** run the same model (`opencode-go/deepseek-v4.1-flash` by default, via the OpenCode zen key).
-- **Claude Code** runs its own Anthropic model (it cannot use a zen key) — same tasks, same sandbox, different model. That's accepted by design.
-- Everything is pinned and re-runnable: Harbor version, moca release, dataset version, and the rendered job config are all recorded.
+- **moca, OpenCode, Pi, Hermes Agent** run the same model (`opencode-go/deepseek-v4.1-flash` by default) through the OpenCode zen key — one variable, `OPENCODE_API_KEY`, for all four. Hermes has no built-in `opencode-go` route, so its arm pins the gateway explicitly (`base_url` = `https://opencode.ai/zen/go/v1`, OpenAI chat-completions format, key read as `OPENCODE_API_KEY`).
+- Everything is pinned and re-runnable: Harbor version, each agent release, dataset version, and the rendered job config are all recorded.
+- The comparison is published as a static site built from `site/` (GitHub Pages): a summary, one page per run, and an overall comparison across all runs. `scripts/bench.sh run` regenerates it after every run; `make site` does it by hand.
+- Older material (the Claude Code era, the Ollama arm, superseded rounds and pre-registrations, one-off tooling) is kept under [`archive/`](archive/README.md) — not active, kept for provenance.
 
 ## Layout
 
@@ -17,18 +18,22 @@ scripts/bench.sh        main entry point (setup | doctor | probe | dry-run | run
 scripts/render_config.py renders the effective Harbor JobConfig JSON per profile
 scripts/bench_report.py re-derives the report tables from results/jobs (runs|summary|matrix|steps|compare|json)
 scripts/compare_arms.py paired multi-arm comparison from results/jobs: tables + SVG charts (make arms)
-scripts/codemode_check.py codemode mechanism audit for moca jobs (prompt markers, tool-call counts)
+scripts/build_site.py   builds the static site in site/ from results/jobs (make site; run after every run)
 scripts/probe-auth.sh   live 1-token credential probes (local binaries, scratch state)
-test/                   unit tests for the moca run line and the report parsers (make test)
-docs/tb2-subset-12.txt       the fixed 12-task subset every comparison uses
+test/                   unit tests for the moca run line, the report parsers and the site builder (make test)
+site/                   the published static site (index, overall, runs, runs/<job>) — built, never hand-edited
+.github/workflows/pages.yml  deploys site/ to GitHub Pages on push to main
+docs/tb2-all.txt             the 89 terminal-bench 2.0 task names (audit input)
+docs/tb2-measurable.txt      the 78 cells whose oracle passes here (derived; make runlist)
+docs/tb2-watch.txt           the 11 cells that are not healthy (derived; make runlist)
 docs/tb2-subset-24.txt       the comparison set: the fixed 12 + 12 cells moca cannot pass cheaply
-docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 codemode round (subset-24 + 4 never-run cells)
-docs/tb2-screen.txt          the 77 never-run tasks, ordered cheap-first (make screen BATCH=N)
-docs/moca-bench-report.md    every moca run, cross-version, with the next-release actions
-docs/agents-bench-report.md  moca vs Claude Code vs OpenCode vs Pi
-docs/bench-2026-12-17-codemode-comparison.md  the five-arm codemode/local-model round (tables + charts)
+docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 round (subset-24 + 4 never-run cells)
+docs/task-side.json          cells with a demonstrated verifier defect — excluded from every score
+docs/task-repairs.json       evidence for the repaired cells under tasks/repairs
+docs/bench-2026-12-17-codemode-comparison.md  the five-arm round write-up (2026-12-17)
+archive/                superseded docs, scripts and the pre-round notes (see archive/README.md)
 Makefile                thin wrappers around bench.sh (make help)
-results/                job results + rendered configs (gitignored)
+results/                job results + rendered configs (gitignored; results/archive/ holds the slimmed old rounds)
 .env                    your credentials + run knobs (gitignored)
 ```
 
@@ -51,16 +56,15 @@ Put them in `.env` (`cp .env.example .env`; it is gitignored):
 
 | Agent(s) | Variable | Where to get it |
 |---|---|---|
-| moca, OpenCode, Pi | `OPENCODE_API_KEY` | your OpenCode zen key (same key as `~/projects/moca/.env`), used for the `opencode-go` tier |
-| Claude Code | `ANTHROPIC_API_KEY` **or** `CLAUDE_CODE_OAUTH_TOKEN` | an Anthropic API key; or a subscription token from `claude setup-token` (1-year, headless-friendly) |
+| moca, OpenCode, Pi, Hermes | `OPENCODE_API_KEY` | your OpenCode zen key (same key as `~/projects/moca/.env`), used for the `opencode-go` tier |
 
 How credentials reach the containers:
 
 - **moca** — the adapter writes a minimal `~/.config/moca/config.jsonc` that references the key as `env:OPENCODE_API_KEY` (the key is never written to disk). The value is delivered in Harbor's agent phase via `--ae OPENCODE_API_KEY=…`, which `bench.sh` adds automatically.
 - **OpenCode / Pi** — same mechanism, same variable: the provider-dependent agents get the credential for the model selected with `-m`.
-- **Claude Code** — Harbor auto-forwards `ANTHROPIC_API_KEY` / `CLAUDE_CODE_OAUTH_TOKEN` from the process environment during that agent's phase only.
+- **Hermes** — Harbor's built-in `hermes` adapter resolves the key from `OPENCODE_API_KEY` (`model_api_key_name`) and writes it into the container as `OPENAI_API_KEY` for the custom provider profile it points at `https://opencode.ai/zen/go/v1` (OpenAI chat-completions format). Hermes detects the opencode.ai host and sends the `x-opencode-session` header the go tier requires.
 
-One name, deliberately: `OPENCODE_API_KEY` is moca's own built-in default for the `opencode-go` provider, so all three zen agents read the same variable. The old `OPENCODE_GO_KEY` name is still accepted by `bench.sh` with a deprecation warning (rename it in `.env`).
+One name, deliberately: `OPENCODE_API_KEY` is moca's own built-in default for the `opencode-go` provider, so all four agents read the same variable. The old `OPENCODE_GO_KEY` name is still accepted by `bench.sh` with a deprecation warning (rename it in `.env`).
 
 (Note: `--ae` values appear transiently in the local process's argv. The `.env` file itself is never handed to Harbor, and keys are never written into the rendered config.)
 
@@ -98,41 +102,14 @@ make subset         # terminal-bench@2.0, first N_TASKS tasks (default 20) × 4 
 ```
 
 - Runs for **hours**, not minutes: expect several hours with `N_CONCURRENT=2` on a 6-core box.
-- API cost is real: budget a couple of dollars to low tens of dollars per sweep for the zen models, more for Claude. The profile defaults to **`N_ATTEMPTS=3`** because one attempt is one draw from a cell's own rate — set `N_ATTEMPTS=1` only for a wiring check, and expect `bench_report.py matrix` to refuse the job.
+- API cost is real: budget a couple of dollars per sweep for the zen models. The profile defaults to **`N_ATTEMPTS=3`** because one attempt is one draw from a cell's own rate — set `N_ATTEMPTS=1` only for a wiring check, and expect `bench_report.py matrix` to refuse the job.
 - Prefer a **fixed task list** for comparability across runs:
 
   ```bash
   TASK_NAMES=task-a,task-b,task-c make subset   # .env knob, same effect
   ```
 
-### 3. Screening new tasks (moca only)
-
-The 12-task subset is saturated (11/12 for three of four agents, the one loss task-side), so
-growth now comes from failures elsewhere, not from a bigger sample of the same 12.
-`docs/tb2-screen.txt` lists the 77 terminal-bench 2.0 tasks this bench has never run, ordered
-cheap-first; `docs/tb2-screen-batch-1.txt` is the first 10.
-
-```bash
-make screen              # batch 1: moca only, 1 attempt, ~$0.20 of zen spend
-make screen BATCH=3      # next 10-task batch
-make prune               # between batches — task images are GB-sized
-scripts/bench_report.py steps cab-subset-<stamp>   # turns/tools/tokens per trial
-```
-
-Read the result as a **failure corpus**, not a score: the value is in the cells moca drops and
-in how many turns it spends failing. `steps` reports turns (one model response plus its tool
-calls), tool calls, tokens/turn and proximity to `MOCA_MAX_STEPS`, so a failure can be
-classified as budget exhaustion, a tool loop, context growth, or a plain wrong answer.
-
-The 2026-10-25 sweep (batches 1–3, 30 tasks, 25/30, $0.43) is written up in
-[`docs/moca-bench-report.md`](docs/moca-bench-report.md#screening-sweep--2026-10-25-the-tasks-this-bench-had-never-run-moca-only).
-Its five failures plus seven grinding passes became the second half of
-`docs/tb2-subset-24.txt` — the set to compare releases on, because the 12-task one is saturated.
-That set has now been run twice with all four agents (`AGENTS= N_ATTEMPTS=1 TASK_NAMES=$(grep -v '^#' docs/tb2-subset-24.txt | paste -sd,)`);
-one cell in seven disagrees between the two runs, so a cell-level conclusion needs a 3-attempt
-cell run (`N_ATTEMPTS=3 TASK_NAMES=…`) before anyone writes a fix against it.
-
-### 4. Full Terminal-Bench 2.0
+### 3. Full Terminal-Bench 2.0
 
 ```bash
 make full           # whole dataset (100+ tasks) × 4 agents — expensive: hours, GBs of images
@@ -141,11 +118,19 @@ make full           # whole dataset (100+ tasks) × 4 agents — expensive: hour
 ### Viewing results
 
 ```bash
+make site           # rebuild the static comparison site in site/ from results/jobs (no spend)
 make view           # Harbor's web viewer over results/jobs (localhost only)
 make net-view       # same viewer bound to 0.0.0.0 (network access — mind your firewall; the viewer is unauthenticated)
 ```
 
-Job outputs live under `results/jobs/<job-name>/`: per-trial agent logs (`agent/moca.txt`, `agent/moca-session.jsonl`, `opencode.txt`, `pi.txt`, `claude-code.txt`), verifier output, and reward. Handy extras: `harbor job list`, `harbor analyze <job>`.
+`make site` (also run automatically at the end of every `bench.sh run`) writes the site:
+
+- `site/index.html` — the **summary**: moca vs OpenCode, Pi and Hermes on each agent's latest release, with a table, a solve-rate chart and a tokens/solved chart, plus a pairwise table vs moca (paired per task: Δ score + task-bootstrap CI + exact McNemar) and a card for any arm not yet measured;
+- `site/overall.html` — the **overall comparison** compiled from every comparison run in `results/jobs` (all versions pooled per agent), same tables and charts;
+- `site/runs.html` + `site/runs/<job>.html` — every run with its own summary, per-task table and two charts;
+- `site/` is committed; the job store is not, so the pages are the published record. Pushing to `main` deploys `site/` to GitHub Pages via `.github/workflows/pages.yml` (`https://adeotek.github.io/coding-agent-bench/`).
+
+Job outputs live under `results/jobs/<job-name>/`: per-trial agent logs (`agent/moca.txt`, `agent/moca-session.jsonl`, `opencode.txt`, `pi.txt`, `hermes.txt`), verifier output, and reward. Handy extras: `harbor job list`, `harbor analyze <job>`.
 
 moca's token/cost usage is backfilled by the adapter from its session JSONL, so the viewer and job metrics show it next to the other agents.
 
@@ -153,18 +138,16 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca + OpenCode + Pi (an `ollama/<id>` value drives the ollama provider — set `OLLAMA_BASE_URL` + `OLLAMA_CONTEXT_WINDOW` too) |
-| `CLAUDE_MODEL` | `anthropic/claude-sonnet-5` | model for Claude Code |
+| `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca, OpenCode, Pi and Hermes |
 | `MOCA_VERSION` | `v0.9.2` | pinned moca release package |
 | `MOCA_MAX_STEPS` | `250` | moca `context.maxSteps` (moca's own default is 40; limits are reported) |
 | `MOCA_MODE` | `yolo` | moca permission mode, rendered into the job config (v0.7.2 made `auto` moca's default) |
 | `MOCA_CODEMODE` | `off` | moca's experimental codemode surface (`on`/`off`, v0.9.0+): `on` replaces the eight-tool prompt with one `codemode` tool; rendered into the job config and, when `on`, written as `codemode.mode` into the generated `config.jsonc` |
-| `OLLAMA_BASE_URL` | — | `providers.ollama.baseUrl` for an `ollama/*` model — the Ollama server's root, set in `.env` (never in tracked files, this repo is public) |
-| `OLLAMA_CONTEXT_WINDOW` | — | `providers.ollama.defaultContextWindow` — the server's `serving_context_length`; without it moca assumes 16384 (its `MinContextWindow`) |
 | `JOB_LABEL` | — | optional slug inserted into the job name (`cab-<profile>-<label>-<stamp>-<pid>`) so single-agent arms are distinguishable in the store |
 | `OPENCODE_VERSION` | `2.5.1` | pinned OpenCode release (npm `@opencode/cli`) |
 | `PI_VERSION` | `1.10.0` | pinned Pi release (npm `@earendil-works/pi-coding-agent`) |
-| `CLAUDE_VERSION` | `2.1.310` | pinned Claude Code release (npm) |
+| `HERMES_VERSION` | `v1.0.7` | pinned Hermes Agent release (installed by Harbor's adapter from `NousResearch/hermes-agent` at that tag) |
+| `HERMES_BASE_URL` | `https://opencode.ai/zen/go/v1` | the gateway the Hermes arm is pointed at (Hermes has no built-in `opencode-go` route) |
 | `N_TASKS` | `20` | subset size |
 | `TASK_NAMES` | — | comma-separated task names (overrides `N_TASKS`) |
 | `N_CONCURRENT` | `2` | concurrent trials (raise on a bigger machine) |
@@ -184,8 +167,8 @@ Anything the wrapper doesn't expose can be passed straight through to Harbor:
 
 - **Harbor**: pinned by `HARBOR_VERSION`. `make setup` installs exactly that version with `--python $HARBOR_PYTHON`, and `scripts/bench.sh run|dry-run` **hard-fail** when the installed version differs — `HARBOR_ALLOW_VERSION_MISMATCH=1` is the deliberate one-off override.
 - **moca**: pinned by `MOCA_VERSION` (release tarball, sha256-verified against the release's `checksums.txt`).
-- **Dataset**: `TB_VERSION=2.0` (use `TASK_NAMES` for exact task sets; Harbor caches task copies). The 12-task benchmark set is checked in as `docs/tb2-subset-12.txt` — `TASK_NAMES=$(tr '\n' ',' < docs/tb2-subset-12.txt | sed 's/,$//')` (it lives in the repo so it can't be lost to a scratch-dir sweep).
-- **Agents**: all four are pinned — moca `MOCA_VERSION` (release tarball, sha256-verified), OpenCode `OPENCODE_VERSION` (npm `@opencode/cli`), Pi `PI_VERSION` (npm `@earendil-works/pi-coding-agent`) and Claude Code `CLAUDE_VERSION` (npm). `MOCA_MAX_STEPS` and `MOCA_MODE` record moca's step budget and permission stance. All agents accept `--ak version=…`; values must be valid for that tool's package manager.
+- **Dataset**: `TB_VERSION=2.0` (use `TASK_NAMES` for exact task sets; Harbor caches task copies). The comparison set is checked in as `docs/tb2-comparison-27.txt` — `TASK_FILE=docs/tb2-comparison-27.txt` (it lives in the repo so it can't be lost to a scratch-dir sweep).
+- **Agents**: all four are pinned — moca `MOCA_VERSION` (release tarball, sha256-verified), OpenCode `OPENCODE_VERSION` (npm `@opencode/cli`), Pi `PI_VERSION` (npm `@earendil-works/pi-coding-agent`) and Hermes `HERMES_VERSION` (`NousResearch/hermes-agent` tag). `MOCA_MAX_STEPS` and `MOCA_MODE` record moca's step budget and permission stance. All agents accept `--ak version=…`; values must be valid for that tool's source.
 - The rendered effective config is saved to `results/effective-<profile>.json` (refreshed for inspection) and copied into each job directory, so every run records exactly what ran. A `run` renders to a per-run `results/effective-<profile>-<timestamp>-<pid>.json` and hands *that* path to Harbor, so two concurrent runs cannot pick up each other's config between render and exec (the canonical name is only a convenience copy).
 
 ## Extending
@@ -252,9 +235,6 @@ What the tooling does about it:
   measured ≥3 times with rates ≥ 0.33 apart, excluding `docs/task-side.json` cells, Harbor's `nop`/`oracle`
   calibration columns, and any release but each agent's newest. Use that list as `TASK_FILE` for a
   comparison round; a cell everyone passes is stable and useless for ordering.
-- **`make determinism`** asks the endpoint directly whether the noise is removable: N identical requests with
-  `temperature: 0` + a fixed `seed` + a fixed session, the same without sampling parameters, and the same
-  pinned request on a fresh session each time. Findings in [`docs/determinism.md`](docs/determinism.md).
 
 The honest consequence: **rates, not verdicts.** With these rates, a 1–3 cell gap between three agents is
 below the instrument's floor at one attempt, and the aggregate carries ±2–3 cells per agent. Ranking them
@@ -301,7 +281,7 @@ LOCAL_TASKS=tasks/authored/csv-normalizer ./scripts/audit-local.sh
 
 | Symptom | Fix |
 |---|---|
-| Agent fails auth inside the container | `make probe` first — it validates the credential flow locally. moca/OpenCode/Pi need `OPENCODE_API_KEY`; Claude Code needs `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`. |
+| Agent fails auth inside the container | `make probe` first — it validates the credential flow locally. moca, OpenCode, Pi and Hermes all need `OPENCODE_API_KEY`. |
 | OpenCode fails to call `opencode-go` | The adapter relies on `OPENCODE_API_KEY`. Debug lever: `--ak opencode_config='{"provider":{"opencode-go":{"options":{"apiKey":"{env:OPENCODE_API_KEY}"}}}}'` (OpenCode supports `{env:…}` config interpolation). |
 | Docker out of disk (TB2 images are GBs) | `make prune` between runs; check free space with `make doctor`. |
 | `permission denied` on docker | `sudo usermod -aG docker $USER` + re-login. |
@@ -313,16 +293,12 @@ LOCAL_TASKS=tasks/authored/csv-normalizer ./scripts/audit-local.sh
 
 ## Reports
 
-Two tracking reports are the benchmark's artifact. Both are re-derived from `results/jobs/` (never from each other's prose) and both are updated after **every** run:
+The benchmark's report artifact is the static site in [`site/`](site/index.html) — regenerated by `scripts/build_site.py` (automatically at the end of every `bench.sh run`, or `make site`) and deployed to GitHub Pages from `main`. Every number in it is re-derived from `results/jobs/`; never hand-edit `site/`.
 
-| Report | Covers | Ends with |
-|---|---|---|
-| [`docs/moca-bench-report.md`](docs/moca-bench-report.md) | every moca run on the fixed 12-task subset + the cell diagnostics | a summary: how the latest moca compares with all previous releases, the open issues, and the actions proposed for the next release |
-| [`docs/agents-bench-report.md`](docs/agents-bench-report.md) | moca vs Claude Code vs OpenCode vs Pi | the cross-agent verdict and the per-agent failure taxonomy |
-
-Update procedure (in the same commit as the run):
+Update procedure (same commit as the run):
 
 ```bash
+make site                                             # rebuild site/ from results/jobs
 python3 scripts/bench_report.py runs                  # one line per job
 python3 scripts/bench_report.py summary <job>         # per-agent cost/token/speed
 python3 scripts/bench_report.py matrix <job> <job>    # task × job pass matrix
@@ -335,7 +311,7 @@ python3 scripts/bench_report.py diff <job> <task>      # why one cell went diffe
 make audit                                            # oracle/nop: is every task a task?
 make sharded PROFILE=subset SHARDS=4                  # same set, N sequential jobs, images pruned between
 SHARD=2/5 TASK_FILE=docs/tb2-all.txt make dry-run ARGS=full   # what one shard would run
-python3 scripts/bench_report.py audit $(cat results/audit/jobs/*.job | sort -u)  # the findings
+python3 scripts/bench_report.py audit $(cat results/audit/jobs/*.job | sort -u)  # the findings (audit jobs resolve from results/archive/jobs)
 
 `compare` is the only command that makes a claim. Every agent runs the same
 cells, so it pairs them **by task**: the delta is the mean per-task pass-rate
@@ -358,7 +334,7 @@ healthy / host-limited / broken-task / vacuous / both-broken / no-verdict — an
 never folded into either side, since an infrastructure failure is not a task defect, while
 host-limited (no `/dev/kvm`, a vCPU missing instructions) is a fact about the machine, not about
 the task. The 2026-10 sweep: **78 healthy, 8 broken, 3 host-limited** — every cell and its
-evidence in `docs/task-defects.md`.
+evidence in `archive/docs/task-defects.md`.
 
 ### What may be measured: the run list
 
@@ -384,7 +360,7 @@ the job store, so a cell that gets repaired upstream returns the moment its orac
 `make audit-watch` is that gate.
 
 Nothing is hidden in the numbers either: reports print coverage (`78/89`), and
-`docs/task-defects.md` lists every excluded cell with its evidence.
+`archive/docs/task-defects.md` lists every excluded cell with its evidence.
 
 `credit` reads `verifier/ctrf.json` (already written by every trial) and scores
 tests passed / tests run, skipping `skipped`. On the 24-task subset that is 82
@@ -397,17 +373,15 @@ matrix, paired verdicts, flip rate) and **excludes cells listed in
 `--include-task-side` puts them back.
 
 
-Add the row (moca report) or the column (agents report), re-derive the matrix, write the per-cell diagnosis, then refresh the summary section — a scoreboard that argues with its own table is worse than no scoreboard.
-
 ## Status & history
 
-Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.2 · OpenCode 2.5.1 · Pi 1.10.0 · Claude Code 2.1.310 · dataset `terminal-bench@2.0` with the checked-in 12-task subset.
+Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.2 · OpenCode 2.5.1 · Pi 1.10.0 · Hermes Agent v1.0.7 · dataset `terminal-bench@2.0`, 27-cell comparison set.
 
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
-- `--dry-run` passes both profiles (smoke = 4 trials; subset with `docs/tb2-subset-12.txt` = 48 trials).
-- The newest four-agent sweep is **2026-10-25** at the current pins (moca v0.7.10 / OpenCode 2.1.4 / Pi 1.4.0 / Claude Code 2.1.310, deepseek, moca at 250 steps): 11/12 for each zen agent, 8/12 for Claude Code, `filter-js` lost by all four. The round was repeated unchanged and held: moca and Pi
-11/12 again, 45 of 48 cells identical, OpenCode 10/12, Claude Code 10/12. Details and the honest caveats are in [`docs/agents-bench-report.md`](docs/agents-bench-report.md). A four-agent in-container smoke (4/4 reward 1.0, every version confirmed in `result.json`) dates from the same day.
-- Historical one-off reports keep their forensic detail: [2026-10-11](docs/bench-2026-10-11-moca-claude-code-pi.md) and [2026-10-16](docs/bench-2026-10-16-moca-claude-code-pi-opencode.md). Both are superseded by the tracking reports above.
+- `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).
+- The current round is **2026-12-17**: moca v0.9.2 (codemode off/on), Pi 1.10.0 and OpenCode 2.5.1 on `opencode-go/deepseek-v4.1-flash`, 27 cells × 3 attempts; written up in [`docs/bench-2026-12-17-codemode-comparison.md`](docs/bench-2026-12-17-codemode-comparison.md) and summarised on the site. The local Ollama arm of that round is archived and excluded from the site.
+- Hermes Agent has an arm in the renderer (`AGENTS=hermes`), pinned to `v1.0.7`; no Hermes run exists in the store yet, so the site carries it as "not yet measured".
+- Earlier rounds (2026-10-11 … 2026-11-21: the Claude Code era, the 12-task subset, screening and truncation studies) are in [`archive/`](archive/README.md) — superseded, kept for provenance.
 
 ## References
 

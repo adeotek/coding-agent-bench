@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # coding-agent-bench — run Terminal-Bench 2.0 (via Harbor) across moca,
-# OpenCode, Pi, and Claude Code on identical tasks.
+# OpenCode, Pi, and Hermes Agent on identical tasks.
 #
 #   ./scripts/bench.sh setup              install Harbor (pinned) + check docker
 #   ./scripts/bench.sh doctor [--probe]   check binaries, adapter, credentials
@@ -212,7 +212,7 @@ cmd_doctor() {
 
   echo
   echo "== credentials (values not shown)"
-  for v in OPENCODE_API_KEY OPENCODE_GO_KEY ANTHROPIC_API_KEY CLAUDE_CODE_OAUTH_TOKEN; do
+  for v in OPENCODE_API_KEY OPENCODE_GO_KEY; do
     if [ -n "${!v:-}" ]; then echo "  $v: set"; else echo "  $v: unset"; fi
   done
   if [ -n "${OPENCODE_GO_KEY:-}" ] && [ -z "${OPENCODE_API_KEY:-}" ]; then
@@ -285,10 +285,10 @@ cmd_run() { # profile [extra harbor args...]
     --knob "HARBOR_VERSION=$HARBOR_VERSION" --knob "HARBOR_PYTHON=$HARBOR_PYTHON" \
     --knob "MOCA_VERSION=${MOCA_VERSION:-}" --knob "MOCA_MAX_STEPS=${MOCA_MAX_STEPS:-}" \
     --knob "MOCA_MODE=${MOCA_MODE:-}" --knob "MOCA_CODEMODE=${MOCA_CODEMODE:-}" \
-    --knob "OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}" --knob "OLLAMA_CONTEXT_WINDOW=${OLLAMA_CONTEXT_WINDOW:-}" \
     --knob "OPENCODE_VERSION=${OPENCODE_VERSION:-}" \
-    --knob "PI_VERSION=${PI_VERSION:-}" --knob "CLAUDE_VERSION=${CLAUDE_VERSION:-}" \
-    --knob "ZEN_MODEL=${ZEN_MODEL:-}" --knob "CLAUDE_MODEL=${CLAUDE_MODEL:-}" \
+    --knob "PI_VERSION=${PI_VERSION:-}" --knob "HERMES_VERSION=${HERMES_VERSION:-}" \
+    --knob "HERMES_BASE_URL=${HERMES_BASE_URL:-}" \
+    --knob "ZEN_MODEL=${ZEN_MODEL:-}" \
     --knob "N_ATTEMPTS=${N_ATTEMPTS:-}" --knob "N_CONCURRENT=${N_CONCURRENT:-}" \
     --knob "AGENTS=${AGENTS:-all}" --knob "TASK_NAMES=${TASK_NAMES:-}" \
     --knob "SHARD=${SHARD:-}" --knob "TASK_FILE=${TASK_FILE:-}" \
@@ -303,6 +303,13 @@ cmd_run() { # profile [extra harbor args...]
   python3 "$REPO/scripts/manifest.py" finish \
     --manifest "$manifest" --job-dir "results/jobs/$job_name" --exit-code "$rc" \
     || echo "WARN: could not finish the run manifest" >&2
+  # The static site in site/ is the report artifact: regenerate it after every
+  # run so the published pages never lag the job store. No commit — the files
+  # are reviewed and committed like any other change.
+  if [ -f "$REPO/scripts/build_site.py" ]; then
+    "$PYTHON" "$REPO/scripts/build_site.py" >/dev/null ||
+      echo "WARN: could not rebuild site/ — run: make site" >&2
+  fi
   return "$rc"
 }
 

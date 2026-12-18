@@ -6,8 +6,6 @@ contract, not an implementation detail:
 
   * the API key is an `env:` reference, never a literal;
   * `codemode` is written only when `on` (v0.8.x pins reject a key they predate);
-  * an `ollama/*` model carries a baseUrl and a context window instead of a key
-    (a local server needs no credential; without a window moca assumes 16384);
   * bad knobs fail loudly instead of producing a config moca rejects at start.
 
 Run it with the Harbor tool environment (the adapter imports harbor):
@@ -56,28 +54,9 @@ def main() -> int:
     empty = agent_config("opencode-go/deepseek-v4.1-flash", codemode="")
     check("codemode empty: treated as off", "codemode" not in empty, str(empty))
 
-    ollama = agent_config(
-        "ollama/qwen4:35b-a3b",
-        codemode="off",
-        ollama_base_url="https://ollama.example.test",
-        ollama_context_window=131072,
-    )
-    check("ollama: no API key requested", "apiKey" not in ollama["providers"]["ollama"], str(ollama))
-    check("ollama: baseUrl recorded", ollama["providers"]["ollama"].get("baseUrl") == "https://ollama.example.test",
-          str(ollama["providers"]["ollama"]))
-    check("ollama: context window recorded",
-          ollama["providers"]["ollama"].get("defaultContextWindow") == 131072, str(ollama["providers"]["ollama"]))
-    check("ollama: model keeps provider prefix", ollama["model"] == "ollama/qwen4:35b-a3b", ollama["model"])
-
-    bare = agent_config("ollama/llama3.1:8b")
-    check("ollama without overrides: empty provider block (moca falls back to localhost)",
-          bare["providers"] == {"ollama": {}}, str(bare))
-
     expect_error("missing provider/model is refused", lambda: agent_config("deepseek-v4.1-flash"))
     expect_error("unknown codemode value is refused",
                  lambda: agent_config("opencode-go/x", codemode="always"))
-    expect_error("context window below moca's minimum is refused",
-                 lambda: agent_config("ollama/x", ollama_context_window=4096))
 
     print()
     if FAILS:

@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
-.PHONY: help setup doctor test probe dry-run smoke subset full sharded screen render audit report view net-view prune runlist audit-watch stability determinism local-audit
+.PHONY: help setup doctor test probe dry-run smoke subset full sharded render audit report view net-view prune runlist audit-watch stability local-audit site
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -12,7 +12,7 @@ setup: ## install Harbor (pinned) + check docker
 doctor: ## check docker/harbor/adapter/credentials (ARGS=--probe for live probes)
 	./scripts/bench.sh doctor $(ARGS)
 
-test: ## harness unit tests: moca run line + session mirror, report parsers, harbor pin guard (no spend)
+test: ## harness unit tests: moca run line + session mirror, report parsers, site builder, harbor pin guard (no spend)
 	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/moca_run_command_test.py
 	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/moca_agent_config_test.py
 	python3 test/bench_moca_knobs_test.py
@@ -26,6 +26,7 @@ test: ## harness unit tests: moca run line + session mirror, report parsers, har
 	python3 test/bench_runlist_guard_test.py
 	python3 test/bench_shards_test.py
 	python3 test/bench_pin_guard_test.py
+	python3 test/build_site_test.py
 
 probe: ## live credential probes (one tiny request per agent)
 	./scripts/bench.sh probe
@@ -38,14 +39,6 @@ smoke: ## run the hello-world task across all agents (pipeline + auth check)
 
 subset: ## run the Terminal-Bench 2.0 subset (N_TASKS=20 default)
 	./scripts/bench.sh run subset
-
-screen: ## moca-only screen of one 10-task batch (BATCH=N) from docs/tb2-screen.txt
-	@BATCH=$(or $(BATCH),1); \
-	FIRST=$$(( (BATCH-1)*10 + 1 )); LAST=$$(( BATCH*10 )); \
-	TASKS=$$(grep -v '^#' docs/tb2-screen.txt | grep -v '^$$' | sed -n "$${FIRST},$${LAST}p" | paste -sd,); \
-	echo "screen batch $$BATCH: $$TASKS"; \
-	AGENTS=moca N_ATTEMPTS=$${N_ATTEMPTS:-1} TASK_NAMES="$$TASKS" \
-		./scripts/bench.sh run subset -y --max-retries 1
 
 full: ## run full Terminal-Bench 2.0 (expensive: time, tokens, disk)
 	./scripts/bench.sh run full
@@ -68,9 +61,6 @@ local-audit: ## oracle/nop audit of tasks/repairs + tasks/authored (zero model t
 stability: ## derive docs/cell-stability.json + docs/tb2-ranking.txt from the job store (no spend)
 	python3 scripts/cell_stability.py --print
 
-determinism: ## probe whether the model endpoint repeats itself (temperature 0 / seed / fresh sessions, cents)
-	python3 scripts/determinism_probe.py -n 6
-
 audit-watch: ## re-audit the cells that are not healthy (no tokens) — did any get fixed, or rot?
 	./scripts/audit-watch.sh
 
@@ -83,6 +73,9 @@ report: ## tables from results/jobs: ARGS="runs|summary <job>|matrix <job>…|co
 	  python3 scripts/bench_report.py report $(JOBS) --out=docs/bench-latest.md && \
 	  echo "report: docs/bench-latest.md"; \
 	else python3 scripts/bench_report.py $(or $(ARGS),runs); fi
+
+site: ## rebuild the static comparison site in site/ from results/jobs (no spend)
+	python3 scripts/build_site.py
 
 view: ## browse job results in the web viewer (bound to 127.0.0.1)
 	./scripts/bench.sh view

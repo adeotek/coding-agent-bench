@@ -44,7 +44,6 @@ def agents(profile: str) -> list[dict]:
     if profile == "audit":
         return [{"name": "oracle"}, {"name": "nop"}]
     zen = env("ZEN_MODEL", "opencode-go/deepseek-v4.1-flash")
-    claude = env("CLAUDE_MODEL", "anthropic/claude-sonnet-5")
     moca_kwargs: dict = {
         "version": env("MOCA_VERSION", "v0.9.2"),
         "max_steps": env_int("MOCA_MAX_STEPS", 250),
@@ -56,15 +55,6 @@ def agents(profile: str) -> list[dict]:
         # arm's stance is visible in the recorded job config.
         "codemode": env("MOCA_CODEMODE", "off"),
     }
-    # An ollama/* model is served by a LAN/cloud Ollama server that needs a
-    # baseUrl, not an API key; the window is the server's serving_context_length
-    # because a num_ctx-less Modelfile leaves moca at its 16384 assumption.
-    ollama_base_url = env("OLLAMA_BASE_URL")
-    if ollama_base_url:
-        moca_kwargs["ollama_base_url"] = ollama_base_url
-    ollama_window = env("OLLAMA_CONTEXT_WINDOW")
-    if ollama_window:
-        moca_kwargs["ollama_context_window"] = env_int("OLLAMA_CONTEXT_WINDOW", 0)
     entries: list[tuple[str, dict]] = [
         (
             "moca",
@@ -95,11 +85,23 @@ def agents(profile: str) -> list[dict]:
             },
         ),
         (
-            "claude-code",
+            "hermes",
             {
-                "name": "claude-code",
-                "model_name": claude,
-                "kwargs": {"version": env("CLAUDE_VERSION", "2.1.310")},
+                # Harbor 0.25.0 ships the Hermes adapter; it installs
+                # NousResearch/hermes-agent at the pinned tag. Hermes has no
+                # built-in route for the `opencode-go` provider, so it is
+                # pointed at the gateway explicitly: base_url + an explicit
+                # API format makes the adapter write a custom provider profile
+                # (api_mode chat_completions, key read from OPENCODE_API_KEY and
+                # injected as OPENAI_API_KEY). Hermes detects the opencode.ai
+                # host and sends the x-opencode-session header the go tier
+                # requires.
+                "name": "hermes",
+                "model_name": zen,
+                "base_url": env("HERMES_BASE_URL", "https://opencode.ai/zen/go/v1"),
+                "model_api_key_name": "OPENCODE_API_KEY",
+                "model_api_format": "openai_chat_completions",
+                "kwargs": {"version": env("HERMES_VERSION", "v1.0.7")},
             },
         ),
     ]
@@ -274,7 +276,7 @@ def drop_defective(names: list[str], profile: str) -> list[str]:
     detail = ", ".join(f"{n} ({c})" for n, c in sorted(bad.items()))
     print(f"render_config: dropping {len(bad)} non-measurable cell(s): {detail}", file=sys.stderr)
     print(
-        f"render_config: they are on {WATCH_LIST} (docs/task-defects.md explains each) and cannot "
+        f"render_config: they are on {WATCH_LIST} (archive/docs/task-defects.md explains each) and cannot "
         "produce an agent signal; ALLOW_DEFECTIVE=1 keeps them anyway",
         file=sys.stderr,
     )

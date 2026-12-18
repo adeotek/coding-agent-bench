@@ -3,7 +3,7 @@
 
 Why this exists: a cell's pass/fail at one attempt is a single draw from that
 cell's own rate, and this bench has four times written a cell-level claim from
-one draw. On the 2026-10-30 k=3 check (`docs/tb2-noisebar.txt`), **10 of 24
+one draw. On the 2026-10-30 k=3 check (`archive/docs/tb2-noisebar.txt`), **10 of 24
 (cell, agent) pairs were still split at three attempts**, and the sweep-to-sweep
 swing (4-6 cells of 23 on unchanged binaries) is exactly what those rates must
 produce. So the registry answers the only question that makes a cell usable in a

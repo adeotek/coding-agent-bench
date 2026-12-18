@@ -3,11 +3,10 @@
 # container environment (scratch state dirs, env-var credentials only).
 #
 # This validates that the API key flows the way coding-agent-bench passes it:
-#   OPENCODE_API_KEY  for moca, OpenCode, Pi (opencode-go)
-#   ANTHROPIC_API_KEY | CLAUDE_CODE_OAUTH_TOKEN  for Claude Code (auto-forwarded)
+#   OPENCODE_API_KEY  for moca, OpenCode, Pi, Hermes (opencode-go)
 #
 # Binaries are the LOCAL ones (override with MOCA_BIN / OPENCODE_BIN / PI_BIN /
-# CLAUDE_BIN). This checks credential plumbing, not container versions.
+# HERMES_BIN). This checks credential plumbing, not container versions.
 set -u
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -23,7 +22,8 @@ PROMPT="Reply with exactly: ok"
 MOCA_BIN="${MOCA_BIN:-$HOME/projects/moca/bin/moca}"
 OPENCODE_BIN="${OPENCODE_BIN:-$HOME/.opencode/bin/opencode}"
 PI_BIN="${PI_BIN:-$(command -v pi || true)}"
-CLAUDE_BIN="${CLAUDE_BIN:-$(command -v claude || true)}"
+HERMES_BIN="${HERMES_BIN:-$(command -v hermes || true)}"
+HERMES_BASE_URL="${HERMES_BASE_URL:-https://opencode.ai/zen/go/v1}"
 
 if [ -z "${OPENCODE_API_KEY:-}" ]; then
   echo "error: OPENCODE_API_KEY is not set (put it in $REPO/.env)" >&2
@@ -94,13 +94,17 @@ else
   skip=$((skip + 1))
 fi
 
-# --- claude code ------------------------------------------------------------
-if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || [ -n "${ANTHROPIC_API_KEY:-}" ]; then
-  mkdir -p "$WORK/claude"
-  probe claude-code -- env CLAUDE_CONFIG_DIR="$WORK/claude" \
-    "$CLAUDE_BIN" -p "$PROMPT" --output-format json --dangerously-skip-permissions
+# --- hermes -----------------------------------------------------------------
+# Mirrors the Harbor run line: custom OpenAI-compatible provider pinned at the
+# zen go gateway, model id bare, credential inherited as OPENAI_API_KEY (the
+# env name the adapter writes as key_env), scratch HERMES_HOME.
+if [ -n "$HERMES_BIN" ]; then
+  mkdir -p "$WORK/hermes"
+  OPENAI_API_KEY="$OPENCODE_API_KEY" HERMES_HOME="$WORK/hermes" \
+    probe hermes -- "$HERMES_BIN" --yolo chat -q "$PROMPT" -Q \
+      --model "${ZEN_MODEL#*/}" --provider custom --base-url "$HERMES_BASE_URL"
 else
-  echo "SKIP: claude-code (set ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN to probe)"
+  echo "SKIP: hermes (not found — set HERMES_BIN)"
   skip=$((skip + 1))
 fi
 

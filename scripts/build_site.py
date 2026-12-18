@@ -1,0 +1,1122 @@
+#!/usr/bin/env python3
+"""Build the static comparison site in site/ from the Harbor job store.
+
+The pages are the benchmark's report artifact: committed to the repo and
+published via GitHub Pages (`.github/workflows/pages.yml`), regenerated after
+every run (`scripts/bench.sh run` calls this, `make site` runs it by hand).
+
+Pages
+-----
+  index.html        the summary — moca vs OpenCode, Pi and Hermes Agent on the
+                    latest release of each agent, with a table and two charts
+  overall.html      the overall comparison compiled from every comparison run
+                    in results/jobs (all versions pooled per agent)
+  runs.html         every run in the store, linked to its own page
+  runs/<job>.html   one run: summary table, per-task table, two charts
+
+Ground rules (the same ones the rest of the bench lives by):
+  * numbers come from `result.json` via scripts/bench_report.py — never prose;
+  * cells listed in docs/task-side.json are excluded from every score;
+  * a trial with no verdict leaves its cell's denominator, never scores 0;
+  * ollama-model jobs, local-task jobs (`dataset.path`) and the oracle/nop
+    audit pair are not part of any comparison and are skipped;
+  * the output is deterministic: same store, same bytes (no wall-clock stamp).
+
+Usage
+-----
+  python3 scripts/build_site.py                 # results/jobs -> site/
+  python3 scripts/build_site.py --jobs-dir=… --out-dir=…
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import importlib.util
+import json
+import math
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader, f"cannot load {path}"
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+br = _load("bench_report", REPO / "scripts" / "bench_report.py")
+ca = _load("compare_arms", REPO / "scripts" / "compare_arms.py")
+
+# The agents this bench compares. Hermes has an arm in render_config.py; if no
+# Hermes run is in the store yet, the pages say so instead of hiding the row.
+EXPECTED_AGENTS = ("moca", "opencode", "pi", "hermes")
+DISPLAY = {"moca": "moca", "opencode": "OpenCode", "pi": "Pi", "hermes": "Hermes"}
+SHORT = {"moca": "moca", "opencode": "OpenCode", "pi": "Pi", "hermes": "Hermes"}
+COLORS = {"moca": "#2563eb", "opencode": "#16a34a", "pi": "#9333ea", "hermes": "#ea580c"}
+GITHUB_URL = "https://github.com/adeotek/coding-agent-bench"
+ACTIVE = ' class="active"'
+
+
+# --- formatting ---------------------------------------------------------------
+
+def esc(value) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def pct(x: float | None, digits: int = 1) -> str:
+    return "—" if x is None else f"{x * 100:.{digits}f} %"
+
+
+def pct_ci(rng: tuple[float, float] | None, digits: int = 1) -> str:
+    if not rng:
+        return "—"
+    lo, hi = rng
+    return f"{lo * 100:.{digits}f}–{hi * 100:.{digits}f} %"
+
+
+def fmt_tok(x: float | None) -> str:
+    if x is None:
+        return "—"
+    if x >= 1_000_000:
+        return f"{x / 1_000_000:.2f} M"
+    return f"{x / 1_000:.0f} k"
+
+
+def fmt_min(seconds: float | None) -> str:
+    return "—" if seconds is None else f"{seconds / 60:.1f} min"
+
+
+def fmt_money(x: float | None) -> str:
+    return "—" if x is None else f"${x:.4f}"
+
+
+def delta_txt(delta: float) -> str:
+    return f"{delta * 100:+.1f} pts"
+
+
+def reading(delta_lo: float, delta_hi: float, p: float) -> str:
+    """Same bar the rest of the bench uses: a difference needs a CI clear of
+    zero AND McNemar p < 0.10; anything else is 'not separated'."""
+    if (delta_lo > 0 or delta_hi < 0) and p < 0.10:
+        return "difference"
+    return "not separated at this power"
+
+
+# --- job store ----------------------------------------------------------------
+
+def job_profile(name: str) -> str:
+    parts = name.split("-")
+    return parts[1] if len(parts) > 1 and parts[0] == "cab" else "unknown"
+
+
+def is_local_job(config: dict) -> bool:
+    datasets = config.get("datasets") or []
+    return bool(datasets) and "path" in datasets[0]
+
+
+def job_started(job_dir: Path, manifest: dict | None) -> str:
+    if manifest and manifest.get("started_at"):
+        return str(manifest["started_at"])
+    # cab-<profile>-<label>-YYYYMMDD-HHMMSS-pid → 2026-12-17T00:00:00
+    parts = job_dir.name.split("-")
+    for i, part in enumerate(parts):
+        if len(part) == 8 and part.isdigit() and i + 1 < len(parts):
+            stamp = parts[i + 1]
+            if len(stamp) == 6 and stamp.isdigit():
+                return f"{part[:4]}-{part[4:6]}-{part[6:]}-{stamp[:2]}:{stamp[2:4]}:{stamp[4:]}"
+    return ""
+
+
+def job_codemode(config: dict, agent: str) -> str | None:
+    """The moca codemode stance recorded in the job config (off/on), if any."""
+    if agent != "moca":
+        return None
+    for entry in config.get("agents") or []:
+        if entry.get("import_path") == "agents.moca:Moca" or entry.get("name") == "moca":
+            return (entry.get("kwargs") or {}).get("codemode") or "off"
+    return "off"
+
+
+def load_jobs(jobs_dir: Path) -> list[dict]:
+    """Every scorable job in the store, minus the ones that are not comparisons."""
+    jobs: list[dict] = []
+    if not jobs_dir.is_dir():
+        return jobs
+    for job_dir in sorted(p for p in jobs_dir.iterdir() if p.is_dir()):
+        rows = br.trial_rows(job_dir)
+        if not rows:
+            continue
+        config = {}
+        if (job_dir / "config.json").is_file():
+            try:
+                config = json.loads((job_dir / "config.json").read_text())
+            except json.JSONDecodeError:
+                config = {}
+        manifest = None
+        if (job_dir / "manifest.json").is_file():
+            try:
+                manifest = json.loads((job_dir / "manifest.json").read_text())
+            except json.JSONDecodeError:
+                manifest = None
+        if is_local_job(config):
+            continue
+        agents = {r["agent"] for r in rows}
+        if agents <= {"oracle", "nop"}:
+            continue
+        if any((r.get("model") or "").startswith("ollama/") for r in rows):
+            continue
+        profile = job_profile(job_dir.name)
+        kind = "comparison" if profile in ("subset", "full") else ("smoke" if profile == "smoke" else "other")
+        datasets = config.get("datasets") or [{}]
+        jobs.append(
+            {
+                "name": job_dir.name,
+                "dir": job_dir,
+                "rows": rows,
+                "config": config,
+                "manifest": manifest,
+                "profile": profile,
+                "kind": kind,
+                "started_at": job_started(job_dir, manifest),
+                "tasks": len(datasets[0].get("task_names") or []) or datasets[0].get("n_tasks"),
+                "agents": sorted(agents),
+            }
+        )
+    jobs.sort(key=lambda j: (j["started_at"], j["name"]))
+    return jobs
+
+
+# --- arms ---------------------------------------------------------------------
+
+def arm_label(agent: str, codemode: str | None) -> str:
+    if agent == "moca" and codemode in ("off", "on"):
+        return f"moca (codemode {codemode})"
+    return DISPLAY.get(agent, agent)
+
+
+def short_label(agent: str, codemode: str | None) -> str:
+    if agent == "moca" and codemode in ("off", "on"):
+        return f"moca {codemode}"
+    return SHORT.get(agent, agent)
+
+
+def arm_color(agent: str, codemode: str | None) -> str:
+    if agent == "moca" and codemode == "on":
+        return "#60a5fa"  # lighter blue: same agent, the other arm
+    return COLORS.get(agent, "#64748b")
+
+
+def finish_arm(arm: dict, task_side: dict[str, str]) -> dict:
+    arm["cells"] = ca.cells_of(arm, task_side)
+    arm["stats"] = ca.arm_stats(arm, arm["cells"], task_side)
+    return arm
+
+
+def arms_from_jobs(jobs: list[dict], task_side: dict[str, str], *, tag_rows: bool = True) -> list[dict]:
+    """Pool trials by arm signature: agent + version + model (+ moca codemode)."""
+    groups: dict = {}
+    for job in jobs:
+        for row in job["rows"]:
+            agent = row["agent"]
+            codemode = job_codemode(job["config"], agent)
+            sig = (agent, row.get("version") or "?", row.get("model") or "?", codemode)
+            g = groups.get(sig)
+            if g is None:
+                g = groups[sig] = {
+                    "sig": sig,
+                    "label": arm_label(agent, codemode),
+                    "short": short_label(agent, codemode),
+                    "color": arm_color(agent, codemode),
+                    "agent": agent,
+                    "version": row.get("version") or "?",
+                    "model": row.get("model") or "?",
+                    "codemode": codemode,
+                    "jobs": [],
+                    "rows": [],
+                }
+            if job["name"] not in g["jobs"]:
+                g["jobs"].append(job["name"])
+            r = dict(row)
+            r["_job"] = job["name"]
+            g["rows"].append(r)
+    arms = []
+    for g in groups.values():
+        g["job"] = "+".join(sorted(g["jobs"]))
+        arms.append(finish_arm(g, task_side))
+    return sort_arms(arms)
+
+
+def agent_order(agent: str) -> tuple[int, str]:
+    return (EXPECTED_AGENTS.index(agent) if agent in EXPECTED_AGENTS else len(EXPECTED_AGENTS), agent)
+
+
+def sort_arms(arms: list[dict]) -> list[dict]:
+    def key(a: dict):
+        mode = 0 if (a.get("codemode") in ("off", None, "")) else 1
+        return (agent_order(a["agent"]), mode, a["version"], a["label"])
+
+    return sorted(arms, key=key)
+
+
+def expected_agents(missing_from: list[dict]) -> list[str]:
+    have = {a["agent"] for a in missing_from}
+    return [a for a in EXPECTED_AGENTS if a not in have]
+
+
+def latest_version_arms(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
+    """Each agent's newest release only — a rate mixing versions answers nothing."""
+    newest: dict[str, tuple[str, str]] = {}
+    for job in jobs:
+        for row in job["rows"]:
+            agent = row["agent"]
+            version = row.get("version") or "?"
+            if agent not in newest or job["started_at"] >= newest[agent][0]:
+                newest[agent] = (job["started_at"], version)
+    latest = {a: v for a, (_, v) in newest.items()}
+    kept = [j for j in jobs if all((r.get("version") or "?") == latest.get(r["agent"]) for r in j["rows"])]
+    return arms_from_jobs(kept, task_side)
+
+
+def agent_pools(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
+    """Every comparison trial pooled per agent (all versions) — the overall view."""
+    groups: dict = {}
+    for job in jobs:
+        for row in job["rows"]:
+            agent = row["agent"]
+            g = groups.get(agent)
+            if g is None:
+                g = groups[agent] = {
+                    "agent": agent,
+                    "label": DISPLAY.get(agent, agent),
+                    "short": SHORT.get(agent, agent),
+                    "color": COLORS.get(agent, "#64748b"),
+                    "version": "",
+                    "model": "",
+                    "codemode": None,
+                    "versions": [],
+                    "jobs": [],
+                    "rows": [],
+                    "job": "",
+                }
+            if job["name"] not in g["jobs"]:
+                g["jobs"].append(job["name"])
+            version = row.get("version") or "?"
+            if version not in g["versions"]:
+                g["versions"].append(version)
+            model = row.get("model") or "?"
+            if model not in g["model"]:
+                g["model"] = f"{g['model']}, {model}".strip(", ")
+            r = dict(row)
+            r["_job"] = job["name"]
+            g["rows"].append(r)
+    pools = []
+    for g in groups.values():
+        g["version"] = ", ".join(sorted(g["versions"]))
+        g["job"] = "+".join(sorted(g["jobs"]))
+        pools.append(finish_arm(g, task_side))
+    return sorted(pools, key=lambda a: agent_order(a["agent"]))
+
+
+# --- pairwise vs moca ---------------------------------------------------------
+
+def pair_against(baseline: dict, other: dict) -> dict:
+    """Paired per-task comparison: score delta (task bootstrap CI), McNemar on
+    the cells that crossed the majority line, token and time ratios."""
+    bc, oc = baseline["cells"], other["cells"]
+    shared = sorted(
+        t for t in oc
+        if t in bc and oc[t]["scoreable"] and bc[t]["scoreable"]
+        and oc[t]["rate"] is not None and bc[t]["rate"] is not None
+    )
+    deltas = [oc[t]["rate"] - bc[t]["rate"] for t in shared]
+    lo, hi = ca.boot_ci(deltas)
+    o_only = sum(1 for t in shared if oc[t]["rate"] >= 0.5 and bc[t]["rate"] < 0.5)
+    b_only = sum(1 for t in shared if bc[t]["rate"] >= 0.5 and oc[t]["rate"] < 0.5)
+    p = ca.mcnemar_exact(o_only, b_only)
+
+    tok_pairs, out_pairs, sec_pairs = [], [], []
+    for t in shared:
+        orows, brows = oc[t]["rows"], bc[t]["rows"]
+        ot = sum((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0) for r in orows)
+        bt = sum((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0) for r in brows)
+        tok_pairs.append((ot, bt))
+        out_pairs.append((sum(r.get("output_tokens") or 0 for r in orows),
+                          sum(r.get("output_tokens") or 0 for r in brows)))
+        osec = [r["agent_seconds"] for r in orows if r.get("agent_seconds") is not None]
+        bsec = [r["agent_seconds"] for r in brows if r.get("agent_seconds") is not None]
+        sec_pairs.append((ca.median(osec), ca.median(bsec)))
+
+    def ratio(pairs: list[tuple[float, float]]) -> tuple[float, tuple[float, float]]:
+        den = sum(b for _, b in pairs)
+        r_lo, r_hi = ca.boot_ratio_ci(pairs)
+        return (sum(a for a, _ in pairs) / den if den else 0.0), (r_lo, r_hi)
+
+    tok_ratio, tok_ci = ratio(tok_pairs)
+    out_ratio, out_ci = ratio(out_pairs)
+    sec_ratio, sec_ci = ratio(sec_pairs)
+    return {
+        "other": other,
+        "baseline": baseline,
+        "n": len(shared),
+        "delta": (sum(deltas) / len(deltas)) if deltas else 0.0,
+        "ci": (lo, hi),
+        "other_only": o_only,
+        "baseline_only": b_only,
+        "p": p,
+        "reading": reading(lo, hi, p),
+        "tokens_ratio": tok_ratio,
+        "tokens_ci": tok_ci,
+        "output_ratio": out_ratio,
+        "output_ci": out_ci,
+        "speed_ratio": sec_ratio,
+        "speed_ci": sec_ci,
+        "speed_reading": "difference"
+        if ((sec_ci[0] > 1.0 or sec_ci[1] < 1.0) and (sec_ratio >= 1.2 or sec_ratio <= 1 / 1.2))
+        else "not separated at this power",
+        "tokens_reading": "difference"
+        if ((tok_ci[0] > 1.0 or tok_ci[1] < 1.0) and abs(tok_ratio - 1) >= 0.20)
+        else "not separated at this power",
+    }
+
+
+def pick_baseline(arms: list[dict]) -> dict | None:
+    moca = [a for a in arms if a["agent"] == "moca"]
+    if not moca:
+        return arms[0] if arms else None
+    for a in moca:
+        if a.get("codemode") in ("off", None, ""):
+            return a
+    return moca[0]
+
+
+# --- SVG charts ---------------------------------------------------------------
+
+def _nice_max(v: float) -> float:
+    if v <= 0:
+        return 1.0
+    exp = math.floor(math.log10(v))
+    base = 10 ** exp
+    for m in (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10):
+        if v <= m * base:
+            return m * base
+    return 10 * base
+
+
+def hbar_svg(
+    title: str,
+    subtitle: str,
+    rows: list[dict],
+    *,
+    y_max: float | None = None,
+    width: int = 880,
+    row_h: int = 26,
+    label_w: int = 200,
+    unit: str = "%",
+    ticks: int = 4,
+) -> str:
+    """Horizontal bar chart as an inline SVG string.
+
+    `rows`: [{"label", "value", "lo"?, "hi"?, "text"?, "color"?, "muted"?}]
+    — optional error whisker `lo..hi` in the same unit as `value`, `text` is
+    the printed value label (defaults to one decimal + unit).
+    """
+    if not rows:
+        return ""
+    top, bottom, right = 54, 24, 96
+    height = top + row_h * len(rows) + bottom
+    plot_w = width - label_w - right
+    vals = [max(r["value"], r.get("hi") or r["value"]) for r in rows] + [0.0001]
+    vmax = float(y_max) if y_max is not None else _nice_max(max(vals))
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+        'font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">',
+        f'<text x="8" y="22" font-size="15" font-weight="600" fill="#0f172a">{esc(title)}</text>',
+        f'<text x="8" y="40" font-size="11.5" fill="#64748b">{esc(subtitle)}</text>',
+    ]
+    for i in range(ticks + 1):
+        val = vmax * i / ticks
+        x = label_w + plot_w * i / ticks
+        out.append(f'<line x1="{x:.1f}" y1="{top - 6}" x2="{x:.1f}" y2="{height - bottom + 4}" stroke="#e2e8f0" stroke-width="1"/>')
+        lbl = f"{val:.0f}{('%' if unit == '%' else '')}" if vmax >= 10 else f"{val:.1f}"
+        out.append(f'<text x="{x:.1f}" y="{height - 8}" font-size="10.5" fill="#94a3b8" text-anchor="middle">{lbl}</text>')
+    for idx, r in enumerate(rows):
+        y = top + idx * row_h
+        bar_h = max(row_h - 12, 8)
+        color = "#cbd5e1" if r.get("muted") else (r.get("color") or "#2563eb")
+        text_fill = "#94a3b8" if r.get("muted") else "#334155"
+        out.append(
+            f'<text x="{label_w - 8}" y="{y + bar_h - 1}" font-size="11.5" fill="{text_fill}" text-anchor="end">'
+            f'{esc(r["label"])}</text>'
+        )
+        w = plot_w * max(r["value"], 0) / vmax if vmax else 0
+        if w > 0:
+            out.append(
+                f'<rect x="{label_w}" y="{y + 1}" width="{w:.1f}" height="{bar_h}" fill="{color}" rx="2"/>'
+            )
+        if r.get("lo") is not None and r.get("hi") is not None:
+            x_lo = label_w + plot_w * r["lo"] / vmax
+            x_hi = label_w + plot_w * r["hi"] / vmax
+            x_mid = label_w + plot_w * r["value"] / vmax
+            out.append(f'<line x1="{x_lo:.1f}" y1="{y + 1 + bar_h / 2:.1f}" x2="{x_hi:.1f}" y2="{y + 1 + bar_h / 2:.1f}" stroke="#0f172a" stroke-width="1.5"/>')
+            for x_end in (x_lo, x_hi):
+                out.append(f'<line x1="{x_end:.1f}" y1="{y + 1:.1f}" x2="{x_end:.1f}" y2="{y + 1 + bar_h:.1f}" stroke="#0f172a" stroke-width="1.5"/>')
+        else:
+            x_mid = label_w + w
+        text = r.get("text")
+        if text is None:
+            text = f"{r['value']:.1f}{('%' if unit == '%' else ' ' + unit)}"
+        tx = min(max(x_mid, label_w + w) + 6, width - 6)
+        anchor = "end" if tx > width - 8 else "start"
+        if anchor == "end":
+            out.append(f'<text x="{width - 6}" y="{y + bar_h - 1}" font-size="11" fill="#475569" text-anchor="end">{esc(text)}</text>')
+        else:
+            out.append(f'<text x="{tx:.1f}" y="{y + bar_h - 1}" font-size="11" fill="#475569">{esc(text)}</text>')
+    out.append("</svg>")
+    return "\n".join(out)
+
+
+# --- HTML shell ---------------------------------------------------------------
+
+CSS = """
+:root{--bg:#f8fafc;--fg:#0f172a;--muted:#64748b;--line:#e2e8f0;--card:#fff;--blue:#2563eb;--teal:#0d9488;--red:#dc2626;--green:#16a34a}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:var(--bg)}
+header{background:var(--card);border-bottom:1px solid var(--line)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+nav{display:flex;align-items:center;gap:16px;height:46px;font-size:13.5px}
+nav .brand{font-weight:650;letter-spacing:-.01em;margin-right:6px}
+nav a{color:#475569;text-decoration:none;padding:3px 8px;border-radius:6px}
+nav a.active,nav a:hover{background:#eff6ff;color:#1d4ed8}
+nav .gh{margin-left:auto;color:var(--muted)}
+h1{font-size:21px;margin:22px 0 4px;letter-spacing:-.01em}
+h2{font-size:15.5px;margin:26px 0 8px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+section{margin:16px 0 4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card .name{font-size:12px;font-weight:600;color:#334155;display:flex;align-items:center;gap:6px}
+.card .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.card .big{font-size:24px;font-weight:650;letter-spacing:-.02em;margin:2px 0}
+.card .small{font-size:11.5px;color:var(--muted)}
+.card.missing{border-style:dashed;background:transparent}
+.card.missing .big{font-size:15px;color:var(--muted);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:none}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;background:#f8fafc}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.mono,code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
+.chip{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;background:#f1f5f9;color:#334155;white-space:nowrap}
+.chip.pass{background:#dcfce7;color:#166534}
+.chip.fail{background:#fee2e2;color:#991b1b}
+.chip.warn{background:#fef3c7;color:#92400e}
+.chip.info{background:#e0f2fe;color:#075985}
+.muted{color:var(--muted)}
+.tw{overflow-x:auto}
+.chart{margin:10px 0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px}
+.chart svg{width:100%;height:auto;display:block}
+.note{background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:9px 12px;font-size:12.5px;color:#0c4a6e;margin:12px 0}
+.foot{color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);margin-top:28px;padding:14px 0 30px}
+a{color:var(--blue)}
+@media (max-width:640px){.wrap{padding:0 10px}table{font-size:11.5px}th,td{padding:5px 6px}}
+"""
+
+
+def page(title: str, active: str, root: str, body: str) -> str:
+    links = [
+        (f"{root}index.html", "summary", "Summary"),
+        (f"{root}overall.html", "overall", "Overall"),
+        (f"{root}runs.html", "runs", "Runs"),
+    ]
+    nav = "".join(
+        f'<a href="{href}"{ACTIVE if key == active else ""}>{label}</a>' for href, key, label in links
+    )
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(title)} · coding-agent-bench</title>
+<link rel="stylesheet" href="{root}style.css">
+</head>
+<body>
+<header><div class="wrap"><nav><span class="brand">coding-agent-bench</span>{nav}<a class="gh" href="{GITHUB_URL}">GitHub</a></nav></div></header>
+<main class="wrap">
+{body}
+<div class="foot">Generated by <code>scripts/build_site.py</code> from <code>results/jobs/</code> — every number is re-derived from each trial's <code>result.json</code>; the prose is not a source. Terminal-Bench 2.0 tasks, one Docker sandbox, each task's own verifier. Cells in <code>docs/task-side.json</code> are excluded from every score; a trial with no verdict leaves its cell's denominator, it never scores 0.</div>
+</main>
+</body>
+</html>
+"""
+
+
+NUM = ' class="num"'
+
+
+def table(headers: list[str], rows: list[list[str]], *, num_cols: set[int] | None = None) -> str:
+    num_cols = num_cols or set()
+    head = "".join(f"<th{NUM if i in num_cols else ''}>{h}</th>" for i, h in enumerate(headers))
+    body = []
+    for row in rows:
+        cells = "".join(
+            f"<td{NUM if i in num_cols else ''}>{c}</td>" for i, c in enumerate(row)
+        )
+        body.append(f"<tr>{cells}</tr>")
+    return f'<div class="tw"><table><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
+
+
+# --- shared table fragments ---------------------------------------------------
+
+def arm_table(arms: list[dict], baseline: dict | None) -> str:
+    pairs = {}
+    if baseline is not None:
+        for a in arms:
+            if a is baseline:
+                continue
+            pairs[id(a)] = pair_against(baseline, a)
+    rows = []
+    for a in arms:
+        s = a["stats"]
+        delta = "—"
+        if baseline is not None and a is not baseline:
+            p = pairs[id(a)]
+            delta = f'{delta_txt(p["delta"])} <span class="muted">({pct_ci(p["ci"])})</span>'
+        elif baseline is not None:
+            delta = '<span class="chip info">baseline</span>'
+        runs = len(a["jobs"]) if isinstance(a.get("jobs"), list) else 1
+        exc = ", ".join(f"{k} ×{v}" for k, v in sorted(s["exceptions"].items())) or "—"
+        rows.append(
+            [
+                f'<strong>{esc(a["label"])}</strong>',
+                esc(a["version"]),
+                f'<code>{esc(a["model"])}</code>',
+                str(runs),
+                f'{s["solved"]}/{s["attempts"]}',
+                f'<strong>{pct(s["score"])}</strong> <span class="muted">({pct_ci(s["ci"])})</span>',
+                delta,
+                fmt_min(s["median_agent_seconds"]),
+                fmt_tok(s["tokens_per_solved"]),
+                fmt_money(s["cost_per_solved"]),
+                esc(exc),
+            ]
+        )
+    return table(
+        ["arm", "version", "model", "runs", "solved", "score (95 % task-bootstrap CI)", "vs moca", "median agent time", "tokens / solved", "$ / solved", "exceptions"],
+        rows,
+        num_cols={3, 4, 5, 7, 8, 9},
+    )
+
+
+def pairwise_table(pairs: list[dict], baseline_label: str) -> str:
+    rows = []
+    for p in pairs:
+        o = p["other"]
+        rows.append(
+            [
+                f'<strong>{esc(o["label"])}</strong>',
+                f'{pct(o["stats"]["score"])}',
+                delta_txt(p["delta"]),
+                pct_ci(p["ci"]),
+                f'{p["other_only"]} / {p["baseline_only"]}',
+                f'{p["p"]:.3f}',
+                f'{p["tokens_ratio"]:.2f}× <span class="muted">({p["tokens_ci"][0]:.2f}–{p["tokens_ci"][1]:.2f})</span>',
+                f'{p["speed_ratio"]:.2f}× <span class="muted">({p["speed_ci"][0]:.2f}–{p["speed_ci"][1]:.2f})</span>',
+                esc(p["reading"]),
+            ]
+        )
+    return table(
+        [
+            "arm",
+            "score",
+            f"Δ score vs {baseline_label}",
+            "95 % CI (task bootstrap)",
+            "discordant cells (arm / moca)",
+            "McNemar p",
+            "tokens ratio",
+            "median-time ratio",
+            "correctness reading",
+        ],
+        rows,
+        num_cols={1, 2, 4, 5, 6, 7},
+    )
+
+
+def missing_notice(missing: list[str], *, hint: str) -> str:
+    if not missing:
+        return ""
+    names = ", ".join(DISPLAY.get(a, a) for a in missing)
+    return (
+        f'<div class="note"><strong>{esc(names)}</strong>: no run in the store yet — not measured. '
+        f"Run <code>{esc(hint)}</code> and rebuild (<code>make site</code>) to add the arm.</div>"
+    )
+
+
+# --- pages --------------------------------------------------------------------
+
+def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
+    comp = [j for j in jobs if j["kind"] == "comparison"]
+    arms = latest_version_arms(comp, task_side) if comp else []
+    baseline = pick_baseline(arms)
+    missing = expected_agents(arms)
+    body: list[str] = []
+    body.append("<h1>moca vs OpenCode, Pi &amp; Hermes Agent</h1>")
+    if not arms:
+        body.append('<div class="sub">No comparison run in results/jobs yet.</div>')
+        body.append(missing_notice(list(EXPECTED_AGENTS), hint="AGENTS=… make subset"))
+        return "\n".join(body)
+
+    versions = " · ".join(
+        f'{DISPLAY.get(a["agent"], a["agent"])} {a["version"]}' for a in arms
+    )
+    cells_n = max((a["stats"]["cells"] for a in arms), default=0)
+    baseline_label = baseline["label"]
+    pairs = [pair_against(baseline, a) for a in arms if a is not baseline]
+    body.append(
+        f'<div class="sub">Latest release of each agent in <code>results/jobs/</code> · '
+        f'{esc(versions)} · {cells_n} scoreable cells (task-side cells excluded) · Terminal-Bench 2.0, '
+        f"same model <code>opencode-go/deepseek-v4.1-flash</code> for the zen arms, one Docker sandbox, each task's own verifier.</div>"
+    )
+
+    # cards
+    cards = []
+    pair_by_arm = {id(p["other"]): p for p in pairs}
+    for a in arms:
+        s = a["stats"]
+        color = a["color"]
+        extra = ""
+        if id(a) in pair_by_arm:
+            p = pair_by_arm[id(a)]
+            extra = f'{delta_txt(p["delta"])} vs {esc(baseline_label)} · {pct_ci(p["ci"])}'
+        else:
+            extra = "baseline arm"
+        cards.append(
+            f'<div class="card"><div class="name"><span class="dot" style="background:{color}"></span>{esc(a["label"])} '
+            f'<span class="muted">{esc(a["version"])}</span></div>'
+            f'<div class="big">{pct(s["score"])}</div>'
+            f'<div class="small">95 % CI {pct_ci(s["ci"])}<br>{esc(extra)}</div></div>'
+        )
+    for agent in missing:
+        cards.append(
+            f'<div class="card missing"><div class="name">{esc(DISPLAY.get(agent, agent))}</div>'
+            f'<div class="big">not yet measured</div><div class="small">no run in results/jobs</div></div>'
+        )
+    body.append(f'<div class="cards">{"".join(cards)}</div>')
+
+    if pairs:
+        readable = [p for p in pairs if p["reading"] == "difference"]
+        if readable:
+            parts = [f'{esc(p["other"]["label"])} vs {esc(baseline_label)}: {delta_txt(p["delta"])} ({pct_ci(p["ci"])}), McNemar p = {p["p"]:.3f}' for p in readable]
+            body.append(f'<div class="note"><strong>Separated at this power:</strong> {"; ".join(parts)}.</div>')
+        else:
+            body.append(
+                f'<div class="note">No arm separates from <strong>{esc(baseline_label)}</strong> on correctness at this power: '
+                "every pairwise CI includes zero and no McNemar test clears p &lt; 0.10. Read the table as one instrument, not a ranking.</div>"
+            )
+
+    body.append("<h2>Arms</h2>")
+    body.append(arm_table(arms, baseline))
+    body.append(missing_notice(missing, hint="AGENTS=hermes TASK_FILE=docs/tb2-comparison-27.txt ./scripts/bench.sh run subset"))
+
+    body.append("<h2>Charts</h2>")
+    score_rows = [
+        {"label": a["short"], "value": a["stats"]["score"] * 100, "lo": a["stats"]["ci"][0] * 100,
+         "hi": a["stats"]["ci"][1] * 100, "color": a["color"],
+         "text": f'{a["stats"]["score"] * 100:.1f} %'}
+        for a in arms
+    ]
+    body.append(
+        '<div class="chart">'
+        + hbar_svg(
+            "Solve rate by arm",
+            f"mean of per-cell pass rates over {cells_n} scoreable cells · whiskers: 95 % task-bootstrap CI",
+            score_rows, y_max=100.0, unit="%",
+        )
+        + "</div>"
+    )
+    tok_rows = [
+        {"label": a["short"], "value": (a["stats"]["tokens_per_solved"] or 0) / 1000.0,
+         "color": a["color"], "text": fmt_tok(a["stats"]["tokens_per_solved"]) + " / solved"}
+        for a in arms
+    ]
+    body.append(
+        '<div class="chart">'
+        + hbar_svg(
+            "Tokens per solved task",
+            "input (incl. cache) + output tokens ÷ solved trials, thousands — lower is leaner",
+            tok_rows, unit="k",
+        )
+        + "</div>"
+    )
+
+    if pairs:
+        body.append(f"<h2>Pairwise vs {esc(baseline_label)}</h2>")
+        body.append(pairwise_table(pairs, esc(baseline_label)))
+        body.append(
+            '<div class="sub">Pairing is by task: the delta is the mean per-task pass-rate difference, the CI resamples tasks '
+            "(never trials), and McNemar runs on the cells that crossed the 0.5 line. A delta whose CI includes zero is not a finding.</div>"
+        )
+    body.append('<p class="muted">Every run, per-task detail and the all-runs view: <a href="runs.html">Runs</a> · <a href="overall.html">Overall</a>.</p>')
+    return page("Summary", "summary", "", "\n".join(body))
+
+
+def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
+    comp = [j for j in jobs if j["kind"] == "comparison"]
+    pools = agent_pools(comp, task_side) if comp else []
+    arms = arms_from_jobs(comp, task_side) if comp else []
+    baseline = pick_baseline(pools)
+    body: list[str] = []
+    body.append("<h1>Overall comparison — all runs</h1>")
+    if not pools:
+        body.append('<div class="sub">No comparison run in results/jobs yet.</div>')
+        return page("Overall", "overall", "", "\n".join(body))
+    dates = [j["started_at"][:10] for j in comp if j["started_at"]]
+    span = f"{min(dates)} → {max(dates)}" if dates else "—"
+    n_trials = sum(len(j["rows"]) for j in comp)
+    body.append(
+        f'<div class="sub">Every non-ollama comparison run in <code>results/jobs/</code> pooled per agent — '
+        f"{len(comp)} run(s), {n_trials} trials, {esc(span)}. All versions of an agent are pooled here; "
+        f"the latest-release comparison is on the <a href=\"index.html\">Summary</a> page.</div>"
+    )
+    missing = expected_agents(pools)
+    body.append(missing_notice(missing, hint="AGENTS=hermes TASK_FILE=docs/tb2-comparison-27.txt ./scripts/bench.sh run subset"))
+    if any(len(p["versions"]) > 1 for p in pools):
+        body.append('<div class="note">Versions are mixed in at least one pooled row — treat it as history, not a release result.</div>')
+
+    pairs = []
+    if baseline is not None:
+        for a in pools:
+            if a is not baseline:
+                pairs.append(pair_against(baseline, a))
+    pair_by_arm = {id(p["other"]): p for p in pairs}
+    rows = []
+    for a in pools:
+        s = a["stats"]
+        delta = "—"
+        if id(a) in pair_by_arm:
+            p = pair_by_arm[id(a)]
+            delta = f'{delta_txt(p["delta"])} <span class="muted">({pct_ci(p["ci"])})</span>'
+        elif baseline is not None and a is baseline:
+            delta = '<span class="chip info">baseline</span>'
+        exc = ", ".join(f"{k} ×{v}" for k, v in sorted(s["exceptions"].items())) or "—"
+        rows.append(
+            [
+                f'<strong>{esc(a["label"])}</strong>',
+                f'<code>{esc(a["version"])}</code>',
+                str(len(a["jobs"])),
+                f'{s["solved"]}/{s["attempts"]}',
+                f'<strong>{pct(s["score"])}</strong> <span class="muted">({pct_ci(s["ci"])})</span>',
+                delta,
+                fmt_min(s["median_agent_seconds"]),
+                fmt_tok(s["tokens_per_solved"]),
+                fmt_money(s["cost_per_solved"]),
+                esc(exc),
+            ]
+        )
+    body.append("<h2>By agent (all runs pooled)</h2>")
+    body.append(
+        table(
+            ["agent", "versions", "runs", "solved", "score (95 % task-bootstrap CI)", "vs moca",
+             "median agent time", "tokens / solved", "$ / solved", "exceptions"],
+            rows, num_cols={2, 3, 4, 6, 7, 8},
+        )
+    )
+    cells_n = max((a["stats"]["cells"] for a in pools), default=0)
+    body.append("<h2>Charts</h2>")
+    body.append(
+        '<div class="chart">'
+        + hbar_svg(
+            "Solve rate by agent (all runs)",
+            f"mean of per-cell pass rates over {cells_n} scoreable cells · whiskers: 95 % task-bootstrap CI",
+            [{"label": a["short"], "value": a["stats"]["score"] * 100, "lo": a["stats"]["ci"][0] * 100,
+              "hi": a["stats"]["ci"][1] * 100, "color": a["color"]} for a in pools],
+            y_max=100.0, unit="%",
+        )
+        + "</div>"
+    )
+    body.append(
+        '<div class="chart">'
+        + hbar_svg(
+            "Tokens per solved task by agent (all runs)",
+            "input (incl. cache) + output tokens ÷ solved trials, thousands",
+            [{"label": a["short"], "value": (a["stats"]["tokens_per_solved"] or 0) / 1000.0,
+              "color": a["color"], "text": fmt_tok(a["stats"]["tokens_per_solved"]) + " / solved"} for a in pools],
+            unit="k",
+        )
+        + "</div>"
+    )
+    if pairs:
+        body.append("<h2>Pairwise vs moca</h2>")
+        body.append(pairwise_table(pairs, esc(baseline["label"])))
+
+    if arms:
+        body.append("<h2>Arms across all runs</h2>")
+        body.append(arm_table(arms, pick_baseline(arms)))
+    body.append('<p class="muted">Per-run pages: <a href="runs.html">Runs</a>.</p>')
+    return page("Overall", "overall", "", "\n".join(body))
+
+
+def run_score(arm: dict) -> str:
+    s = arm["stats"]
+    return f'{pct(s["score"])} <span class="muted">({pct_ci(s["ci"])})</span>'
+
+
+def render_runs_page(jobs: list[dict], task_side: dict[str, str]) -> str:
+    body = ["<h1>Runs</h1>"]
+    body.append(
+        f'<div class="sub">{len(jobs)} run(s) in <code>results/jobs/</code> — non-ollama, non-local, non-audit. '
+        "Each links to its own page (summary, per-task table, charts).</div>"
+    )
+    if not jobs:
+        body.append('<div class="note">No runs yet.</div>')
+        return page("Runs", "runs", "", "\n".join(body))
+    rows = []
+    for job in sorted(jobs, key=lambda j: (j["started_at"], j["name"]), reverse=True):
+        arms = arms_from_jobs([job], task_side)
+        date = job["started_at"][:16].replace("T", " ") if job["started_at"] else "—"
+        for arm in arms:
+            s = arm["stats"]
+            profile_chip = f'<span class="chip{" warn" if job["kind"] != "comparison" else ""}">{esc(job["profile"])}</span>'
+            score = (
+                run_score(arm)
+                if job["kind"] == "comparison"
+                else f'{s["solved"]}/{s["attempts"]} trials <span class="muted">({pct(s["score"])})</span>'
+            )
+            rows.append(
+                [
+                    f'<a href="runs/{esc(job["name"])}.html"><code>{esc(job["name"])}</code></a>',
+                    esc(date),
+                    profile_chip,
+                    f'<strong>{esc(arm["label"])}</strong>',
+                    esc(arm["version"]),
+                    f'<code>{esc(arm["model"])}</code>',
+                    str(job["tasks"] or "—"),
+                    f'{s["solved"]}/{s["attempts"]}',
+                    score,
+                ]
+            )
+    body.append(
+        table(
+            ["run", "started (UTC)", "profile", "agent", "version", "model", "tasks", "solved", "score"],
+            rows, num_cols={6, 7},
+        )
+    )
+    return page("Runs", "runs", "", "\n".join(body))
+
+
+def render_run_page(job: dict, task_side: dict[str, str]) -> str:
+    arms = arms_from_jobs([job], task_side)
+    manifest = job["manifest"] or {}
+    body: list[str] = []
+    body.append(f'<h1>{esc(job["name"])}</h1>')
+    chips = [f'<span class="chip info">{esc(job["profile"])}</span>']
+    if job["started_at"]:
+        chips.append(f'<span class="chip">{esc(job["started_at"][:16].replace("T", " "))} UTC</span>')
+    if manifest.get("duration_s") is not None:
+        chips.append(f'<span class="chip">{manifest["duration_s"] / 3600:.1f} h wall</span>')
+    if (manifest.get("harbor") or {}).get("version"):
+        chips.append(f'<span class="chip">Harbor {esc(manifest["harbor"]["version"])}</span>')
+    if job["tasks"]:
+        chips.append(f'<span class="chip">{job["tasks"]} tasks</span>')
+    n_attempts = (job["config"] or {}).get("n_attempts") or (manifest.get("config") or {}).get("n_attempts")
+    if n_attempts:
+        chips.append(f'<span class="chip">{n_attempts} attempts</span>')
+    body.append(f'<div class="sub">{" ".join(chips)}</div>')
+    body.append('<p class="muted"><a href="../runs.html">← all runs</a> · <a href="../index.html">summary</a> · <a href="../overall.html">overall</a></p>')
+
+    body.append("<h2>Summary</h2>")
+    rows = []
+    for a in arms:
+        s = a["stats"]
+        exc = ", ".join(f"{k} ×{v}" for k, v in sorted(s["exceptions"].items())) or "—"
+        rows.append(
+            [
+                f'<strong>{esc(a["label"])}</strong>',
+                esc(a["version"]),
+                f'<code>{esc(a["model"])}</code>',
+                str(s["cells"]),
+                f'{s["solved"]}/{s["attempts"]}',
+                f'<strong>{pct(s["score"])}</strong> <span class="muted">({pct_ci(s["ci"])})</span>',
+                str(s["no_verdict"]),
+                fmt_min(s["median_agent_seconds"]),
+                f'{fmt_tok(s["input_tokens"])} / {fmt_tok(s["output_tokens"])}',
+                fmt_money(s["cost_usd"]),
+                fmt_money(s["cost_per_solved"]),
+                esc(exc),
+            ]
+        )
+    body.append(
+        table(
+            ["agent", "version", "model", "cells", "solved", "score (95 % task-bootstrap CI)", "no verdict",
+             "median agent time", "tokens in / out", "cost", "$ / solved", "exceptions"],
+            rows, num_cols={3, 4, 5, 6, 7, 9, 10},
+        )
+    )
+    if job["kind"] != "comparison":
+        body.append('<div class="note">This is a pipeline/gate run (smoke), not a comparison measurement — the score is a single hello-world task.</div>')
+
+    if len(arms) == 1:
+        arm = arms[0]
+        cells = arm["cells"]
+        tasks = sorted(cells)
+        body.append("<h2>Charts</h2>")
+        rate_rows = []
+        for t in tasks:
+            c = cells[t]
+            solved_k = int(round(sum(c["rates"]))) if c["rates"] else 0
+            rate_val = (c["rate"] * 100) if c["rate"] is not None else 0.0
+            rate_rows.append(
+                {
+                    "label": t,
+                    "value": rate_val,
+                    "color": arm["color"] if c["scoreable"] else "#cbd5e1",
+                    "text": f"{solved_k}/{len(c['rates'])}" if c["rates"] else "no verdict",
+                    "muted": not c["scoreable"],
+                }
+            )
+        body.append(
+            '<div class="chart">'
+            + hbar_svg(
+                "Per-task solve rate",
+                "solved / scored attempts per cell · grey = excluded task-side cell",
+                rate_rows, y_max=100.0, unit="%", row_h=22, label_w=230,
+            )
+            + "</div>"
+        )
+        tok_rows = []
+        for t in tasks:
+            c = cells[t]
+            tok = sum((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0) for r in c["rows"])
+            tok_rows.append(
+                {
+                    "label": t,
+                    "value": tok / 1000.0,
+                    "color": arm["color"] if c["scoreable"] else "#cbd5e1",
+                    "text": fmt_tok(tok),
+                    "muted": not c["scoreable"],
+                }
+            )
+        body.append(
+            '<div class="chart">'
+            + hbar_svg(
+                "Tokens per task (all attempts)",
+                "input (incl. cache) + output, summed over the cell's trials",
+                tok_rows, unit="k", row_h=22, label_w=230,
+            )
+            + "</div>"
+        )
+
+    body.append("<h2>Per task</h2>")
+    for a in arms:
+        cells = a["cells"]
+        rows = []
+        for t in sorted(cells):
+            c = cells[t]
+            scored = len(c["rates"])
+            k = int(round(sum(c["rates"]))) if c["rates"] else 0
+            wlo, whi = br.wilson(k, scored) if scored else (0.0, 0.0)
+            rate = pct(c["rate"]) if c["rate"] is not None else "—"
+            ci = f'<span class="muted">({wlo * 100:.0f}–{whi * 100:.0f} %)</span>' if scored else ""
+            secs = [r["agent_seconds"] for r in c["rows"] if r.get("agent_seconds") is not None]
+            tok = sum((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0) for r in c["rows"])
+            excs = sorted({r.get("exception") for r in c["rows"] if r.get("exception")})
+            chips = []
+            if not c["scoreable"]:
+                chips.append('<span class="chip warn">excluded (task-side)</span>')
+            if c["no_verdict"]:
+                chips.append(f'<span class="chip warn">no verdict ×{c["no_verdict"]}</span>')
+            if not chips and scored and c["rate"] == 1.0:
+                chips.append('<span class="chip pass">pass</span>')
+            if not chips and scored and c["rate"] == 0.0:
+                chips.append('<span class="chip fail">fail</span>')
+            rows.append(
+                [
+                    f'<code>{esc(t)}</code>',
+                    str(len(c["rows"])),
+                    f'{k}/{scored}' if scored else "—",
+                    f"{rate} {ci}",
+                    fmt_min(ca.median(secs)) if secs else "—",
+                    fmt_tok(tok),
+                    esc(", ".join(excs)) if excs else "—",
+                    " ".join(chips) or "—",
+                ]
+            )
+        if len(arms) > 1:
+            body.append(f'<h3>{esc(a["label"])} · {esc(a["version"])}</h3>')
+        body.append(
+            table(
+                ["task", "trials", "solved", "rate (95 % Wilson)", "median agent time", "tokens", "exceptions", "verdict"],
+                rows, num_cols={1, 2, 4, 5},
+            )
+        )
+
+    # manifest / config record
+    body.append("<h2>Run record</h2>")
+    ds = manifest.get("dataset") or {}
+    ds_label = " ".join(str(x) for x in (ds.get("name"), ds.get("version")) if x) or None
+    meta_rows = []
+    for key, value in (
+        ("harbor", (manifest.get("harbor") or {}).get("version")),
+        ("dataset", ds_label),
+        ("task list sha256", ds.get("task_list_sha256")),
+        ("repo commit", f'{(manifest.get("repo") or {}).get("short")} ({(manifest.get("repo") or {}).get("branch")}, dirty={(manifest.get("repo") or {}).get("dirty")})'),
+        ("started", manifest.get("started_at")),
+        ("finished", manifest.get("finished_at")),
+        ("shard", manifest.get("shard") or "—"),
+    ):
+        if value not in (None, ""):
+            meta_rows.append([f"<strong>{esc(key)}</strong>", f"<code>{esc(value)}</code>"])
+    if meta_rows:
+        body.append(table(["field", "value"], meta_rows))
+    if manifest.get("knobs"):
+        knobs = " · ".join(f"{esc(k)}={esc(v)}" for k, v in sorted(manifest["knobs"].items()) if v not in ("", None))
+        body.append(f'<p class="sub"><strong>knobs:</strong> <code>{knobs}</code></p>')
+    if manifest.get("agents"):
+        body.append(f'<p class="sub"><strong>agents:</strong> <code>{esc(json.dumps(manifest["agents"], ensure_ascii=False))}</code></p>')
+    return page(job["name"], "runs", "../", "\n".join(body))
+
+
+# --- main ---------------------------------------------------------------------
+
+def build(jobs_dir: Path, out_dir: Path) -> None:
+    task_side = br.task_side_tasks(REPO)
+    jobs = load_jobs(jobs_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    runs_dir = out_dir / "runs"
+    runs_dir.mkdir(exist_ok=True)
+
+    (out_dir / "style.css").write_text(CSS.strip() + "\n")
+    (out_dir / "index.html").write_text(render_summary_page(jobs, task_side))
+    (out_dir / "overall.html").write_text(render_overall_page(jobs, task_side))
+    (out_dir / "runs.html").write_text(render_runs_page(jobs, task_side))
+
+    keep = set()
+    for job in jobs:
+        target = runs_dir / f"{job['name']}.html"
+        target.write_text(render_run_page(job, task_side))
+        keep.add(target.name)
+    for stale in runs_dir.glob("*.html"):
+        if stale.name not in keep:
+            stale.unlink()
+
+    n_comp = sum(1 for j in jobs if j["kind"] == "comparison")
+    print(f"site: {out_dir} — {len(jobs)} run page(s) ({n_comp} comparison), 3 index pages")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Build the static comparison site from results/jobs.")
+    parser.add_argument("--jobs-dir", default=str(REPO / "results" / "jobs"))
+    parser.add_argument("--out-dir", default=str(REPO / "site"))
+    opts = parser.parse_args()
+    jobs_dir = Path(opts.jobs_dir)
+    if not jobs_dir.is_dir():
+        sys.exit(f"build_site: no job store at {jobs_dir}")
+    build(jobs_dir, Path(opts.out_dir))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
