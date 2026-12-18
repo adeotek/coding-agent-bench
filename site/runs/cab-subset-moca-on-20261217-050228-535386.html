@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>cab-subset-moca-on-20261217-050228-535386 · coding-agent-bench</title>
 <link rel="stylesheet" href="../style.css">
 </head>
@@ -16,196 +17,196 @@
 <div class="tw"><table><thead><tr><th>agent</th><th>version</th><th>model</th><th class="num">cells</th><th class="num">solved</th><th class="num">score (95 % task-bootstrap CI)</th><th class="num">no verdict</th><th class="num">median agent time</th><th>tokens in / out</th><th class="num">cost</th><th class="num">$ / solved</th><th>exceptions</th></tr></thead><tbody><tr><td><strong>moca (codemode on)</strong></td><td>v0.9.2</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">25</td><td class="num">64/75</td><td class="num"><strong>85.3 %</strong> <span class="muted">(70.7–96.0 %)</span></td><td class="num">0</td><td class="num">1.8 min</td><td>26.10 M / 1.03 M</td><td class="num">$0.9910</td><td class="num">$0.0155</td><td>AgentTimeoutError ×3</td></tr></tbody></table></div>
 <h2>Charts</h2>
 <div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 672" width="880" height="672" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
-<text x="8" y="22" font-size="15" font-weight="600" fill="#0f172a">Per-task solve rate</text>
-<text x="8" y="40" font-size="11.5" fill="#64748b">solved / scored attempts per cell · grey = excluded task-side cell</text>
-<line x1="230.0" y1="48" x2="230.0" y2="652" stroke="#e2e8f0" stroke-width="1"/>
+<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Per-task solve rate</text>
+<text x="8" y="40" font-size="11.5" fill="#94a3b8">solved / scored attempts per cell · grey = excluded task-side cell</text>
+<line x1="230.0" y1="48" x2="230.0" y2="652" stroke="#223047" stroke-width="1"/>
 <text x="230.0" y="664" font-size="10.5" fill="#94a3b8" text-anchor="middle">0%</text>
-<line x1="368.5" y1="48" x2="368.5" y2="652" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="368.5" y1="48" x2="368.5" y2="652" stroke="#223047" stroke-width="1"/>
 <text x="368.5" y="664" font-size="10.5" fill="#94a3b8" text-anchor="middle">25%</text>
-<line x1="507.0" y1="48" x2="507.0" y2="652" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="507.0" y1="48" x2="507.0" y2="652" stroke="#223047" stroke-width="1"/>
 <text x="507.0" y="664" font-size="10.5" fill="#94a3b8" text-anchor="middle">50%</text>
-<line x1="645.5" y1="48" x2="645.5" y2="652" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="645.5" y1="48" x2="645.5" y2="652" stroke="#223047" stroke-width="1"/>
 <text x="645.5" y="664" font-size="10.5" fill="#94a3b8" text-anchor="middle">75%</text>
-<line x1="784.0" y1="48" x2="784.0" y2="652" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="784.0" y1="48" x2="784.0" y2="652" stroke="#223047" stroke-width="1"/>
 <text x="784.0" y="664" font-size="10.5" fill="#94a3b8" text-anchor="middle">100%</text>
-<text x="222" y="63" font-size="11.5" fill="#334155" text-anchor="end">bn-fit-modify</text>
-<rect x="230" y="55" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="63" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="85" font-size="11.5" fill="#334155" text-anchor="end">break-filter-js-from-html</text>
-<rect x="230" y="77" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="85" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="107" font-size="11.5" fill="#334155" text-anchor="end">circuit-fibsqrt</text>
-<rect x="230" y="99" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="107" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="129" font-size="11.5" fill="#334155" text-anchor="end">cobol-modernization</text>
-<rect x="230" y="121" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="129" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="151" font-size="11.5" fill="#94a3b8" text-anchor="end">configure-git-webserver</text>
-<text x="236.0" y="151" font-size="11" fill="#475569">0/3</text>
-<text x="222" y="173" font-size="11.5" fill="#334155" text-anchor="end">crack-7z-hash</text>
-<rect x="230" y="165" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="173" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="195" font-size="11.5" fill="#334155" text-anchor="end">custom-memory-heap-crash</text>
-<rect x="230" y="187" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="195" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="217" font-size="11.5" fill="#334155" text-anchor="end">db-wal-recovery</text>
-<rect x="230" y="209" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="217" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="239" font-size="11.5" fill="#334155" text-anchor="end">dna-assembly</text>
-<text x="236.0" y="239" font-size="11" fill="#475569">0/3</text>
-<text x="222" y="261" font-size="11.5" fill="#334155" text-anchor="end">dna-insert</text>
-<text x="236.0" y="261" font-size="11" fill="#475569">0/3</text>
-<text x="222" y="283" font-size="11.5" fill="#334155" text-anchor="end">extract-elf</text>
-<rect x="230" y="275" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="283" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="305" font-size="11.5" fill="#94a3b8" text-anchor="end">filter-js-from-html</text>
-<text x="236.0" y="305" font-size="11" fill="#475569">0/3</text>
-<text x="222" y="327" font-size="11.5" fill="#334155" text-anchor="end">fix-git</text>
-<rect x="230" y="319" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="327" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="349" font-size="11.5" fill="#334155" text-anchor="end">gcode-to-text</text>
-<text x="236.0" y="349" font-size="11" fill="#475569">0/3</text>
-<text x="222" y="371" font-size="11.5" fill="#334155" text-anchor="end">git-multibranch</text>
-<rect x="230" y="363" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="371" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="393" font-size="11.5" fill="#334155" text-anchor="end">kv-store-grpc</text>
-<rect x="230" y="385" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="393" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="415" font-size="11.5" fill="#334155" text-anchor="end">large-scale-text-editing</text>
-<rect x="230" y="407" width="369.3" height="10" fill="#60a5fa" rx="2"/>
-<text x="605.3" y="415" font-size="11" fill="#475569">2/3</text>
-<text x="222" y="437" font-size="11.5" fill="#334155" text-anchor="end">log-summary-date-ranges</text>
-<rect x="230" y="429" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="437" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="459" font-size="11.5" fill="#334155" text-anchor="end">mailman</text>
-<rect x="230" y="451" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="459" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="481" font-size="11.5" fill="#334155" text-anchor="end">modernize-scientific-stack</text>
-<rect x="230" y="473" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="481" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="503" font-size="11.5" fill="#334155" text-anchor="end">multi-source-data-merger</text>
-<rect x="230" y="495" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="503" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="525" font-size="11.5" fill="#334155" text-anchor="end">nginx-request-logging</text>
-<rect x="230" y="517" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="525" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="547" font-size="11.5" fill="#334155" text-anchor="end">overfull-hbox</text>
-<rect x="230" y="539" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="547" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="569" font-size="11.5" fill="#334155" text-anchor="end">password-recovery</text>
-<rect x="230" y="561" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="569" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="591" font-size="11.5" fill="#334155" text-anchor="end">pytorch-model-cli</text>
-<rect x="230" y="583" width="369.3" height="10" fill="#60a5fa" rx="2"/>
-<text x="605.3" y="591" font-size="11" fill="#475569">2/3</text>
-<text x="222" y="613" font-size="11.5" fill="#334155" text-anchor="end">sanitize-git-repo</text>
-<rect x="230" y="605" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="613" font-size="11" fill="#475569">3/3</text>
-<text x="222" y="635" font-size="11.5" fill="#334155" text-anchor="end">torch-tensor-parallelism</text>
-<rect x="230" y="627" width="554.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="790.0" y="635" font-size="11" fill="#475569">3/3</text>
+<text x="222" y="63" font-size="11.5" fill="#cbd5e1" text-anchor="end">bn-fit-modify</text>
+<rect x="230" y="55" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="63" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="85" font-size="11.5" fill="#cbd5e1" text-anchor="end">break-filter-js-from-html</text>
+<rect x="230" y="77" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="85" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="107" font-size="11.5" fill="#cbd5e1" text-anchor="end">circuit-fibsqrt</text>
+<rect x="230" y="99" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="107" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="129" font-size="11.5" fill="#cbd5e1" text-anchor="end">cobol-modernization</text>
+<rect x="230" y="121" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="129" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="151" font-size="11.5" fill="#64748b" text-anchor="end">configure-git-webserver</text>
+<text x="236.0" y="151" font-size="11" fill="#94a3b8">0/3</text>
+<text x="222" y="173" font-size="11.5" fill="#cbd5e1" text-anchor="end">crack-7z-hash</text>
+<rect x="230" y="165" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="173" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="195" font-size="11.5" fill="#cbd5e1" text-anchor="end">custom-memory-heap-crash</text>
+<rect x="230" y="187" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="195" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="217" font-size="11.5" fill="#cbd5e1" text-anchor="end">db-wal-recovery</text>
+<rect x="230" y="209" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="217" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="239" font-size="11.5" fill="#cbd5e1" text-anchor="end">dna-assembly</text>
+<text x="236.0" y="239" font-size="11" fill="#94a3b8">0/3</text>
+<text x="222" y="261" font-size="11.5" fill="#cbd5e1" text-anchor="end">dna-insert</text>
+<text x="236.0" y="261" font-size="11" fill="#94a3b8">0/3</text>
+<text x="222" y="283" font-size="11.5" fill="#cbd5e1" text-anchor="end">extract-elf</text>
+<rect x="230" y="275" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="283" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="305" font-size="11.5" fill="#64748b" text-anchor="end">filter-js-from-html</text>
+<text x="236.0" y="305" font-size="11" fill="#94a3b8">0/3</text>
+<text x="222" y="327" font-size="11.5" fill="#cbd5e1" text-anchor="end">fix-git</text>
+<rect x="230" y="319" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="327" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="349" font-size="11.5" fill="#cbd5e1" text-anchor="end">gcode-to-text</text>
+<text x="236.0" y="349" font-size="11" fill="#94a3b8">0/3</text>
+<text x="222" y="371" font-size="11.5" fill="#cbd5e1" text-anchor="end">git-multibranch</text>
+<rect x="230" y="363" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="371" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="393" font-size="11.5" fill="#cbd5e1" text-anchor="end">kv-store-grpc</text>
+<rect x="230" y="385" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="393" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="415" font-size="11.5" fill="#cbd5e1" text-anchor="end">large-scale-text-editing</text>
+<rect x="230" y="407" width="369.3" height="10" fill="#bfdbfe" rx="2"/>
+<text x="605.3" y="415" font-size="11" fill="#94a3b8">2/3</text>
+<text x="222" y="437" font-size="11.5" fill="#cbd5e1" text-anchor="end">log-summary-date-ranges</text>
+<rect x="230" y="429" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="437" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="459" font-size="11.5" fill="#cbd5e1" text-anchor="end">mailman</text>
+<rect x="230" y="451" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="459" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="481" font-size="11.5" fill="#cbd5e1" text-anchor="end">modernize-scientific-stack</text>
+<rect x="230" y="473" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="481" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="503" font-size="11.5" fill="#cbd5e1" text-anchor="end">multi-source-data-merger</text>
+<rect x="230" y="495" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="503" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="525" font-size="11.5" fill="#cbd5e1" text-anchor="end">nginx-request-logging</text>
+<rect x="230" y="517" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="525" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="547" font-size="11.5" fill="#cbd5e1" text-anchor="end">overfull-hbox</text>
+<rect x="230" y="539" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="547" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="569" font-size="11.5" fill="#cbd5e1" text-anchor="end">password-recovery</text>
+<rect x="230" y="561" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="569" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="591" font-size="11.5" fill="#cbd5e1" text-anchor="end">pytorch-model-cli</text>
+<rect x="230" y="583" width="369.3" height="10" fill="#bfdbfe" rx="2"/>
+<text x="605.3" y="591" font-size="11" fill="#94a3b8">2/3</text>
+<text x="222" y="613" font-size="11.5" fill="#cbd5e1" text-anchor="end">sanitize-git-repo</text>
+<rect x="230" y="605" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="613" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="635" font-size="11.5" fill="#cbd5e1" text-anchor="end">torch-tensor-parallelism</text>
+<rect x="230" y="627" width="554.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="790.0" y="635" font-size="11" fill="#94a3b8">3/3</text>
 </svg></div>
 <div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 672" width="880" height="672" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
-<text x="8" y="22" font-size="15" font-weight="600" fill="#0f172a">Tokens per task (all attempts)</text>
-<text x="8" y="40" font-size="11.5" fill="#64748b">input (incl. cache) + output, summed over the cell&#x27;s trials</text>
-<line x1="230.0" y1="48" x2="230.0" y2="652" stroke="#e2e8f0" stroke-width="1"/>
+<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Tokens per task (all attempts)</text>
+<text x="8" y="40" font-size="11.5" fill="#94a3b8">input (incl. cache) + output, summed over the cell&#x27;s trials</text>
+<line x1="230.0" y1="48" x2="230.0" y2="652" stroke="#223047" stroke-width="1"/>
 <text x="230.0" y="664" font-size="10.5" fill="#94a3b8" text-anchor="middle">0</text>
-<line x1="368.5" y1="48" x2="368.5" y2="652" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="368.5" y1="48" x2="368.5" y2="652" stroke="#223047" stroke-width="1"/>
 <text x="368.5" y="664" font-size="10.5" fill="#94a3b8" text-anchor="middle">2000</text>
-<line x1="507.0" y1="48" x2="507.0" y2="652" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="507.0" y1="48" x2="507.0" y2="652" stroke="#223047" stroke-width="1"/>
 <text x="507.0" y="664" font-size="10.5" fill="#94a3b8" text-anchor="middle">4000</text>
-<line x1="645.5" y1="48" x2="645.5" y2="652" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="645.5" y1="48" x2="645.5" y2="652" stroke="#223047" stroke-width="1"/>
 <text x="645.5" y="664" font-size="10.5" fill="#94a3b8" text-anchor="middle">6000</text>
-<line x1="784.0" y1="48" x2="784.0" y2="652" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="784.0" y1="48" x2="784.0" y2="652" stroke="#223047" stroke-width="1"/>
 <text x="784.0" y="664" font-size="10.5" fill="#94a3b8" text-anchor="middle">8000</text>
-<text x="222" y="63" font-size="11.5" fill="#334155" text-anchor="end">bn-fit-modify</text>
-<rect x="230" y="55" width="14.5" height="10" fill="#60a5fa" rx="2"/>
-<text x="250.5" y="63" font-size="11" fill="#475569">209 k</text>
-<text x="222" y="85" font-size="11.5" fill="#334155" text-anchor="end">break-filter-js-from-html</text>
-<rect x="230" y="77" width="19.7" height="10" fill="#60a5fa" rx="2"/>
-<text x="255.7" y="85" font-size="11" fill="#475569">284 k</text>
-<text x="222" y="107" font-size="11.5" fill="#334155" text-anchor="end">circuit-fibsqrt</text>
-<rect x="230" y="99" width="109.6" height="10" fill="#60a5fa" rx="2"/>
-<text x="345.6" y="107" font-size="11" fill="#475569">1.58 M</text>
-<text x="222" y="129" font-size="11.5" fill="#334155" text-anchor="end">cobol-modernization</text>
-<rect x="230" y="121" width="45.2" height="10" fill="#60a5fa" rx="2"/>
-<text x="281.2" y="129" font-size="11" fill="#475569">653 k</text>
-<text x="222" y="151" font-size="11.5" fill="#94a3b8" text-anchor="end">configure-git-webserver</text>
-<rect x="230" y="143" width="50.4" height="10" fill="#cbd5e1" rx="2"/>
-<text x="286.4" y="151" font-size="11" fill="#475569">728 k</text>
-<text x="222" y="173" font-size="11.5" fill="#334155" text-anchor="end">crack-7z-hash</text>
-<rect x="230" y="165" width="178.4" height="10" fill="#60a5fa" rx="2"/>
-<text x="414.4" y="173" font-size="11" fill="#475569">2.58 M</text>
-<text x="222" y="195" font-size="11.5" fill="#334155" text-anchor="end">custom-memory-heap-crash</text>
-<rect x="230" y="187" width="126.6" height="10" fill="#60a5fa" rx="2"/>
-<text x="362.6" y="195" font-size="11" fill="#475569">1.83 M</text>
-<text x="222" y="217" font-size="11.5" fill="#334155" text-anchor="end">db-wal-recovery</text>
-<rect x="230" y="209" width="7.3" height="10" fill="#60a5fa" rx="2"/>
-<text x="243.3" y="217" font-size="11" fill="#475569">105 k</text>
-<text x="222" y="239" font-size="11.5" fill="#334155" text-anchor="end">dna-assembly</text>
-<rect x="230" y="231" width="114.5" height="10" fill="#60a5fa" rx="2"/>
-<text x="350.5" y="239" font-size="11" fill="#475569">1.65 M</text>
-<text x="222" y="261" font-size="11.5" fill="#334155" text-anchor="end">dna-insert</text>
-<rect x="230" y="253" width="47.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="283.0" y="261" font-size="11" fill="#475569">679 k</text>
-<text x="222" y="283" font-size="11.5" fill="#334155" text-anchor="end">extract-elf</text>
-<rect x="230" y="275" width="24.5" height="10" fill="#60a5fa" rx="2"/>
-<text x="260.5" y="283" font-size="11" fill="#475569">353 k</text>
-<text x="222" y="305" font-size="11.5" fill="#94a3b8" text-anchor="end">filter-js-from-html</text>
-<rect x="230" y="297" width="51.1" height="10" fill="#cbd5e1" rx="2"/>
-<text x="287.1" y="305" font-size="11" fill="#475569">738 k</text>
-<text x="222" y="327" font-size="11.5" fill="#334155" text-anchor="end">fix-git</text>
-<rect x="230" y="319" width="9.1" height="10" fill="#60a5fa" rx="2"/>
-<text x="245.1" y="327" font-size="11" fill="#475569">131 k</text>
-<text x="222" y="349" font-size="11.5" fill="#334155" text-anchor="end">gcode-to-text</text>
-<rect x="230" y="341" width="542.5" height="10" fill="#60a5fa" rx="2"/>
-<text x="778.5" y="349" font-size="11" fill="#475569">7.83 M</text>
-<text x="222" y="371" font-size="11.5" fill="#334155" text-anchor="end">git-multibranch</text>
-<rect x="230" y="363" width="42.8" height="10" fill="#60a5fa" rx="2"/>
-<text x="278.8" y="371" font-size="11" fill="#475569">618 k</text>
-<text x="222" y="393" font-size="11.5" fill="#334155" text-anchor="end">kv-store-grpc</text>
-<rect x="230" y="385" width="10.1" height="10" fill="#60a5fa" rx="2"/>
-<text x="246.1" y="393" font-size="11" fill="#475569">146 k</text>
-<text x="222" y="415" font-size="11.5" fill="#334155" text-anchor="end">large-scale-text-editing</text>
-<rect x="230" y="407" width="96.1" height="10" fill="#60a5fa" rx="2"/>
-<text x="332.1" y="415" font-size="11" fill="#475569">1.39 M</text>
-<text x="222" y="437" font-size="11.5" fill="#334155" text-anchor="end">log-summary-date-ranges</text>
-<rect x="230" y="429" width="9.9" height="10" fill="#60a5fa" rx="2"/>
-<text x="245.9" y="437" font-size="11" fill="#475569">143 k</text>
-<text x="222" y="459" font-size="11.5" fill="#334155" text-anchor="end">mailman</text>
-<rect x="230" y="451" width="227.4" height="10" fill="#60a5fa" rx="2"/>
-<text x="463.4" y="459" font-size="11" fill="#475569">3.28 M</text>
-<text x="222" y="481" font-size="11.5" fill="#334155" text-anchor="end">modernize-scientific-stack</text>
-<rect x="230" y="473" width="8.2" height="10" fill="#60a5fa" rx="2"/>
-<text x="244.2" y="481" font-size="11" fill="#475569">118 k</text>
-<text x="222" y="503" font-size="11.5" fill="#334155" text-anchor="end">multi-source-data-merger</text>
-<rect x="230" y="495" width="7.4" height="10" fill="#60a5fa" rx="2"/>
-<text x="243.4" y="503" font-size="11" fill="#475569">107 k</text>
-<text x="222" y="525" font-size="11.5" fill="#334155" text-anchor="end">nginx-request-logging</text>
-<rect x="230" y="517" width="8.0" height="10" fill="#60a5fa" rx="2"/>
-<text x="244.0" y="525" font-size="11" fill="#475569">116 k</text>
-<text x="222" y="547" font-size="11.5" fill="#334155" text-anchor="end">overfull-hbox</text>
-<rect x="230" y="539" width="46.3" height="10" fill="#60a5fa" rx="2"/>
-<text x="282.3" y="547" font-size="11" fill="#475569">668 k</text>
-<text x="222" y="569" font-size="11.5" fill="#334155" text-anchor="end">password-recovery</text>
-<rect x="230" y="561" width="34.5" height="10" fill="#60a5fa" rx="2"/>
-<text x="270.5" y="569" font-size="11" fill="#475569">498 k</text>
-<text x="222" y="591" font-size="11.5" fill="#334155" text-anchor="end">pytorch-model-cli</text>
-<rect x="230" y="583" width="36.1" height="10" fill="#60a5fa" rx="2"/>
-<text x="272.1" y="591" font-size="11" fill="#475569">521 k</text>
-<text x="222" y="613" font-size="11.5" fill="#334155" text-anchor="end">sanitize-git-repo</text>
-<rect x="230" y="605" width="77.8" height="10" fill="#60a5fa" rx="2"/>
-<text x="313.8" y="613" font-size="11" fill="#475569">1.12 M</text>
-<text x="222" y="635" font-size="11.5" fill="#334155" text-anchor="end">torch-tensor-parallelism</text>
-<rect x="230" y="627" width="35.6" height="10" fill="#60a5fa" rx="2"/>
-<text x="271.6" y="635" font-size="11" fill="#475569">514 k</text>
+<text x="222" y="63" font-size="11.5" fill="#cbd5e1" text-anchor="end">bn-fit-modify</text>
+<rect x="230" y="55" width="14.5" height="10" fill="#bfdbfe" rx="2"/>
+<text x="250.5" y="63" font-size="11" fill="#94a3b8">209 k</text>
+<text x="222" y="85" font-size="11.5" fill="#cbd5e1" text-anchor="end">break-filter-js-from-html</text>
+<rect x="230" y="77" width="19.7" height="10" fill="#bfdbfe" rx="2"/>
+<text x="255.7" y="85" font-size="11" fill="#94a3b8">284 k</text>
+<text x="222" y="107" font-size="11.5" fill="#cbd5e1" text-anchor="end">circuit-fibsqrt</text>
+<rect x="230" y="99" width="109.6" height="10" fill="#bfdbfe" rx="2"/>
+<text x="345.6" y="107" font-size="11" fill="#94a3b8">1.58 M</text>
+<text x="222" y="129" font-size="11.5" fill="#cbd5e1" text-anchor="end">cobol-modernization</text>
+<rect x="230" y="121" width="45.2" height="10" fill="#bfdbfe" rx="2"/>
+<text x="281.2" y="129" font-size="11" fill="#94a3b8">653 k</text>
+<text x="222" y="151" font-size="11.5" fill="#64748b" text-anchor="end">configure-git-webserver</text>
+<rect x="230" y="143" width="50.4" height="10" fill="#2a3648" rx="2"/>
+<text x="286.4" y="151" font-size="11" fill="#94a3b8">728 k</text>
+<text x="222" y="173" font-size="11.5" fill="#cbd5e1" text-anchor="end">crack-7z-hash</text>
+<rect x="230" y="165" width="178.4" height="10" fill="#bfdbfe" rx="2"/>
+<text x="414.4" y="173" font-size="11" fill="#94a3b8">2.58 M</text>
+<text x="222" y="195" font-size="11.5" fill="#cbd5e1" text-anchor="end">custom-memory-heap-crash</text>
+<rect x="230" y="187" width="126.6" height="10" fill="#bfdbfe" rx="2"/>
+<text x="362.6" y="195" font-size="11" fill="#94a3b8">1.83 M</text>
+<text x="222" y="217" font-size="11.5" fill="#cbd5e1" text-anchor="end">db-wal-recovery</text>
+<rect x="230" y="209" width="7.3" height="10" fill="#bfdbfe" rx="2"/>
+<text x="243.3" y="217" font-size="11" fill="#94a3b8">105 k</text>
+<text x="222" y="239" font-size="11.5" fill="#cbd5e1" text-anchor="end">dna-assembly</text>
+<rect x="230" y="231" width="114.5" height="10" fill="#bfdbfe" rx="2"/>
+<text x="350.5" y="239" font-size="11" fill="#94a3b8">1.65 M</text>
+<text x="222" y="261" font-size="11.5" fill="#cbd5e1" text-anchor="end">dna-insert</text>
+<rect x="230" y="253" width="47.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="283.0" y="261" font-size="11" fill="#94a3b8">679 k</text>
+<text x="222" y="283" font-size="11.5" fill="#cbd5e1" text-anchor="end">extract-elf</text>
+<rect x="230" y="275" width="24.5" height="10" fill="#bfdbfe" rx="2"/>
+<text x="260.5" y="283" font-size="11" fill="#94a3b8">353 k</text>
+<text x="222" y="305" font-size="11.5" fill="#64748b" text-anchor="end">filter-js-from-html</text>
+<rect x="230" y="297" width="51.1" height="10" fill="#2a3648" rx="2"/>
+<text x="287.1" y="305" font-size="11" fill="#94a3b8">738 k</text>
+<text x="222" y="327" font-size="11.5" fill="#cbd5e1" text-anchor="end">fix-git</text>
+<rect x="230" y="319" width="9.1" height="10" fill="#bfdbfe" rx="2"/>
+<text x="245.1" y="327" font-size="11" fill="#94a3b8">131 k</text>
+<text x="222" y="349" font-size="11.5" fill="#cbd5e1" text-anchor="end">gcode-to-text</text>
+<rect x="230" y="341" width="542.5" height="10" fill="#bfdbfe" rx="2"/>
+<text x="778.5" y="349" font-size="11" fill="#94a3b8">7.83 M</text>
+<text x="222" y="371" font-size="11.5" fill="#cbd5e1" text-anchor="end">git-multibranch</text>
+<rect x="230" y="363" width="42.8" height="10" fill="#bfdbfe" rx="2"/>
+<text x="278.8" y="371" font-size="11" fill="#94a3b8">618 k</text>
+<text x="222" y="393" font-size="11.5" fill="#cbd5e1" text-anchor="end">kv-store-grpc</text>
+<rect x="230" y="385" width="10.1" height="10" fill="#bfdbfe" rx="2"/>
+<text x="246.1" y="393" font-size="11" fill="#94a3b8">146 k</text>
+<text x="222" y="415" font-size="11.5" fill="#cbd5e1" text-anchor="end">large-scale-text-editing</text>
+<rect x="230" y="407" width="96.1" height="10" fill="#bfdbfe" rx="2"/>
+<text x="332.1" y="415" font-size="11" fill="#94a3b8">1.39 M</text>
+<text x="222" y="437" font-size="11.5" fill="#cbd5e1" text-anchor="end">log-summary-date-ranges</text>
+<rect x="230" y="429" width="9.9" height="10" fill="#bfdbfe" rx="2"/>
+<text x="245.9" y="437" font-size="11" fill="#94a3b8">143 k</text>
+<text x="222" y="459" font-size="11.5" fill="#cbd5e1" text-anchor="end">mailman</text>
+<rect x="230" y="451" width="227.4" height="10" fill="#bfdbfe" rx="2"/>
+<text x="463.4" y="459" font-size="11" fill="#94a3b8">3.28 M</text>
+<text x="222" y="481" font-size="11.5" fill="#cbd5e1" text-anchor="end">modernize-scientific-stack</text>
+<rect x="230" y="473" width="8.2" height="10" fill="#bfdbfe" rx="2"/>
+<text x="244.2" y="481" font-size="11" fill="#94a3b8">118 k</text>
+<text x="222" y="503" font-size="11.5" fill="#cbd5e1" text-anchor="end">multi-source-data-merger</text>
+<rect x="230" y="495" width="7.4" height="10" fill="#bfdbfe" rx="2"/>
+<text x="243.4" y="503" font-size="11" fill="#94a3b8">107 k</text>
+<text x="222" y="525" font-size="11.5" fill="#cbd5e1" text-anchor="end">nginx-request-logging</text>
+<rect x="230" y="517" width="8.0" height="10" fill="#bfdbfe" rx="2"/>
+<text x="244.0" y="525" font-size="11" fill="#94a3b8">116 k</text>
+<text x="222" y="547" font-size="11.5" fill="#cbd5e1" text-anchor="end">overfull-hbox</text>
+<rect x="230" y="539" width="46.3" height="10" fill="#bfdbfe" rx="2"/>
+<text x="282.3" y="547" font-size="11" fill="#94a3b8">668 k</text>
+<text x="222" y="569" font-size="11.5" fill="#cbd5e1" text-anchor="end">password-recovery</text>
+<rect x="230" y="561" width="34.5" height="10" fill="#bfdbfe" rx="2"/>
+<text x="270.5" y="569" font-size="11" fill="#94a3b8">498 k</text>
+<text x="222" y="591" font-size="11.5" fill="#cbd5e1" text-anchor="end">pytorch-model-cli</text>
+<rect x="230" y="583" width="36.1" height="10" fill="#bfdbfe" rx="2"/>
+<text x="272.1" y="591" font-size="11" fill="#94a3b8">521 k</text>
+<text x="222" y="613" font-size="11.5" fill="#cbd5e1" text-anchor="end">sanitize-git-repo</text>
+<rect x="230" y="605" width="77.8" height="10" fill="#bfdbfe" rx="2"/>
+<text x="313.8" y="613" font-size="11" fill="#94a3b8">1.12 M</text>
+<text x="222" y="635" font-size="11.5" fill="#cbd5e1" text-anchor="end">torch-tensor-parallelism</text>
+<rect x="230" y="627" width="35.6" height="10" fill="#bfdbfe" rx="2"/>
+<text x="271.6" y="635" font-size="11" fill="#94a3b8">514 k</text>
 </svg></div>
 <h2>Per task</h2>
 <div class="tw"><table><thead><tr><th>task</th><th class="num">trials</th><th class="num">solved</th><th>rate (95 % Wilson)</th><th class="num">median agent time</th><th class="num">tokens</th><th>exceptions</th><th>verdict</th></tr></thead><tbody><tr><td><code>bn-fit-modify</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">1.8 min</td><td class="num">209 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>break-filter-js-from-html</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">1.2 min</td><td class="num">284 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>circuit-fibsqrt</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">8.4 min</td><td class="num">1.58 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>cobol-modernization</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">4.1 min</td><td class="num">653 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>configure-git-webserver</code></td><td class="num">3</td><td class="num">0/3</td><td>0.0 % <span class="muted">(0–56 %)</span></td><td class="num">2.4 min</td><td class="num">728 k</td><td>—</td><td><span class="chip warn">excluded (task-side)</span></td></tr><tr><td><code>crack-7z-hash</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">6.9 min</td><td class="num">2.58 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>custom-memory-heap-crash</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">3.3 min</td><td class="num">1.83 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>db-wal-recovery</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.4 min</td><td class="num">105 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>dna-assembly</code></td><td class="num">3</td><td class="num">0/3</td><td>0.0 % <span class="muted">(0–56 %)</span></td><td class="num">7.6 min</td><td class="num">1.65 M</td><td>—</td><td><span class="chip fail">fail</span></td></tr><tr><td><code>dna-insert</code></td><td class="num">3</td><td class="num">0/3</td><td>0.0 % <span class="muted">(0–56 %)</span></td><td class="num">2.5 min</td><td class="num">679 k</td><td>—</td><td><span class="chip fail">fail</span></td></tr><tr><td><code>extract-elf</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">2.6 min</td><td class="num">353 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>filter-js-from-html</code></td><td class="num">3</td><td class="num">0/3</td><td>0.0 % <span class="muted">(0–56 %)</span></td><td class="num">6.4 min</td><td class="num">738 k</td><td>—</td><td><span class="chip warn">excluded (task-side)</span></td></tr><tr><td><code>fix-git</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.5 min</td><td class="num">131 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>gcode-to-text</code></td><td class="num">3</td><td class="num">0/3</td><td>0.0 % <span class="muted">(0–56 %)</span></td><td class="num">15.0 min</td><td class="num">7.83 M</td><td>AgentTimeoutError</td><td><span class="chip fail">fail</span></td></tr><tr><td><code>git-multibranch</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">3.8 min</td><td class="num">618 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>kv-store-grpc</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.7 min</td><td class="num">146 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>large-scale-text-editing</code></td><td class="num">3</td><td class="num">2/3</td><td>66.7 % <span class="muted">(21–94 %)</span></td><td class="num">5.6 min</td><td class="num">1.39 M</td><td>—</td><td>—</td></tr><tr><td><code>log-summary-date-ranges</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.4 min</td><td class="num">143 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>mailman</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">4.1 min</td><td class="num">3.28 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>modernize-scientific-stack</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.4 min</td><td class="num">118 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>multi-source-data-merger</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.7 min</td><td class="num">107 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>nginx-request-logging</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.8 min</td><td class="num">116 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>overfull-hbox</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">1.5 min</td><td class="num">668 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>password-recovery</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">1.8 min</td><td class="num">498 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>pytorch-model-cli</code></td><td class="num">3</td><td class="num">2/3</td><td>66.7 % <span class="muted">(21–94 %)</span></td><td class="num">2.1 min</td><td class="num">521 k</td><td>—</td><td>—</td></tr><tr><td><code>sanitize-git-repo</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">1.8 min</td><td class="num">1.12 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>torch-tensor-parallelism</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">2.1 min</td><td class="num">514 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr></tbody></table></div>
 <h2>Run record</h2>
 <div class="tw"><table><thead><tr><th>field</th><th>value</th></tr></thead><tbody><tr><td><strong>harbor</strong></td><td><code>0.25.0</code></td></tr><tr><td><strong>dataset</strong></td><td><code>terminal-bench 2.0</code></td></tr><tr><td><strong>task list sha256</strong></td><td><code>7afa8eaedace2da06263065a9a831bf26d39098f39e28ff8601595432b73727f</code></td></tr><tr><td><strong>repo commit</strong></td><td><code>3a1912a (chore/codemode-arm-comparison, dirty=False)</code></td></tr><tr><td><strong>started</strong></td><td><code>2026-12-17T03:02:29+00:00</code></td></tr><tr><td><strong>finished</strong></td><td><code>2026-12-17T06:05:44+00:00</code></td></tr><tr><td><strong>shard</strong></td><td><code>—</code></td></tr></tbody></table></div>
-<p class="sub"><strong>knobs:</strong> <code>AGENTS=moca · HARBOR_PYTHON=3.14 · HARBOR_VERSION=0.25.0 · JOB_LABEL=moca-on · MOCA_CODEMODE=on · N_ATTEMPTS=3 · N_CONCURRENT=2 · OLLAMA_BASE_URL=https://ollama.hl.adeotek.cloud · OLLAMA_CONTEXT_WINDOW=131072 · TASK_FILE=docs/tb2-comparison-27.txt</code></p>
-<p class="sub"><strong>agents:</strong> <code>[{&quot;id&quot;: &quot;agents.moca:Moca&quot;, &quot;model&quot;: &quot;opencode-go/deepseek-v4.1-flash&quot;, &quot;version&quot;: &quot;v0.9.2&quot;, &quot;kwargs&quot;: {&quot;version&quot;: &quot;v0.9.2&quot;, &quot;max_steps&quot;: 250, &quot;mode&quot;: &quot;yolo&quot;, &quot;codemode&quot;: &quot;on&quot;, &quot;ollama_base_url&quot;: &quot;https://ollama.hl.adeotek.cloud&quot;, &quot;ollama_context_window&quot;: 131072}}]</code></p>
+<p class="sub"><strong>knobs:</strong> <code>AGENTS=moca · HARBOR_PYTHON=3.14 · HARBOR_VERSION=0.25.0 · JOB_LABEL=moca-on · MOCA_CODEMODE=on · N_ATTEMPTS=3 · N_CONCURRENT=2 · TASK_FILE=docs/tb2-comparison-27.txt</code></p>
+<p class="sub"><strong>agents:</strong> <code>[{&quot;id&quot;: &quot;agents.moca:Moca&quot;, &quot;model&quot;: &quot;opencode-go/deepseek-v4.1-flash&quot;, &quot;version&quot;: &quot;v0.9.2&quot;, &quot;kwargs&quot;: {&quot;version&quot;: &quot;v0.9.2&quot;, &quot;max_steps&quot;: 250, &quot;mode&quot;: &quot;yolo&quot;, &quot;codemode&quot;: &quot;on&quot;}}]</code></p>
 <div class="foot">Generated by <code>scripts/build_site.py</code> from <code>results/jobs/</code> — every number is re-derived from each trial's <code>result.json</code>; the prose is not a source. Terminal-Bench 2.0 tasks, one Docker sandbox, each task's own verifier. Cells in <code>docs/task-side.json</code> are excluded from every score; a trial with no verdict leaves its cell's denominator, it never scores 0.</div>
 </main>
 </body>
