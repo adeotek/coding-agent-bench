@@ -1,6 +1,6 @@
 # AGENTS.md — coding-agent-bench
 
-A reproducible benchmark that runs four coding agents — **moca**, **OpenCode**, **Pi**, **Claude Code** — on identical [Terminal-Bench 2.0](https://www.tbench.ai/) tasks through [Harbor](https://github.com/harbor-framework/harbor), orchestrated by `make` targets. Small surface: two custom Harbor integrations + three scripts. Python is stdlib-only; bash has no dependencies beyond docker/uv.
+A reproducible benchmark that runs four coding agents — **moca**, **OpenCode**, **Pi**, **Hermes Agent** — on identical [Terminal-Bench 2.0](https://www.tbench.ai/) tasks through [Harbor](https://github.com/harbor-framework/harbor), orchestrated by `make` targets. Small surface: two custom Harbor integrations + stdlib scripts. Python is stdlib-only; bash has no dependencies beyond docker/uv. The published artifact is the static site in `site/` (GitHub Pages), built from the job store by `scripts/build_site.py`.
 
 ## Ground truth (read before changing behavior)
 
@@ -16,7 +16,7 @@ A reproducible benchmark that runs four coding agents — **moca**, **OpenCode**
   `agent_provider_access=ProviderAccess(...)` + `api_key_destination_names`; `agents/moca.py`
   carries that shape.
 - The agents under test are external too: pin releases (`MOCA_VERSION`, per-agent `kwargs.version`) — this repo never patches or forks an agent to make it look better.
-- **moca's release line runs ahead of the last measured round.** v0.7.5–v0.9.2 are released; `MOCA_VERSION` is pinned to **v0.9.2** (2026-12-15) — 0.9.0 ships the experimental `codemode` tool surface (`MOCA_CODEMODE=on`), 0.9.1 the codemode receipt/navigation TUI train, 0.9.2 per-model `temperature` + `providers.<name>.defaultContextWindow` (the ollama window knob). The v0.8.3 release-check round was never finished (its arm B hit the Go monthly usage limit: `cab-subset-20261121-031727-2823938`, 18/18 zero-token trials), so **no v0.8.x or v0.9.x rate is a measured release result** until `docs/prereg-2026-12-17-codemode-comparison.md` has an outcome. The last release with a powered measurement is **v0.7.12** (2026-10-30), which raises the output ceiling on the retry after a truncated turn (`min(model limit, context.reserveTokens) × 2^attempt`, capped at the model's own limit — 16 384 by default while `deepseek-v4.1-flash` can emit 384 000) and allows up to three rescues per run, reset by any tool call, the v0.7.11 rescue having been too narrow: at k=10 on `regex-chess` the retry truncated again immediately in 8 of 10 trials. v0.7.11 (2026-10-28) was the narrower first cut — one retry at a reduced effort, no ceiling change — found by this bench's 21-cell screen (`regex-chess`, `adaptive-rejection-sampler` lost to 39k–61k-character thinking turns). The
+- **moca's release line runs ahead of the last measured round.** v0.7.5–v0.9.2 are released; `MOCA_VERSION` is pinned to **v0.9.2** (2026-12-15) — 0.9.0 ships the experimental `codemode` tool surface (`MOCA_CODEMODE=on`), 0.9.1 the codemode receipt/navigation TUI train, 0.9.2 per-model `temperature` + `providers.<name>.defaultContextWindow` (per-provider context window). The v0.8.3 release-check round was never finished (its arm B hit the Go monthly usage limit: `cab-subset-20261121-031727-2823938`, 18/18 zero-token trials). The v0.9.2 release round did conclude on 2026-12-17 (`docs/prereg-2026-12-17-codemode-comparison.md` → `docs/bench-2026-12-17-codemode-comparison.md`): moca v0.9.2 81.3 % with codemode off and 85.3 % on, over 25 scoreable cells — no arm separated, codemode not a measurable win at k=3. The last release with a powered measurement is **v0.7.12** (2026-10-30), which raises the output ceiling on the retry after a truncated turn (`min(model limit, context.reserveTokens) × 2^attempt`, capped at the model's own limit — 16 384 by default while `deepseek-v4.1-flash` can emit 384 000) and allows up to three rescues per run, reset by any tool call, the v0.7.11 rescue having been too narrow: at k=10 on `regex-chess` the retry truncated again immediately in 8 of 10 trials. v0.7.11 (2026-10-28) was the narrower first cut — one retry at a reduced effort, no ceiling change — found by this bench's 21-cell screen (`regex-chess`, `adaptive-rejection-sampler` lost to 39k–61k-character thinking turns). The
   newest *measured* release is **v0.7.12**, and the measurement is a pre-registered k=10 on the cell it
   was built for: `regex-chess` **10/10** (`cab-subset-20261030-122349-959024`, $1.0703, 3 h 01 m) against
   **2/10** on both v0.7.10 and v0.7.11 (Fisher p = 0.0007), with truncations still occurring in 6/10 trials
@@ -24,7 +24,7 @@ A reproducible benchmark that runs four coding agents — **moca**, **OpenCode**
   attempt against 5 m and $0.035. That supersedes the v0.7.11 reading — **18/23** on the 2026-10-28 sweep
   (`cab-subset-20261028-154055-3278028`), the same 18/23 as v0.7.10's sweep and 19/24 on 2026-10-26, one
   cell either way being this bench's own noise. The 23-cell sweep has NOT been re-run on v0.7.12, and the
-  pre-registration (`docs/prereg-2026-10-30-truncation.md`) is the template for how a release gets measured
+  pre-registration (`archive/docs/prereg-2026-10-30-truncation.md`) is the template for how a release gets measured
   here: metrics fixed before the run, reward explicitly declared undecidable at n=10.
 
 The 12-task subset's **v0.7.10: 11/12** (2026-10-25, `…-014057-1313816`, and the hold-study repeat `…-100949-2263993`: 22/24 combined, identical cell pattern) is still the last subset round — it has not been re-run on v0.7.11 or v0.7.12. Every one of those rounds also moved the model or the step budget at least once, so they are baselines, not release credits. From v0.7.10 moca discovers each provider's model list at session start and validates the configured `model` against it (fail-open on discovery errors, but an unlisted id fails the session) — `make doctor` probes the same `/models` catalog for `ZEN_MODEL` and warns when the id is not listed; the hard stop is moca's own `Registry.Verify` at session start, not the preflight.
@@ -34,11 +34,12 @@ The 12-task subset's **v0.7.10: 11/12** (2026-10-25, `…-014057-1313816`, and t
 ```bash
 make help                    # list targets
 make setup                   # uv tool install harbor==$HARBOR_VERSION + docker check
-make test                    # harness unit tests (5 suites): moca run line, report parsers, pin guard
+make test                    # harness unit tests: moca run line, report parsers, site builder, pin guard
 make doctor                  # docker, harbor, adapter import, credential presence
 make audit                   # oracle+nop over docs/tb2-all.txt: no tokens, batches + image cleanup
 make sharded PROFILE=full SHARDS=5   # one set as 5 sequential jobs; resumable, prunes images between
 make doctor ARGS=--probe     # + one live request per agent (cents; needs .env)
+make site                    # rebuild site/ from results/jobs (no spend; runs after every bench.sh run)
 make dry-run ARGS=smoke      # validate config + import path + kwargs + credentials — no pulls, no tokens
 bash -n scripts/bench.sh && python3 -m py_compile scripts/render_config.py
 PYTHONPATH=$PWD "$(uv tool dir)/harbor/bin/python" -c 'import agents.moca; print(agents.moca.Moca.name())'
@@ -52,12 +53,12 @@ make -n <target>             # show what a target would run, without running it
 
 - **`agents/moca.py`** — moca is not pre-integrated in Harbor (`BaseInstalledAgent`); passed as `import_path: agents.moca:Moca` (needs `PYTHONPATH` = repo root; `bench.sh` sets it). Contracts:
   - *install*: downloads `moca-<version>-linux-<arch>.tar.gz` + `checksums.txt` from the `adeotek/moca` GitHub release; sha256-verified. Keep the asset's original filename — `sha256sum -c` resolves names from *inside* the checksums file, not from the local path.
-  - *run*: writes `~/.config/moca/config.jsonc` via the pure `agent_config()` — naming the model with the key as `env:OPENCODE_API_KEY` (indirection only — moca rejects literal keys; the name is also moca's own default for `opencode-go`, so the whole zen side of the bench reads one variable), `context.maxSteps` (kwarg `max_steps`, default 250, moca's own default is 40), the experimental `codemode` block (kwarg `codemode`, rendered from `MOCA_CODEMODE`, default `off`; the key is written ONLY when `on` because v0.8.x pins reject a config key they predate) and, for an `ollama/*` model, `providers.ollama.{baseUrl,defaultContextWindow}` instead of an API key (kwargs `ollama_base_url` from `OLLAMA_BASE_URL`, `ollama_context_window` from `OLLAMA_CONTEXT_WINDOW` — the server's `serving_context_length`, because a `num_ctx`-less Modelfile leaves moca at its 16384 assumption); executes `moca --mode yolo -p <instruction>` — the mode comes from the `mode` kwarg, rendered from `MOCA_MODE` and defaulted to `yolo`, because v0.7.2 made `auto` moca's own default and the stance must be explicit in the job config (v0.4.0 replaced the `--yolo` flag with permission modes; `permission_flags()` picks the dialect from the pinned version, so v0.3.x pins still run — bisect-friendly); tees output to `$environment_logs_dir/moca.txt` and copies the session JSONL to `moca-session.jsonl` — with a **background mirror** (`run_command()`) refreshing that copy every 5 s while the run is in flight, because the final copy never executes when Harbor kills the agent phase (the 900 s timeout, a cancel) and the transcript is what carries the token/cost accounting.
+  - *run*: writes `~/.config/moca/config.jsonc` via the pure `agent_config()` — naming the model with the key as `env:OPENCODE_API_KEY` (indirection only — moca rejects literal keys; the name is also moca's own default for `opencode-go`, so the whole zen side of the bench reads one variable), `context.maxSteps` (kwarg `max_steps`, default 250, moca's own default is 40), the experimental `codemode` block (kwarg `codemode`, rendered from `MOCA_CODEMODE`, default `off`; the key is written ONLY when `on` because v0.8.x pins reject a config key they predate); executes `moca --mode yolo -p <instruction>` — the mode comes from the `mode` kwarg, rendered from `MOCA_MODE` and defaulted to `yolo`, because v0.7.2 made `auto` moca's own default and the stance must be explicit in the job config (v0.4.0 replaced the `--yolo` flag with permission modes; `permission_flags()` picks the dialect from the pinned version, so v0.3.x pins still run — bisect-friendly); tees output to `$environment_logs_dir/moca.txt` and copies the session JSONL to `moca-session.jsonl` — with a **background mirror** (`run_command()`) refreshing that copy every 5 s while the run is in flight, because the final copy never executes when Harbor kills the agent phase (the 900 s timeout, a cancel) and the transcript is what carries the token/cost accounting.
   - *metrics*: `populate_context_post_run` sums `usage.{input,output,cacheRead,cacheWrite}` and `cost` from the session → `n_input_tokens` (incl. cache), `n_output_tokens`, `n_cache_tokens`, `cost_usd`. If moca's session schema changes, update this parser and re-verify `agent_result` in a smoke run.
   - *exit 3*: `NonZeroAgentExitCodeError` = moca's step-budget wrap-up (or stuck loop) — incomplete, but score the verifier reward anyway; completed-enough work can still pass.
 - **`agents/opencode_v2.py`** — OpenCode v2 needs a custom integration because Harbor 0.25.0's built-in `opencode` agent still drives v1 (installs `opencode-ai`; hardcodes `--dangerously-skip-permissions` and a global `--model`). The subclass overrides only `install()` (npm `@opencode/cli`, explicit idempotent `postinstall.mjs` run — npm ≥ 12 blocks install scripts by default) and `run()` (`opencode run --standalone --format=json --thinking --auto --model=… --`), passing the version via `kwargs.version`. Everything else — JSON-event trajectory/metrics parsing, config/skills registration, credential plumbing via `OPENCODE_API_KEY` — is inherited and was verified against a real v2.0.30 run (v2's `step_finish.token`/`cost` shape is unchanged; keep it that way or fix the inherited parser's assumptions in a subclass override).
-- **`scripts/render_config.py`** — single source of the effective JobConfig. Invariants: moca/OpenCode/Pi share `ZEN_MODEL`; `claude-code` uses `CLAUDE_MODEL` (it cannot use a zen key — intentional); dataset pinned to `terminal-bench` `2.0`; profiles `smoke | subset | full`; custom agents via `import_path` (moca, opencode v2), pre-integrated agents via `name`. Defaults: `opencode-go/deepseek-v4.1-flash`, `anthropic/claude-sonnet-5`, `MOCA_VERSION=v0.9.2`, `MOCA_MAX_STEPS=250`, `MOCA_MODE=yolo`, `MOCA_CODEMODE=off`, `OPENCODE_VERSION=2.5.1`, `PI_VERSION=1.10.0`, `CLAUDE_VERSION=2.1.310`, `N_TASKS=20`, `N_CONCURRENT=2`, `N_ATTEMPTS=3` for `subset`/`full` and 1 for `smoke`/`audit` (a per-cell verdict needs ≥3 attempts; a comparison run forced to 1 prints a warning). `OLLAMA_BASE_URL` / `OLLAMA_CONTEXT_WINDOW` are rendered only when set (the ollama arm's base URL lives in `.env`, never in tracked files). Knobs are env vars — add README's table row when adding one.
-- **`scripts/bench.sh`** — orchestration layer: loads `.env`, assembles the `--ae` arguments, exports `PYTHONPATH`, renders, runs Harbor. `run` renders to a per-run config file (`results/effective-<profile>-<timestamp>-<pid>.json`, with the canonical `effective-<profile>.json` refreshed for inspection) and passes a matching unique `--job-name` (`cab-<profile>[-s<k>of<n>][-<JOB_LABEL>]-<timestamp>-<pid>`) — Harbor names job directories by second, so concurrent legs would otherwise collide; `dry-run`/`render` keep the canonical path. `JOB_LABEL` is the readable arm slug for single-agent comparison jobs (rendered into the manifest knobs too). Keep `make` targets thin wrappers around it; logic belongs here.
+- **`scripts/render_config.py`** — single source of the effective JobConfig. Invariants: moca/OpenCode/Pi/Hermes share `ZEN_MODEL`; dataset pinned to `terminal-bench` `2.0`; profiles `smoke | subset | full`; custom agents via `import_path` (moca, opencode v2), pre-integrated agents via `name` (pi, hermes). The Hermes arm is Harbor's built-in `hermes` adapter: because Harbor's Hermes adapter has no built-in `opencode-go` route it carries `base_url` (`HERMES_BASE_URL`, default `https://opencode.ai/zen/go/v1`), `model_api_key_name: OPENCODE_API_KEY` and `model_api_format: openai_chat_completions` — which makes the adapter write a custom provider profile (key injected as `OPENAI_API_KEY`, `api_mode: chat_completions`) and select `--provider custom:runtime`. Defaults: `ZEN_MODEL=opencode-go/deepseek-v4.1-flash`, `MOCA_VERSION=v0.9.2`, `MOCA_MAX_STEPS=250`, `MOCA_MODE=yolo`, `MOCA_CODEMODE=off`, `OPENCODE_VERSION=2.5.1`, `PI_VERSION=1.10.0`, `HERMES_VERSION=v1.0.7`, `HERMES_BASE_URL=https://opencode.ai/zen/go/v1`, `N_TASKS=20`, `N_CONCURRENT=2`, `N_ATTEMPTS=3` for `subset`/`full` and 1 for `smoke`/`audit` (a per-cell verdict needs ≥3 attempts; a comparison run forced to 1 prints a warning). Knobs are env vars — add README's table row when adding one.
+- **`scripts/bench.sh`** — orchestration layer: loads `.env`, assembles the `--ae` arguments, exports `PYTHONPATH`, renders, runs Harbor. `run` renders to a per-run config file (`results/effective-<profile>-<timestamp>-<pid>.json`, with the canonical `effective-<profile>.json` refreshed for inspection) and passes a matching unique `--job-name` (`cab-<profile>[-s<k>of<n>][-<JOB_LABEL>]-<timestamp>-<pid>`) — Harbor names job directories by second, so concurrent legs would otherwise collide; `dry-run`/`render` keep the canonical path. `JOB_LABEL` is the readable arm slug for single-agent comparison jobs (rendered into the manifest knobs too). After a run it regenerates the site (`scripts/build_site.py`, best-effort, never fatal, never commits). Keep `make` targets thin wrappers around it; logic belongs here.
 - **`scripts/runlist.sh` + `docs/tb2-measurable.txt` / `docs/tb2-watch.txt`** — the run lists are
   **derived** from the audit job store (never hand-edited): measurable = oracle-green cells here,
   watch = the rest with their class. `render_config.py` drops watch-listed cells from non-audit
@@ -85,11 +86,6 @@ make -n <target>             # show what a target would run, without running it
   `nop`/`oracle` calibration columns
   excluded, only each agent's newest release folded — a rate mixing v0.7.10–v0.7.12 answers nothing).
   Never hand-edit either file; regenerate.
-- **`scripts/determinism_probe.py`** — asks the endpoint whether the sampling noise is removable: N
-  identical requests with `temperature: 0` + fixed `seed` + fixed `x-opencode-session`, the same without
-  sampling parameters, and the pinned request on a fresh session per call. The go endpoint rejects a
-  request without a session header (`MissingSessionID`) and Cloudflare rejects urllib's default UA
-  (`error code: 1010`), so both headers are mandatory.
 - **`scripts/probe-auth.sh`** — local credential probes with scratch state dirs. Secrets travel only via inherited environment (never argv), are never printed, and each probe mirrors the container's credential flow (not its binary versions).
 - **`scripts/bench_report.py`** — re-derives every table in the two reports from `results/jobs/`
   (`matrix` prints `k/n rate (95% Wilson interval)` and **refuses** a job whose cells were attempted once
@@ -103,24 +99,29 @@ make -n <target>             # show what a target would run, without running it
   for cells left under-measured by no-verdict failures). No-verdict trials leave the denominators;
   `AgentTimeoutError` trials stay in the denominator as 0.0 (the verifier still runs). `test/compare_arms_test.py`
   pins the math in `make test`.
-- **`scripts/codemode_check.py`** — codemode mechanism audit for moca jobs: per-job counts of session
-  prompt markers (codemode "sandboxed reactor" vs the tool-list prompt), trials with ≥1 `codemode` tool
-  call, tool-call counts and model/version per session.
-- **Dated rounds (`docs/bench-2026-*.md` + `docs/charts/`)** — a round wider than the two tracking
-  reports' fixed comparison (a new knob, a new model) gets its own pre-registered document
-  (`docs/prereg-2026-*.md`) and its own dated report, regenerated from the job store — the 2026-12-17
-  round is `docs/bench-2026-12-17-codemode-comparison.md` (moca codemode off/on, local qwen4, Pi,
-  OpenCode; four SVGs under `docs/charts/`). The two tracking reports still get the row/headline in the
-  same commit.
+- **Dated rounds (`docs/bench-2026-*.md` + `docs/prereg-2026-*.md`)** — a round wider than the fixed
+  comparison (a new knob, a new model) gets its own pre-registered document and its own dated write-up,
+  regenerated from the job store — the current one is `docs/bench-2026-12-17-codemode-comparison.md`
+  (moca codemode off/on, Pi, OpenCode on 27 cells; its ollama arm is archived and outside the site).
+  The round's charts live next to it when generated; the earlier round's SVGs are in `archive/docs/charts/`.
 - **`docs/tb2-subset-24.txt`** — the comparison set for post-screening rounds: the fixed 12 (byte-identical
   prefix, so `grep -v '^#' … | head -12` reproduces the old set) plus 12 cells chosen from the screening
   sweep because moca fails them or only passes them by grinding. Expected moca score ~18–20/24; the
   12-task set is saturated and cannot show a release improving anything.
-- **`docs/tb2-screen.txt` + `docs/tb2-screen-batch-1.txt`** — the 77 terminal-bench 2.0 tasks this bench has
-  never run, ordered cheap-first (tier 1 = filter-js sibling + repo forensics), sliced 10 at a time by
-  `make screen BATCH=N` (moca only, 1 attempt). This is the failure corpus: the 12-task subset is
-  saturated, so hardening comes from cells moca drops here — read it with `bench_report.py steps`.
-- **`docs/moca-bench-report.md` + `docs/agents-bench-report.md`** — the two tracking reports. **Update both in the same commit as any run**: add the row/column, re-derive the matrix, write the per-cell diagnosis, and refresh the moca report's closing summary (latest release vs all previous, open issues, actions for the next release). Keep every earlier run in place — the reports are the run history, not a snapshot.
+- **`scripts/build_site.py` + `site/` + `.github/workflows/pages.yml`** — the report artifact. `make site`
+  (and every `bench.sh run`) rewrites `site/` from `results/jobs/`: `index.html` (summary: latest release
+  of each agent, arms table, solve-rate and tokens/solved charts, pairwise-vs-moca table), `overall.html`
+  (all comparison runs pooled per agent), `runs.html` and `runs/<job>.html` (per-run summary, per-task
+  table, charts). Rules the builder enforces: task-side cells excluded, no-verdict trials leave the
+  denominator, ollama-model jobs, local-dataset jobs and oracle/nop audits are never shown, Hermes is
+  named as "not yet measured" until its first run, output is deterministic (no wall-clock stamp).
+  `site/` is committed and deployed to GitHub Pages on push to `main`; never hand-edit it.
+- **`archive/`** — superseded docs, scripts and notes (`archive/README.md`): the Claude Code-era
+  tracking reports (`archive/docs/moca-bench-report.md`, `agents-bench-report.md`), the 2026-10/11
+  round write-ups and pre-registrations, the screen lists, `determinism.md`, `task-defects.md`,
+  `host-limits.json` and the one-off probes (`archive/scripts/`). Keep it out of current references —
+  it is history, not tooling. Archived jobs live in the gitignored `results/archive/jobs/`;
+  `bench_report.py load_job` falls back there so `make runlist`/`audit` still resolve them.
 - **`scripts/audit.sh` + `render_config.py audit` profile** — Harbor's `oracle` (must pass) and
   `nop` (must fail) over `docs/tb2-all.txt`. `audit.sh` batches the run and `docker rmi`s each
   batch's images except the 24-task comparison set's, because 89 images do not fit in this
@@ -154,7 +155,9 @@ make -n <target>             # show what a target would run, without running it
   and it resolves ~3.4× finer than binary on this set (82 tests vs 24 cells).
 - **`Makefile`** — thin wrappers; each target documented with a `## ` comment (that feeds `make help`).
   `make local-audit` runs the oracle/nop audit of `tasks/` through `scripts/audit-local.sh` (zero tokens).
-- **`results/`** — gitignored output. Treat transcripts and logs as potentially sensitive; never commit.
+- **`results/`** — gitignored output; `results/jobs` holds the current round only, older rounds and
+  the ollama/audit/local jobs live in `results/archive/` (jobs, manifests, effective configs, logs,
+  audit markers). Treat transcripts and logs as potentially sensitive; never commit.
 
 ## Credentials (how each agent receives its key)
 
@@ -162,16 +165,16 @@ make -n <target>             # show what a target would run, without running it
 |---|---|---|
 | moca | `OPENCODE_API_KEY` (config references it via `env:`; also moca's own default for `opencode-go`) | `.env` → `--ae` (by `bench.sh`) |
 | OpenCode, Pi | `OPENCODE_API_KEY` | `.env` → `--ae` (by `bench.sh`) |
-| Claude Code | `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` | auto-forwarded by Harbor from the process environment |
+| Hermes | `OPENAI_API_KEY` inside the container (custom provider profile `key_env`) | Harbor resolves `model_api_key_name: OPENCODE_API_KEY` from the process env and injects it as `OPENAI_API_KEY` |
 
 Harbor's provider registry does not know the `opencode-go` provider, which is exactly why `bench.sh` passes the keys explicitly with `--ae`. Stored job configs mask env values (`oc_s****ifJ`) but keep a prefix/suffix — review `results/jobs/<job>/` before `harbor upload`.
 
 ## Editing rules
 
 - **`main` is PR-only.** Never commit or push to `main` directly — cut a branch, push it, open a pull request (GitHub does not enforce this on this repo; the rule is a convention, so it has to be remembered). Don't merge the PR without the user's explicit approval.
-- Keep the comparison fair, or make the change visible: same model for the three zen agents, same task set, same Docker sandbox, permissive modes everywhere (`moca --mode yolo`, OpenCode `--auto`, Claude `bypassPermissions`). Any changed pin or knob goes in the commit message and README.
+- Keep the comparison fair, or make the change visible: same model for all four agents, same task set, same Docker sandbox, permissive modes everywhere (`moca --mode yolo`, OpenCode `--auto`, Hermes `--yolo`). Any changed pin or knob goes in the commit message and README.
 - Non-interactive shells: pass `-y` to `harbor run` — a confirmation prompt otherwise hangs the job.
 - Ports: `harbor view` `--port` takes a single port or a range (default `8080-8089`, first free wins); a single occupied port fails with "No available port found". `make net-view` binds `0.0.0.0` — **the viewer is unauthenticated** and has state-changing endpoints gated only by browser-origin checks: keep it LAN-only, open the firewall deliberately.
 - Docker disk: Terminal-Bench images are GB-sized pulls; `make doctor` reports free space, `make prune` reclaims.
-- Version drift: OpenCode/Pi/Claude Code install their `@latest` by default; pin with `"kwargs": {"version": "<v>"}` in `render_config.py` when a comparison must be reproducible.
+- Version drift: OpenCode/Pi/Hermes install their latest by default; pin with `"kwargs": {"version": "<v>"}` in `render_config.py` when a comparison must be reproducible (Hermes' version is a `NousResearch/hermes-agent` tag, installed via `--branch`).
 - This repo is public: no personal hostnames, IPs, or infra paths in tracked files; no secrets ever (`.env` is gitignored — scan before pushing if in doubt).

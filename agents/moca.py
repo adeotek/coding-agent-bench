@@ -55,8 +55,6 @@ _DEFAULT_MAX_STEPS = 250
 # in moca and here; `on` writes the `codemode` block, `off` leaves the config
 # surface exactly as v0.8.x knew it (older pins reject the key).
 _CODEMODE_MODES = ("", "off", "on")
-# Minimal context window moca accepts for a provider-level default.
-_MIN_CONTEXT_WINDOW = 16384
 # The v0.4.0 permission-mode overhaul replaced the legacy --yolo flag with
 # `--mode yolo`; version bisects must speak both dialects.
 _MODE_FLAG_SINCE = (0, 4)
@@ -116,22 +114,6 @@ class MocaOptions(InstalledAgentOptions):
             "config key so older pinned releases keep parsing."
         ),
     )
-    ollama_base_url: str = Field(
-        default="",
-        description=(
-            "providers.ollama.baseUrl for ollama/* models — the LAN/cloud "
-            "Ollama server's root (moca appends /v1). Empty omits the key "
-            "and moca falls back to localhost."
-        ),
-    )
-    ollama_context_window: int = Field(
-        default=0,
-        description=(
-            "providers.ollama.defaultContextWindow — the context window "
-            "for ollama models whose Modelfile reports no num_ctx. 0 omits "
-            "the key (moca then assumes 16384)."
-        ),
-    )
 
 
 def agent_config(
@@ -139,16 +121,13 @@ def agent_config(
     *,
     max_steps: int = _DEFAULT_MAX_STEPS,
     codemode: str = "off",
-    ollama_base_url: str = "",
-    ollama_context_window: int = 0,
 ) -> dict:
     """The ``~/.config/moca/config.jsonc`` written for one run.
 
     Pure so the config contract is testable without Harbor (``make test``):
     the API key is referenced through ``env:OPENCODE_API_KEY`` and never
     embedded; ``codemode`` is written only when ``on`` because v0.8.x pins
-    reject a config key they predate; ``ollama`` carries a baseUrl and a
-    context window instead of a key (a local server needs none).
+    reject a config key they predate.
     """
     if not model_name or "/" not in model_name:
         raise ValueError(
@@ -156,20 +135,7 @@ def agent_config(
         )
     provider = model_name.split("/", 1)[0]
     config: dict = {"model": model_name}
-    if provider == "ollama":
-        provider_config: dict = {}
-        if ollama_base_url:
-            provider_config["baseUrl"] = ollama_base_url
-        if ollama_context_window:
-            if ollama_context_window < _MIN_CONTEXT_WINDOW:
-                raise ValueError(
-                    f"ollama_context_window {ollama_context_window} is below "
-                    f"moca's {_MIN_CONTEXT_WINDOW} minimum"
-                )
-            provider_config["defaultContextWindow"] = ollama_context_window
-        config["providers"] = {"ollama": provider_config}
-    else:
-        config["providers"] = {provider: {"apiKey": f"env:{_API_KEY_ENV}"}}
+    config["providers"] = {provider: {"apiKey": f"env:{_API_KEY_ENV}"}}
     config["context"] = {"maxSteps": max_steps}
     mode = (codemode or "").strip().lower()
     if mode not in _CODEMODE_MODES:
@@ -277,8 +243,6 @@ class Moca(BaseInstalledAgent):
             self.model_name,
             max_steps=self.options.max_steps,
             codemode=self.options.codemode,
-            ollama_base_url=self.options.ollama_base_url,
-            ollama_context_window=self.options.ollama_context_window,
         )
         env = dict(self.model_connection.env)
         await self.exec_as_agent(

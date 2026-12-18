@@ -49,6 +49,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+# Archived jobs (pre-2026-12-17 rounds, audits, local-task audits) live under
+# results/archive/jobs; `load_job` falls back there so derived files (runlist,
+# audit classification) keep working on the archived store without moving it back.
+DEFAULT_JOBS = REPO / "results" / "jobs"
+ARCHIVE_JOBS = REPO / "results" / "archive" / "jobs"
+HOST_LIMITS = REPO / "archive" / "docs" / "host-limits.json"
 
 
 def parse_ts(value: str | None) -> datetime | None:
@@ -101,6 +107,8 @@ def trial_rows(job_dir: Path) -> list[dict]:
 
 def load_job(jobs_dir: Path, name: str) -> dict:
     job_dir = jobs_dir / name
+    if not job_dir.is_dir() and jobs_dir.resolve() == DEFAULT_JOBS.resolve() and (ARCHIVE_JOBS / name).is_dir():
+        job_dir = ARCHIVE_JOBS / name
     if not job_dir.is_dir():
         sys.exit(f"bench_report: no such job: {job_dir}")
     config = {}
@@ -1173,7 +1181,7 @@ def cmd_audit(jobs_dir: Path, args: list[str]) -> None:
     out_path = next((a.split("=", 1)[1] for a in args if a.startswith("--out=")), None)
     if not names:
         sys.exit("usage: bench_report.py audit <job>... [--json] [--out=path] [--host-limits=path]")
-    limits_path = next((a.split("=", 1)[1] for a in args if a.startswith("--host-limits=")), str(REPO / "docs" / "host-limits.json"))
+    limits_path = next((a.split("=", 1)[1] for a in args if a.startswith("--host-limits=")), str(HOST_LIMITS))
     limits = host_limits(limits_path)
     jobs = [load_job(jobs_dir, n) for n in names]
     tasks = audit_rows(jobs)
@@ -1228,7 +1236,7 @@ def cmd_runlist(jobs_dir: Path, args: list[str]) -> None:
     watch = "--watch" in args
     as_json = "--json" in args
     out_path = next((a.split("=", 1)[1] for a in args if a.startswith("--out=")), None)
-    limits_path = next((a.split("=", 1)[1] for a in args if a.startswith("--host-limits=")), str(REPO / "docs" / "host-limits.json"))
+    limits_path = next((a.split("=", 1)[1] for a in args if a.startswith("--host-limits=")), str(HOST_LIMITS))
     limits = host_limits(limits_path)
     tasks = audit_rows([load_job(jobs_dir, n) for n in names])
 
@@ -1275,7 +1283,7 @@ def cmd_json(jobs_dir: Path, args: list[str]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--jobs-dir", default=str(REPO / "results" / "jobs"))
+    parser.add_argument("--jobs-dir", default=str(DEFAULT_JOBS))
     parser.add_argument("command", choices=("runs", "summary", "matrix", "steps", "compare", "credit", "export", "report", "diff", "audit", "runlist", "json"))
     parser.add_argument("jobs", nargs="*", help="job names (all commands except `runs`)")
     parser.add_argument("--json", action="store_true", help="compare/audit: machine-readable output")
@@ -1283,7 +1291,7 @@ def main() -> int:
     parser.add_argument("--include-task-side", action="store_true", help="report/export: keep known task-side cells")
     parser.add_argument("--iters", type=int, default=10000, help="compare: bootstrap iterations (default 10000)")
     parser.add_argument("--seed", type=int, default=0, help="compare: bootstrap seed (default 0)")
-    parser.add_argument("--host-limits", help="audit: registry of cells this host cannot measure (default docs/host-limits.json)")
+    parser.add_argument("--host-limits", help="audit: registry of cells this host cannot measure (default archive/docs/host-limits.json)")
     parser.add_argument("--watch", action="store_true", help="runlist: emit the unhealthy cells instead of the measurable ones")
     opts = parser.parse_args()
     jobs_dir = Path(opts.jobs_dir)

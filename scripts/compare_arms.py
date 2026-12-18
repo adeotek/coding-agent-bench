@@ -11,8 +11,8 @@ ran at all.
 
 Usage
 -----
-  scripts/compare_arms.py moca-off=<job> moca-on=<job> moca-ollama=<job> \
-      pi=<job> opencode=<job> [--out=<file.md>] [--charts=<dir>] [--iters=N] [--seed=N]
+  scripts/compare_arms.py moca-off=<job> moca-on=<job> \
+      pi=<job> opencode=<job> hermes=<job> [--out=<file.md>] [--charts=<dir>] [--iters=N] [--seed=N]
 
 `--out` writes the generated markdown section (tables + chart links) to a file;
 without it the section is printed. `--charts` writes the SVG files there
