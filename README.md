@@ -409,7 +409,7 @@ Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.2 · OpenCode
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).
 - The current round is **2026-12-17**: moca v0.9.2 (codemode off/on), Pi 1.10.0 and OpenCode 2.5.1 on `opencode-go/deepseek-v4.1-flash`, 27 cells × 3 attempts; written up in [`docs/bench-2026-12-17-codemode-comparison.md`](docs/bench-2026-12-17-codemode-comparison.md) and summarised on the site. The local Ollama arm of that round is archived and excluded from the site.
-- Hermes Agent has an arm in the renderer (`AGENTS=hermes`), pinned to `v1.0.7`; no Hermes run exists in the store yet, so the site carries it as "not yet measured".
+- **Hermes Agent v1.0.7** joined the same 27-cell set on 2026-12-19 ([`docs/bench-2026-12-19-hermes-arm.md`](docs/bench-2026-12-19-hermes-arm.md)): 65/75 scoreable trials = **86.7 %** (95 % CI 73.3–97.3), 0 exceptions, 408 k tokens / solved. Not pre-registered (an extension of the 2026-12-17 round); all arms remain within noise of each other (every pairwise CI includes 0), and the site's Summary, Overall and Runs list the arm.
 - Earlier rounds (2026-10-11 … 2026-11-21: the Claude Code era, the 12-task subset, screening and truncation studies) are in [`archive/`](archive/README.md) — superseded, kept for provenance.
 
 ## References
