@@ -4,14 +4,21 @@ Harbor 0.25.0 ships a built-in ``hermes`` agent that installs the pinned
 release with upstream's ``install.sh --skip-setup --branch <tag>`` and drives
 it with ``hermes --yolo chat -q ... -Q --model ... --provider custom:runtime``.
 
-One line of the upstream install command is stale against every real release:
-it ends with ``hermes version``, which is not a CLI subcommand — the CLI
-answers ``hermes --version`` (``version`` exists only as the in-session slash
-command). The installer itself succeeds, then the trailing check exits 2, so
-every trial fails during setup before the agent runs.
+Its install command does not survive real releases as shipped:
 
-This subclass overrides exactly ``install()`` (same commands, ``hermes
---version``) and ``get_version_command()`` (same). Everything else is
+* it ends with ``hermes version``, which is not a CLI subcommand (the CLI
+  answers ``hermes --version``; the ``version`` subcommand was removed
+  upstream), so the installer succeeds and the trailing check exits non-zero;
+* it runs ``install.sh`` with the default data root (``~/.hermes``) and then
+  exports ``HERMES_HOME=/tmp/hermes`` for the agent phase. A CLI invocation
+  under the second data root has no committed dependency environment and the
+  launcher exits with "no dependency environment is committed for this
+  install; run `hermes pm repair`" — the reason the install check fails even
+  with the right flag.
+
+This subclass overrides exactly ``install()`` and ``get_version_command()``:
+it installs with ``--hermes-home /tmp/hermes`` (the data root ``run()``
+already uses) and closes with ``hermes --version``. Everything else is
 inherited from ``harbor.agents.installed.hermes.Hermes`` and required no
 change — verified against a real v1.0.7 smoke run:
 
@@ -31,14 +38,15 @@ from __future__ import annotations
 from harbor.agents.installed.hermes import Hermes as _UpstreamHermes
 from harbor.environments.base import BaseEnvironment
 
+# One data root for install, version check and run (upstream's run() already
+# points HERMES_HOME here; the stock install left it at ~/.hermes instead).
+_HERMES_HOME = "/tmp/hermes"
+
 
 class Hermes(_UpstreamHermes):
-    """Hermes Agent driven through Harbor's Hermes agent, install line fixed."""
+    """Hermes Agent driven through Harbor's Hermes agent, install path fixed."""
 
     async def install(self, environment: BaseEnvironment) -> None:
-        # Same steps as Harbor 0.25.0's Hermes.install(), with the closing
-        # version check spelled as `hermes --version` (the CLI flag that
-        # exists on the pinned release; `hermes version` is not a command).
         await self.ensure_system_dependencies(
             environment, ("curl", "git", "ripgrep", "xz")
         )
@@ -47,13 +55,16 @@ class Hermes(_UpstreamHermes):
             environment,
             command=(
                 "set -euo pipefail; "
-                f"curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash -s -- --skip-setup{branch_flag} && "
+                f"export HERMES_HOME={_HERMES_HOME}; mkdir -p {_HERMES_HOME} && "
+                "curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh "
+                f"| bash -s -- --skip-setup --hermes-home {_HERMES_HOME}{branch_flag} && "
                 'export PATH="$HOME/.local/bin:$PATH" && '
-                'export HERMES_HOME="${HERMES_HOME:-/tmp/hermes}" && '
-                'mkdir -p "$HERMES_HOME" "$HERMES_HOME/sessions" "$HERMES_HOME/skills" "$HERMES_HOME/memories" && '
+                f'mkdir -p "{_HERMES_HOME}/sessions" "{_HERMES_HOME}/skills" "{_HERMES_HOME}/memories" && '
                 "hermes --version"
             ),
         )
 
     def get_version_command(self) -> str | None:
-        return 'export PATH="$HOME/.local/bin:$PATH"; hermes --version'
+        return (
+            f'export PATH="$HOME/.local/bin:$PATH" HERMES_HOME={_HERMES_HOME}; hermes --version'
+        )
