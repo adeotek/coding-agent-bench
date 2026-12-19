@@ -45,11 +45,13 @@ Two integrations are custom because the upstream packages moved ahead of Harbor 
 `agents/moca.py` (moca is not pre-integrated) and `agents/opencode_v2.py` (Harbor's
 built-in `opencode` agent drives v1: the v2 npm package is `@opencode/cli`, not
 `opencode-ai`, and v2 moved `--model` onto `run` — the subclass overrides install and
-the run command, everything else is inherited). A third is a one-line fix:
+the run command, everything else is inherited). A third is an install-path fix:
 `agents/hermes.py` subclasses Harbor's built-in `hermes` agent because its install
-command ends with `hermes version` — not a CLI subcommand on any Hermes release (the
-CLI answers `hermes --version`), so every trial failed in setup with exit 2; the
-subclass overrides `install()` and `get_version_command()` only.
+command installed under the default `~/.hermes` data root while `run()` uses
+`/tmp/hermes` (a CLI invocation under that root exits "no dependency environment is
+committed") and closed with `hermes version` — not a CLI subcommand (the CLI answers
+`hermes --version`); the subclass overrides `install()` and `get_version_command()`
+only.
 
 ## Prerequisites
 

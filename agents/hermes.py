@@ -35,8 +35,11 @@ comparable across runs; the pinned version travels in ``kwargs.version``.
 """
 from __future__ import annotations
 
+from typing import override
+
 from harbor.agents.installed.hermes import Hermes as _UpstreamHermes
 from harbor.environments.base import BaseEnvironment
+from harbor.models.trial.result import AgentInfo, ModelInfo
 
 # One data root for install, version check and run (upstream's run() already
 # points HERMES_HOME here; the stock install left it at ~/.hermes instead).
@@ -45,6 +48,36 @@ _HERMES_HOME = "/tmp/hermes"
 
 class Hermes(_UpstreamHermes):
     """Hermes Agent driven through Harbor's Hermes agent, install path fixed."""
+
+    @staticmethod
+    @override
+    def _parse_model_name_for_connection(
+        model_name: str, *, skip_model_parsing: bool = False
+    ) -> tuple[str | None, str]:
+        """Split the bench's unknown provider prefix (``opencode-go/…``).
+
+        Harbor's parser only splits providers LiteLLM knows, so
+        ``opencode-go/deepseek-v4.1-flash`` passed the whole string as the
+        model id and the gateway answered 400 "Model … isn't included in
+        OpenCode Go". Hermes' custom provider at ``base_url`` wants the bare
+        model id, and the run line uses ``--provider custom:runtime`` anyway.
+        """
+        provider, model = _UpstreamHermes._parse_model_name_for_connection(
+            model_name, skip_model_parsing=skip_model_parsing
+        )
+        if provider is None and not skip_model_parsing and "/" in model_name:
+            head, tail = model_name.split("/", 1)
+            if head and tail:
+                return head, tail
+        return provider, model
+
+    def to_agent_info(self) -> AgentInfo:
+        """Record the configured model alias (same string as the other arms),
+        not the parsed bare model id."""
+        info = super().to_agent_info()
+        if self.model_name:
+            info = info.model_copy(update={"model_info": ModelInfo(name=self.model_name)})
+        return info
 
     async def install(self, environment: BaseEnvironment) -> None:
         await self.ensure_system_dependencies(
