@@ -222,6 +222,11 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
 
     passed, tests = credit_totals(arm)
     solved_int = int(round(solved))
+    failed_rows = [r for c in cells.values() if c["scoreable"] for r in c["rows"] if br.verdict(r) == "F"]
+    tokens_on_failed = sum((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0) for r in failed_rows)
+    mixed_cells = sum(1 for t in scored_cells if cells[t]["rate"] is not None and 0 < cells[t]["rate"] < 1)
+    consistent_cells = sum(1 for t in scored_cells if cells[t]["rate"] == 1)
+    maybe_cells = sum(1 for t in scored_cells if cells[t]["rate"] is not None and cells[t]["rate"] > 0)
     return {
         "label": arm["label"],
         "job": arm["job"],
@@ -253,6 +258,13 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
         "cost_usd": sum(costs),
         "cost_per_solved": (sum(costs) / solved_int) if solved_int and sum(costs) > 0 else None,
         "trial_count": len(rows),
+        # reliability + failure-burn view (arm_stats contract, D11/prereg-core-v1)
+        "fresh_input_tokens": max(in_tok - cache_tok, 0),
+        "tokens_on_failed_trials": tokens_on_failed,
+        "mixed_cells": mixed_cells,
+        "consistent_cells": consistent_cells,
+        "maybe_cells": maybe_cells,
+        "flake_ratio": (mixed_cells / len(scored_cells)) if scored_cells else 0.0,
     }
 
 

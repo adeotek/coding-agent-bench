@@ -78,6 +78,31 @@ def main() -> int:
         check("tokens per solved = total / solved trials",
               abs(stats["A"]["tokens_per_solved"] - (stats["A"]["input_tokens"] + stats["A"]["output_tokens"]) / 3) < 1e-9,
               str(stats["A"]["tokens_per_solved"]))
+        check("fresh input tokens = input − cache",
+              stats["A"]["fresh_input_tokens"] == stats["A"]["input_tokens"] - stats["A"]["cache_tokens"],
+              str(stats["A"]["fresh_input_tokens"]))
+        check("tokens on failed trials: B's five 0-reward trials × (500+100)",
+              stats["B"]["tokens_on_failed_trials"] == 5 * (500 + 100),
+              str(stats["B"]["tokens_on_failed_trials"]))
+
+        # reliability fields on a mixed arm: one cell 3/3, one cell 1/3
+        make_job_c = tmp / "arm-c"
+        for n in range(3):
+            trial(make_job_c, "task-one", n, 1.0, 1000, 100, 60.0, agent="arm-a")
+        for n, reward in enumerate((1.0, 0.0, 0.0)):
+            trial(make_job_c, "task-two", n, reward, 1000, 100, 60.0, agent="arm-a")
+        ca.JOBS = tmp
+        arms_c, task_side_c = ca.load_arms([("C", "arm-c")])
+        cells_c = ca.cells_of(arms_c[0], task_side_c)
+        sc = ca.arm_stats(arms_c[0], cells_c, task_side_c)
+        check("reliability: mixed_cells counts 0<rate<1 cells", sc["mixed_cells"] == 1, str(sc["mixed_cells"]))
+        check("reliability: consistent_cells counts rate==1 cells", sc["consistent_cells"] == 1, str(sc["consistent_cells"]))
+        check("reliability: maybe_cells counts rate>0 cells", sc["maybe_cells"] == 2, str(sc["maybe_cells"]))
+        check("reliability: flake_ratio = mixed / cells", abs(sc["flake_ratio"] - 0.5) < 1e-9, str(sc["flake_ratio"]))
+        check("tokens on failed trials: 2 failed rows × 1100",
+              sc["tokens_on_failed_trials"] == 2 * 1100, str(sc["tokens_on_failed_trials"]))
+        check("fresh input = 6 × (1000 − 500)", sc["fresh_input_tokens"] == 3000, str(sc["fresh_input_tokens"]))
+        ca.JOBS = tmp
 
         shared, correctness, tok_ratios, speed_ratios = ca.pair_outcomes(arms, cells, task_side)
         check("pair: shared cells exclude task-side", shared == ["task-one", "task-two"], str(shared))
