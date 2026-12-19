@@ -98,12 +98,16 @@ def delta_txt(delta: float) -> str:
     return f"{delta * 100:+.1f} pts"
 
 
-def reading(delta_lo: float, delta_hi: float, p: float) -> str:
-    """Same bar the rest of the bench uses: a difference needs a CI clear of
-    zero AND McNemar p < 0.10; anything else is 'not separated'."""
-    if (delta_lo > 0 or delta_hi < 0) and p < 0.10:
-        return "difference"
-    return "not separated at this power"
+def verdict_chip(call: str) -> str:
+    """The shared verdict() call as a site chip (D6: better / worse / on par / undetermined)."""
+    label = esc(ca.verdict_label(call))
+    if call == "better":
+        return f'<span class="chip good">{label}</span>'
+    if call == "worse":
+        return f'<span class="chip warn">{label}</span>'
+    if call == "on par":
+        return f'<span class="chip info">{label}</span>'
+    return f'<span class="chip muted">{label}</span>'
 
 
 # --- job store ----------------------------------------------------------------
@@ -358,28 +362,25 @@ def pair_against(baseline: dict, other: dict) -> dict:
     tok_ratio, tok_ci = ratio(tok_pairs)
     out_ratio, out_ci = ratio(out_pairs)
     sec_ratio, sec_ci = ratio(sec_pairs)
+    delta = (sum(deltas) / len(deltas)) if deltas else 0.0
     return {
         "other": other,
         "baseline": baseline,
         "n": len(shared),
-        "delta": (sum(deltas) / len(deltas)) if deltas else 0.0,
+        "delta": delta,
         "ci": (lo, hi),
         "other_only": o_only,
         "baseline_only": b_only,
         "p": p,
-        "reading": reading(lo, hi, p),
+        "reading": ca.verdict(delta, lo, hi, p),
         "tokens_ratio": tok_ratio,
         "tokens_ci": tok_ci,
         "output_ratio": out_ratio,
         "output_ci": out_ci,
         "speed_ratio": sec_ratio,
         "speed_ci": sec_ci,
-        "speed_reading": "difference"
-        if ((sec_ci[0] > 1.0 or sec_ci[1] < 1.0) and (sec_ratio >= 1.2 or sec_ratio <= 1 / 1.2))
-        else "not separated at this power",
-        "tokens_reading": "difference"
-        if ((tok_ci[0] > 1.0 or tok_ci[1] < 1.0) and abs(tok_ratio - 1) >= 0.20)
-        else "not separated at this power",
+        "speed_reading": ca.ratio_verdict(sec_ratio, sec_ci[0], sec_ci[1]),
+        "tokens_reading": ca.ratio_verdict(tok_ratio, tok_ci[0], tok_ci[1]),
     }
 
 
@@ -517,6 +518,8 @@ code{color:#cbd5e1;background:rgba(148,163,184,.10);padding:0 4px;border-radius:
 .chip.fail{background:rgba(248,113,113,.14);color:#f87171}
 .chip.warn{background:rgba(250,204,21,.14);color:#facc15}
 .chip.info{background:rgba(96,165,250,.14);color:#93c5fd}
+.chip.good{background:rgba(74,222,128,.14);color:#4ade80}
+.chip.muted{color:var(--muted)}
 .muted{color:var(--muted)}
 .tw{overflow-x:auto}
 .chart{margin:10px 0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px}
@@ -628,7 +631,7 @@ def pairwise_table(pairs: list[dict], baseline_label: str) -> str:
                 f'{p["p"]:.3f}',
                 f'{p["tokens_ratio"]:.2f}× <span class="muted">({p["tokens_ci"][0]:.2f}–{p["tokens_ci"][1]:.2f})</span>',
                 f'{p["speed_ratio"]:.2f}× <span class="muted">({p["speed_ci"][0]:.2f}–{p["speed_ci"][1]:.2f})</span>',
-                esc(p["reading"]),
+                verdict_chip(p["reading"]),
             ]
         )
     return table(
@@ -641,7 +644,7 @@ def pairwise_table(pairs: list[dict], baseline_label: str) -> str:
             "McNemar p",
             "tokens ratio",
             "median-time ratio",
-            "correctness reading",
+            "correctness verdict",
         ],
         rows,
         num_cols={1, 2, 4, 5, 6, 7},
@@ -901,14 +904,38 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     body.append(f'<div class="cards">{"".join(cards)}</div>')
 
     if pairs:
-        readable = [p for p in pairs if p["reading"] == "difference"]
-        if readable:
-            parts = [f'{esc(p["other"]["label"])} vs {esc(baseline_label)}: {delta_txt(p["delta"])} ({pct_ci(p["ci"])}), McNemar p = {p["p"]:.3f}' for p in readable]
-            body.append(f'<div class="note"><strong>Separated at this power:</strong> {"; ".join(parts)}.</div>')
-        else:
+        decided = [p for p in pairs if p["reading"] in ("better", "worse")]
+        on_par = [p for p in pairs if p["reading"] == "on par"]
+        unknown = [p for p in pairs if p["reading"] == "undetermined"]
+        if decided:
+            parts = [
+                f'{esc(p["other"]["label"])} vs {esc(baseline_label)}: {delta_txt(p["delta"])} ({pct_ci(p["ci"])}), '
+                f'McNemar p = {p["p"]:.3f} → {esc(ca.verdict_label(p["reading"]))}'
+                for p in decided
+            ]
+            body.append(f'<div class="note"><strong>Decided at this power:</strong> {"; ".join(parts)}.</div>')
+        if on_par:
+            parts = [
+                f'{esc(p["other"]["label"])} vs {esc(baseline_label)}: {delta_txt(p["delta"])} ({pct_ci(p["ci"])})'
+                for p in on_par
+            ]
             body.append(
-                f'<div class="note">No arm separates from <strong>{esc(baseline_label)}</strong> on correctness at this power: '
-                "every pairwise CI includes zero and no McNemar test clears p &lt; 0.10. Read the table as one instrument, not a ranking.</div>"
+                f'<div class="note"><strong>On par (±{ca.DELTA_EQUIVALENCE * 100:g} pts):</strong> '
+                f'{"; ".join(parts)} — the 95 % CI sits inside ±δ.</div>'
+            )
+        if unknown:
+            parts = [
+                f'{esc(p["other"]["label"])} vs {esc(baseline_label)}: {delta_txt(p["delta"])} ({pct_ci(p["ci"])}), '
+                f'McNemar p = {p["p"]:.3f}'
+                for p in unknown
+            ]
+            lead = "Undetermined (underpowered):" if decided else (
+                f'No arm separates from <strong>{esc(baseline_label)}</strong> on correctness at this power:'
+            )
+            body.append(
+                f'<div class="note"><strong>{lead}</strong> {"; ".join(parts)}. '
+                "A difference needs the CI clear of zero and McNemar p &lt; 0.10; "
+                "read the table as one instrument, not a ranking.</div>"
             )
 
     body.append("<h2>Arms</h2>")

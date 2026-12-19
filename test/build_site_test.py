@@ -130,6 +130,9 @@ def main() -> int:
           task_side_name is None or "66.7 %" in index)
     check("ollama job is absent from the summary", "moca-ollama" not in index and "qwen4" not in index)
     check("hermes is named as not measured", "Hermes" in index and "not yet measured" in index)
+    check("verdict: summary carries the shared verdict label", "undetermined (underpowered)" in index, index[:400])
+    check("verdict: undetermined renders as a muted chip", 'class="chip muted"' in index, "")
+    check("verdict: better maps to the good chip", 'class="chip good">better' in bs.verdict_chip("better"), bs.verdict_chip("better"))
     # bench score = 50 x cell-rate + 25 x fastest/arm median + 25 x leanest/arm tokens-per-solved.
     # moca 66.7 % correctness (33.3 pts) + 25 speed (both 60 s) + 25 tokens (1650 vs 3300) = 83.3
     # pi 33.3 % (16.7 pts) + 25 speed + 12.5 tokens = 54.2
