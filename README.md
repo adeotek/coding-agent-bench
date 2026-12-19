@@ -31,6 +31,10 @@ docs/tb2-measurable.txt      the 78 cells whose oracle passes here (derived; mak
 docs/tb2-watch.txt           the 11 cells that are not healthy (derived; make runlist)
 docs/tb2-subset-24.txt       the comparison set: the fixed 12 + 12 cells moca cannot pass cheaply
 docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 round (subset-24 + 4 never-run cells)
+docs/tb2-core-v1.txt         core-v1 frozen instrument: 12 cells (5 anchors + 7 signal), frozen 2026-12-19
+docs/tb2-full-v1.txt         full-v1 frozen instrument: content-identical to tb2-comparison-27
+docs/prereg-core-v1.md       pre-registration of core-v1 and the release-regression thresholds
+docs/prereg-full-v1.md       pre-registration of full-v1 (arms, top-up rule, delta = 5 pts)
 docs/tb2-meta.json           task category + difficulty per cell (from each task's task.toml; powers the site's per-category score split)
 docs/task-side.json          cells with a demonstrated verifier defect — excluded from every score
 docs/task-repairs.json       evidence for the repaired cells under tasks/repairs
@@ -106,25 +110,27 @@ make smoke AGENTS=moca,opencode   # limit the agents (AGENTS is a .env knob / en
 
 This pulls a small task image, installs each agent CLI inside the container, runs one trivial task, and verifies it. If this passes, the machinery works.
 
-### 2. Subset (recommended for iteration)
+### 2. The instruments — core, full, all
+
+Two frozen task lists drive the sized instruments (`docs/prereg-core-v1.md`, `docs/prereg-full-v1.md`):
+
+| profile | list | cells | what it is for |
+|---|---|---|---|
+| `core` | `docs/tb2-core-v1.txt` | 12 (5 anchors + 7 signal) | moca release gate + version timeline (`AGENTS=moca`, ~1.4 h, ~$0.45) |
+| `full` | `docs/tb2-full-v1.txt` | 27 rendered → 25 scoreable | four-arm comparison milestone (all arms) |
+| `all` | Terminal-Bench 2.0 | 89 | screening / audits (expensive: hours, GBs of images) |
+| `subset` | Terminal-Bench 2.0 | `N_TASKS` (20) | legacy fixed-size subset |
+| `audit` | `TASK_FILE` | — | Harbor oracle/nop pair (zero tokens) |
 
 ```bash
-make subset         # terminal-bench@2.0, first N_TASKS tasks (default 20) × 4 agents = 80 trials
+make core           # the core-v1 instrument (12 cells × 3 attempts)
+make full           # the full-v1 comparison instrument (27 cells × 3 attempts)
+make all            # all 89 Terminal-Bench 2.0 tasks (expensive)
+make subset         # legacy: first N_TASKS tasks (default 20) × 4 agents
 ```
 
-- Runs for **hours**, not minutes: expect several hours with `N_CONCURRENT=2` on a 6-core box.
-- API cost is real: budget a couple of dollars per sweep for the zen models. The profile defaults to **`N_ATTEMPTS=3`** because one attempt is one draw from a cell's own rate — set `N_ATTEMPTS=1` only for a wiring check, and expect `bench_report.py matrix` to refuse the job.
-- Prefer a **fixed task list** for comparability across runs:
-
-  ```bash
-  TASK_NAMES=task-a,task-b,task-c make subset   # .env knob, same effect
-  ```
-
-### 3. Full Terminal-Bench 2.0
-
-```bash
-make full           # whole dataset (100+ tasks) × 4 agents — expensive: hours, GBs of images
-```
+- Runs take **hours**, not minutes at `N_CONCURRENT=2`; API cost is real. All comparison profiles default to **`N_ATTEMPTS=3`** because one attempt is one draw from a cell's own rate — set `N_ATTEMPTS=1` only for a wiring check, and expect `bench_report.py matrix` to refuse the job.
+- Prefer a **fixed task list** for comparability across runs: `TASK_FILE=docs/tb2-core-v1.txt make dry-run ARGS=core` (TASK_FILE overrides any profile's list, and is how top-ups and screens are run).
 
 ### Viewing results
 
@@ -159,10 +165,10 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 | `PI_VERSION` | `1.10.0` | pinned Pi release (npm `@earendil-works/pi-coding-agent`) |
 | `HERMES_VERSION` | `v1.0.7` | pinned Hermes Agent release (installed by the `agents/hermes.py` adapter from `NousResearch/hermes-agent` at that tag) |
 | `HERMES_BASE_URL` | `https://opencode.ai/zen/go/v1` | the gateway the Hermes arm is pointed at (Hermes has no built-in `opencode-go` route) |
-| `N_TASKS` | `20` | subset size |
-| `TASK_NAMES` | — | comma-separated task names (overrides `N_TASKS`) |
+| `N_TASKS` | `20` | legacy `subset` size |
+| `TASK_NAMES` | — | comma-separated task names (overrides `N_TASKS` in `subset`) |
 | `N_CONCURRENT` | `2` | concurrent trials (raise on a bigger machine) |
-| `N_ATTEMPTS` | `3` | attempts per task × agent — 3 for `subset`/`full`, 1 for `smoke`/`audit`; a per-cell verdict needs ≥3 (see [Determinism](#determinism-and-the-instrument-s-floor)) |
+| `N_ATTEMPTS` | `3` | attempts per task × agent — 3 for `subset`/`core`/`full`/`all`, 1 for `smoke`/`audit`; a per-cell verdict needs ≥3 (see [Determinism](#determinism-and-the-instrument-s-floor)) |
 | `AGENTS` | all four | comma-separated subset |
 | `JOBS_DIR` | `results/jobs` | where job results go |
 | `HARBOR_VERSION` | `0.25.0` | Harbor pin — `run`/`dry-run` refuse to start on any other installed version |
