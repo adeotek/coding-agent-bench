@@ -13,6 +13,7 @@ Usage
 -----
   scripts/compare_arms.py moca-off=<job> moca-on=<job> \
       pi=<job> opencode=<job> hermes=<job> [--out=<file.md>] [--charts=<dir>] [--iters=N] [--seed=N]
+      [--delta-equiv=0.05]
 
 `--out` writes the generated markdown section (tables + chart links) to a file;
 without it the section is printed. `--charts` writes the SVG files there
@@ -95,6 +96,39 @@ def mcnemar_exact(a_only: int, b_only: int) -> float:
         return 1.0
     tail = sum(comb(n, i) for i in range(min(a_only, b_only) + 1)) / (2 ** n)
     return min(1.0, 2 * tail)
+
+
+# --- verdicts (one definition for compare_arms and the site) -----------------
+
+DELTA_EQUIVALENCE = 0.05  # pre-registered: correctness |Δ| ≤ 5 pts counts as on par
+
+
+def verdict(delta: float, lo: float, hi: float, p: float, delta_equiv: float = DELTA_EQUIVALENCE) -> str:
+    """better/worse = significant difference on the house bar; on par = CI inside ±δ; else undetermined.
+
+    The house bar: a difference needs the 95 % CI clear of zero AND exact McNemar p < 0.10.
+    """
+    if (lo > 0 or hi < 0) and p < 0.10:
+        return "better" if delta > 0 else "worse"
+    if lo >= -delta_equiv and hi <= delta_equiv:
+        return "on par"
+    return "undetermined"
+
+
+def verdict_label(call: str, delta_equiv: float = DELTA_EQUIVALENCE) -> str:
+    if call == "on par":
+        return f"on par (±{delta_equiv * 100:g} pts)"
+    if call == "undetermined":
+        return "undetermined (underpowered)"
+    return call
+
+
+def ratio_verdict(ratio: float, lo: float, hi: float, margin: float = 0.20) -> str:
+    """Ratio call: CI clear of 1 and ≥ margin separation → better (ratio < 1) or worse (ratio > 1);
+    otherwise undetermined. Used for the speed and token axes (no equivalence band on ratios)."""
+    if (lo > 1.0 or hi < 1.0) and round(abs(ratio - 1.0), 9) >= margin:
+        return "better" if ratio < 1.0 else "worse"
+    return "undetermined"
 
 
 # --- loading -----------------------------------------------------------------
@@ -486,7 +520,7 @@ def fmt_tok(x: float | None) -> str:
 
 def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], correctness: list[dict],
                     token_ratios: list[dict], speed_ratios: list[dict], cells_by_arm: dict[str, dict],
-                    charts: dict[str, Path]) -> str:
+                    charts: dict[str, Path], delta_equiv: float = DELTA_EQUIVALENCE) -> str:
     order = [s["label"] for s in stats]
     by_label = {s["label"]: s for s in stats}
     L: list[str] = []
@@ -523,7 +557,7 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
     L.append("| pair | Δ (pts) | 95 % CI (task bootstrap) | discordant (> / <) | McNemar p | reading |")
     L.append("|---|---|---|---|---|---|")
     for p in correctness:
-        call = "difference" if (p["lo"] > 0 or p["hi"] < 0) and p["p"] < 0.10 else "no difference detected at this power"
+        call = verdict_label(verdict(p["delta"], p["lo"], p["hi"], p["p"], delta_equiv), delta_equiv)
         L.append(
             f"| {p['a']} − {p['b']} | {p['delta'] * 100:+.1f} | {p['lo'] * 100:+.1f} … {p['hi'] * 100:+.1f} "
             f"| {p['a_only']} / {p['b_only']} | {p['p']:.3f} | {call} |"
@@ -544,10 +578,7 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
     L.append("| pair | median-time ratio | 95 % CI (task bootstrap) | reading |")
     L.append("|---|---|---|---|")
     for r in speed_ratios:
-        if (r["lo"] > 1.0 or r["hi"] < 1.0) and (r["ratio"] >= 1.20 or r["ratio"] <= 1 / 1.20):
-            call = "difference"
-        else:
-            call = "no difference detected at this power"
+        call = verdict_label(ratio_verdict(r["ratio"], r["lo"], r["hi"]))
         L.append(f"| {r['b']} ÷ {r['a']} | {r['ratio']:.2f}× | {r['lo']:.2f}–{r['hi']:.2f} | {call} |")
     L.append("")
 
@@ -575,7 +606,11 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
             continue
         sep = max(abs(allr["ratio"] - 1), abs(outr["ratio"] - 1) if outr else 0)
         cross = (allr["lo"] > 1 or allr["hi"] < 1) or (outr and (outr["lo"] > 1 or outr["hi"] < 1))
-        call = "difference" if sep >= 0.20 and cross else "no difference detected at this power"
+        if outr and sep >= 0.20 and cross:
+            pick = allr if abs(allr["ratio"] - 1) >= 0.20 and (allr["lo"] > 1 or allr["hi"] < 1) else outr
+            call = verdict_label(ratio_verdict(pick["ratio"], pick["lo"], pick["hi"]))
+        else:
+            call = verdict_label("undetermined")
         out_txt = f"{outr['ratio']:.2f}× [{outr['lo']:.2f}, {outr['hi']:.2f}]" if outr else "—"
         L.append(f"| {b} ÷ {a} | {allr['ratio']:.2f}× | {allr['lo']:.2f}–{allr['hi']:.2f} | {out_txt} | {call} |")
     L.append("")
@@ -588,6 +623,7 @@ def main() -> int:
     out_path: str | None = None
     charts_dir = REPO / "docs" / "charts"
     iters, seed = ITERS, SEED
+    delta_equiv = DELTA_EQUIVALENCE
     args = sys.argv[1:]
     i = 0
     while i < len(args):
@@ -600,6 +636,8 @@ def main() -> int:
             iters = int(a.split("=", 1)[1])
         elif a.startswith("--seed="):
             seed = int(a.split("=", 1)[1])
+        elif a.startswith("--delta-equiv="):
+            delta_equiv = float(a.split("=", 1)[1])
         elif "=" in a:
             label, job = a.split("=", 1)
             pairs.append((label, job))
@@ -668,6 +706,7 @@ def main() -> int:
     md = render_markdown(
         arms, stats, shared, correctness, token_ratios, speed_ratios, cells_by_arm,
         {"correctness": correct_chart, "speed": speed_chart, "tokens": token_chart, "matrix": matrix_chart},
+        delta_equiv=delta_equiv,
     )
     if out_path:
         Path(out_path).write_text(md)

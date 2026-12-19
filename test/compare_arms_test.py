@@ -98,6 +98,26 @@ def main() -> int:
     v = [0.1, 0.2, 0.3, 0.4, 0.5]
     check("bootstrap is deterministic for a fixed seed", ca.boot_ci(v) == ca.boot_ci(v), str((ca.boot_ci(v), ca.boot_ci(v))))
 
+    # verdict() — the single shared decision rule (D5/D6): CI clear of 0 AND p < 0.10;
+    # on par when the CI sits inside ±δ; otherwise undetermined.
+    check("verdict: CI inside ±5 pts is on par", ca.verdict(0.01, -0.04, 0.03, 0.5) == "on par")
+    check("verdict: wide CI is undetermined", ca.verdict(0.01, -0.02, 0.10, 0.5) == "undetermined")
+    check("verdict: CI clear of 0 and p<0.10 is better", ca.verdict(0.05, 0.01, 0.12, 0.05) == "better")
+    check("verdict: CI clear of 0 but p>=0.10 is undetermined", ca.verdict(0.05, 0.01, 0.12, 0.2) == "undetermined")
+    check("verdict: negative CI and p<0.10 is worse", ca.verdict(-0.05, -0.08, -0.01, 0.05) == "worse")
+    check("verdict: δ override shrinks the on-par band",
+          ca.verdict(-0.02, -0.03, -0.01, 0.4) == "on par"
+          and ca.verdict(-0.02, -0.03, -0.01, 0.4, delta_equiv=0.02) == "undetermined")
+    check("verdict label: on par prints the margin", ca.verdict_label("on par") == "on par (±5 pts)", ca.verdict_label("on par"))
+    check("verdict label: undetermined is marked underpowered",
+          ca.verdict_label("undetermined") == "undetermined (underpowered)", ca.verdict_label("undetermined"))
+    check("verdict label: δ override shown in the label",
+          ca.verdict_label("on par", 0.02) == "on par (±2 pts)", ca.verdict_label("on par", 0.02))
+    check("ratio verdict: 0.8x with CI clear of 1 is better", ca.ratio_verdict(0.8, 0.7, 0.9) == "better")
+    check("ratio verdict: 1.3x with CI clear of 1 is worse", ca.ratio_verdict(1.3, 1.1, 1.5) == "worse")
+    check("ratio verdict: <20% separation is undetermined", ca.ratio_verdict(1.15, 1.01, 1.3) == "undetermined")
+    check("ratio verdict: CI spanning 1 is undetermined", ca.ratio_verdict(0.85, 0.7, 1.05) == "undetermined")
+
     # a pooled arm: main job + top-up job, same agent/version/model
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
