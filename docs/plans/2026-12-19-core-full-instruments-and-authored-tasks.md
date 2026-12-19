@@ -2,22 +2,28 @@
 
 > **For Hermes:** Use subagent-driven-development skill to implement this plan task-by-task.
 
-**Status:** DRAFT — plan only. No code, list or doc outside this file has been changed; awaiting approval
-(and the Hermes subset arm `cab-subset-hermes-20261219-121608-260489` must finish first).
+**Status:** DRAFT rev. 2 — plan only. No code, list or doc outside this file has been changed; awaiting
+approval (and the Hermes subset arm `cab-subset-hermes-20261219-121608-260489` must finish first).
+Rev. 2 (2026-12-19): authored cells are executed for **both** core and full as separate jobs, their
+results are shown in a dedicated site section, and each agent's **overall score includes them**
+(§2.3, D8/D11, §4, Tasks 3.2/3.3, 6.7).
 
 **Goal:** Turn the bench into two sized instruments for its three jobs — a fast `core` set that tracks
 moca release-to-release and gates regressions, and a powered `full` set that answers "is moca better,
 worse, or on par" against OpenCode/Pi/Hermes — with per-axis verdicts (correctness, tokens, time),
 a History page per moca version, and a small authored suite of Go/.NET coding-debugging tasks distilled
 from real failure classes this project's own history surfaced (reproduced as generic, synthetic fixtures).
+The authored cells run with both instruments (own jobs, own dataset) and count towards the overall
+score of every arm; they are never reported as terminal-bench numbers.
 
-**Architecture:** Two frozen task-list files drive two new `render_config.py` profiles (`core`, `full`)
-while `all` (the old `full`: all 89) and `audit` stay infrastructure. Stats stay where they are —
-`compare_arms.py` owns the estimator and the decision rule, `build_site.py` imports it instead of
-re-implementing readings, `bench_report.py` owns trial parsing. A new `regress.py` gates a `core` job
-against a committed baseline; a new `history.html` plot reads `core` jobs; `topup_cells.py` produces
-the second leg of a `full` round (extra attempts only where the arms disagree); `screen_cells.py`
-derives the candidate cells for `full-v2` from a screen job.
+**Architecture:** Three frozen task-list files drive the new `render_config.py` profiles (`core`, `full`,
+`authored`) while `all` (the old `full`: all 89) and `audit` stay infrastructure. Stats stay where they
+are — `compare_arms.py` owns the estimator, the verdict and the component merge, `build_site.py` imports
+it instead of re-implementing readings, `bench_report.py` owns trial parsing. A new `regress.py` gates a
+release (core + authored jobs) against a committed baseline; a new `history.html` plot reads the paired
+core/authored jobs; `topup_cells.py` produces the second leg of a `full` round (extra attempts only
+where the arms disagree) for both the TB2 and the authored job; `screen_cells.py` derives the candidate
+cells for `full-v2` from a screen job.
 
 **Tech Stack:** Python 3 stdlib (repo rule), Harbor 0.25.0 (pinned), bash, Docker, Go 1.24 toolchain
 (images for authored cells), .NET 11 SDK (images for authored cells).
@@ -35,9 +41,11 @@ derives the candidate cells for `full-v2` from a screen job.
 | D5 | equivalence margin δ | 5 pts on correctness (pre-registered) | the smallest difference anyone would act on; current CI is ±8–10 |
 | D6 | verdict rule | better/worse = CI excludes 0 **and** McNemar p < 0.10 (the house bar in `reading()`); on par = CI inside ±δ; else undetermined | keeps one bar across the repo; no new p-threshold |
 | D7 | `full` base | k=3 then adaptive top-up to k=10 on discordant/mixed cells | buys precision only where the verdict moves |
-| D8 | authored suite | 6 cells (3 Go, 3 .NET), local-only, separate instrument | never mixed into TB2 numbers (AGENTS rule) |
+| D8 | authored suite | 6 cells (3 Go, 3 .NET), local-only dataset, run as its own `authored` jobs for **both** core (moca) and full (all arms); never inside a TB2 job and never labelled terminal-bench | separated at the job/dataset level, as the local-only rule requires; user directive 2026-12-19 |
 | D9 | `subset` profile | kept, deprecated (reproduces old rounds) | history stays reproducible |
-| D10 | site summary/overall | only `full` (and legacy `subset`) jobs; `core` → History; `all` → hidden | screens are not comparisons |
+| D10 | site summary/overall | TB2 arms (full/subset) + authored arms paired by agent/version; `core` → History; `all` → hidden; authored results get their own section/table | screens are not comparisons; authored must be visible but never read as TB2 |
+| D11 | overall score | per agent = mean of per-cell pass rates over the **union** of scoreable full-v2 TB2 cells and authored-v1 cells, equal weight per cell (authored = 6/(N+6), ~13–14 % at 36–40 cells); CI + McNemar over the union; TB2-only and authored-only always shown as components | user directive "overall score includes them"; equal per cell is the least arbitrary rule and needs no new weights |
+| D12 | release run shape | two jobs per release: `cab-core-…` (TB2) + `cab-authored-…` (authored, moca); the gate takes both | one Harbor job = one dataset; keeps TB2 rows clean |
 
 ---
 
@@ -130,7 +138,25 @@ torch-tensor-parallelism signal
 - **PR pre-registered before the run** — arms/versions, exact task file sha, base k, top-up rule,
   δ and the verdict rule verbatim from §3.
 
-### 2.3 Not instruments
+### 2.3 `authored-v1` — Go/.NET cells, run with both instruments (`docs/authored-v1.txt`)
+
+- The six synthetic Go/.NET coding-debugging cells specified in §5 (3 Go, 3 .NET), frozen in
+  `docs/authored-v1.txt`.
+- **Executed for core and full as separate jobs** — one Harbor job has one dataset, so the local
+  `tasks/authored` run is never merged into a `terminal-bench@2.0` job (D12):
+  - core release run: `AGENTS=moca JOB_LABEL=v<version> ./scripts/bench.sh run authored -y` next to the
+    TB2 `core` job (6 × 3 = 18 trials, ~30–45 min, ~$0.2);
+  - full milestone: `./scripts/bench.sh run authored -y` for all arms (6 × 3 × 4 = 72 base trials;
+    the same adaptive top-up rule applies within the authored set — up to 6 × 7 × 4 = 168 extra,
+    ~$0.5–1.5 total).
+- **Own results, included in the overall score (D11):** authored per-cell rates are reported in their
+  own section/table and as the `authored-only` component, and they enter each agent's overall score
+  (§3.1) — but never a terminal-bench figure. AGENTS.md's local-only rule is amended in Task 7.1 to
+  match: separate jobs, separate labelled reporting, never quoted as TB2.
+- `docs/prereg-authored-v1.md` freezes the six cells, k=3, the top-up rule for full, and this
+  arrangement before the first authored run.
+
+### 2.4 Not instruments
 
 - `all` (rename of today's `full`): terminal-bench@2.0 all 89 tasks, for screening and audits. Default
   attempts stay 3; never shown on Summary/Overall.
@@ -142,8 +168,17 @@ torch-tensor-parallelism signal
 
 ### 3.1 Primary and per-axis metrics
 
-- **Primary endpoint: correctness** — mean of per-cell pass rates over scoreable cells (unchanged),
+- **Primary endpoint: correctness** — mean of per-cell pass rates over scoreable cells (unchanged;
+  computed per instrument — TB2 and authored — and over their union as the overall score below),
   paired task-bootstrap 95 % CI + exact McNemar on majority flips (`compare_arms.pair_outcomes`).
+- **Overall score (D11, new):** per arm, mean of per-cell pass rates over the union of scoreable cells
+  from the TB2 full job and the authored job (cells namespaced `tb2:<task>` / `authored:<task>`,
+  equal weight per cell). Same task-bootstrap CI (resampling the union cells) and exact McNemar on
+  majority flips; `verdict()` applies unchanged. Components — `TB2-only` (the terminal-bench figure,
+  still the one comparable with published numbers) and `authored-only` — are always reported next to
+  the overall; when an arm has no authored job for its version, overall is shown as not measured
+  rather than silently computed on TB2 only. The 100-pt bench score (`SCORE_POINTS`) is computed on
+  the combined arm stats (medians/tokens over the union trials).
 - **`verdict()` (new, in `scripts/compare_arms.py`; imported by `build_site.py`)**, one definition:
 
   ```python
@@ -175,38 +210,65 @@ torch-tensor-parallelism signal
 
 ### 3.2 Regression gate thresholds (`scripts/regress.py`)
 
-Candidate = a finished `core` job for a moca release; baseline = `docs/moca-baseline.json`
-(`{version, job, core, score, tokens_per_solved, median_agent_seconds, p90_agent_seconds, set_at}`).
+Candidate = a finished `core` job **and** a finished `authored` job for the same moca release (both
+from the same repo commit); baseline = `docs/moca-baseline.json`:
+
+```json
+{"version": "v0.9.2", "set_at": "…",
+ "tb2":      {"job": "…", "list_sha": "…", "score": 0.861, "tokens_per_solved": 0, "median_agent_seconds": 0, "p90_agent_seconds": 0},
+ "authored": {"job": "…", "list_sha": "…", "score": 0.833, "tokens_per_solved": 0, "median_agent_seconds": 0, "p90_agent_seconds": 0},
+ "overall":  {"score": 0.857, "ci": [0, 0]}}
+```
+
+Rules apply per instrument (TB2 core and authored) and to the overall score:
 
 | Level | Rule (any → level) |
 |---|---|
-| **FAIL** (exit 1) | job not a finished `core` run or core list mismatch; any anchor cell rate < 2/3 when baseline ≥ 2/3; any cell drops ≥ 2 of 3 attempts vs baseline; any new exception class > 10 % of trials; score drop CI upper ≤ 0 with McNemar p < 0.10; tokens/solved > 1.25× baseline; p90 agent time > 1.5× baseline |
-| **WARN** (exit 0) | one-attempt slip on an anchor; score Δ in (−4, 0) pts with CI not excluding 0; tokens/solved or median time ratio 1.10–1.25× |
+| **FAIL** (exit 1) | either job missing/not finished or its task list differs from the baseline; **TB2**: any anchor cell rate < 2/3 when baseline ≥ 2/3; any cell drops ≥ 2 of 3 attempts vs baseline; any new exception class > 10 % of trials; score drop CI upper ≤ 0 with McNemar p < 0.10; tokens/solved > 1.25× baseline; p90 agent time > 1.5× baseline. **Authored**: any cell drops ≥ 2 of 3 attempts vs baseline or fails where the baseline passed 3/3; same tokens/time ratios and exception rule. **Overall**: drop CI upper ≤ 0 with p < 0.10 |
+| **WARN** (exit 0) | one-attempt slip on an anchor or an authored cell; score Δ in (−4, 0) pts with CI not excluding 0; tokens/solved or median time ratio 1.10–1.25×; overall drop with p ≥ 0.10 |
 | **PASS** (exit 0) | none of the above — print "no regression detected at core-v1 resolution (~20 pts)" |
-| **Baseline refusals** | baseline `core` ≠ candidate core list, or baseline job manifest not comparable on repo/dataset/agents → exit 2 |
+| **Baseline refusals** | baseline list sha ≠ candidate's for TB2 or authored, or manifest not comparable on repo/dataset/agents → exit 2 |
 
-`make regress ARGS="<job> [--update-baseline]"` wraps `python3 scripts/regress.py`. `--update-baseline`
-is explicit and commits a new `docs/moca-baseline.json` row in the same PR as the release.
+`make regress ARGS="<core-job> <authored-job> [--update-baseline]"` wraps
+`python3 scripts/regress.py <core-job> <authored-job> [--baseline …] [--update-baseline] [--json]`.
+Both arguments are required; a single-job call exits 2 (a release run is two jobs — D12).
+`--update-baseline` is explicit and commits a new `docs/moca-baseline.json` entry in the same PR as
+the release.
 
 ---
 
 ## 4. Site changes (`scripts/build_site.py`, `site/`)
 
-1. **Kinds:** `kind = "comparison"` for `full`/`subset`; `"core"` for `core`; `"smoke"` unchanged;
-   `"other"` (hidden) for `all`/audit. Summary and Overall keep only `comparison`; Runs lists
-   comparison + smoke + core (core rows get a "core" chip); `all` jobs never appear.
-2. **Verdict chips:** pairwise tables and the summary note use `verdict()` — `better` / `worse` /
-   `on par (±5 pts)` / `undetermined`; the "No arm separates…" note becomes data-driven:
-   name the on-par pairs (CI inside ±5) vs the undetermined ones.
-3. **Instrument label:** Summary/Overall sub line names the task file of the arms' jobs
-   ("full-v1 · 27 cells · k=3" from manifest `dataset.task_list_sha256` → `docs/tb2-*.txt` map by sha;
-   fall back to cells count), and the Run pages show "core-v1 (12 cells)".
-4. **`site/history.html` (new):** moca version timeline from `core` jobs (agent moca, codemode off),
-   sorted by start; one row per version: version, date, core score + 95 % CI, tokens/solved,
-   median / p90 agent time, solved/attempts, exceptions, run link. SVG line chart of score vs version
-   with CI whiskers (a tiny `svg_trend` helper; deterministic; dark theme). Empty state when no core
-   runs: one line saying how to run one. Nav link "History" added in `page()` (`build_site.py:531–550`).
-5. **Scoring section** (already shipped 2026-12-19) stays descriptive; no weight changes.
+1. **Kinds / loading:** `kind = "comparison"` for `full`/`subset`; `"core"` for `core`; `"authored"`
+   for authored jobs (local dataset `tasks/authored`, benchmark agents, profile `authored`);
+   `"smoke"` unchanged; `"other"` (hidden) for `all`/audit. `load_jobs` currently drops local-dataset
+   jobs — change it to keep local jobs **only** when they are authored-profile benchmark runs
+   (`cab-authored-` prefix, no `oracle`/`nop` agents); local audits and repairs stay hidden. Summary
+   and Overall use comparison + authored; Runs lists comparison, core, authored and smoke; `all`
+   hidden.
+2. **Overall score includes authored:** Summary cards and the Overall table show the combined score
+   (D11): big number = overall over TB2 full-v2 ∪ authored-v1 cells, with `TB2 x % · authored y %`
+   beneath; the 100-pt bench score (`SCORE_POINTS`) is recomputed on the combined arm stats. An arm
+   with no authored job for its version shows "authored run missing" instead of a TB2-only overall.
+3. **Authored section/table (new):** on the Summary a titled block — "Authored Go/.NET cells
+   (local-only) — included in the overall score, not a Terminal-Bench number" — with a per-cell table
+   (rows = the 6 authored cells, columns = arms, cells = `solved/attempts` + rate chip, totals row
+   with the authored-only score and CI). Same pooled table on the Overall page; authored jobs get
+   normal run pages and `runs.html` rows with an `authored` chip.
+4. **Verdict chips:** pairwise tables and the summary note use `verdict()` — computed on the overall
+   cells, with TB2-only and authored-only deltas beside it when they differ. Copy:
+   `better` / `worse` / `on par (±5 pts)` / `undetermined`.
+5. **Instrument label:** sub lines name the task sets ("full-v2 · 38 TB2 cells + 6 authored cells ·
+   k=3", derived from manifest `dataset.task_list_sha256` → `docs/tb2-*.txt` / `docs/authored-v1.txt`
+   map by sha), and run pages show "core-v1 (12 cells)" / "authored-v1 (6 cells)".
+6. **`site/history.html` (new):** moca version timeline from `core` jobs plus their paired `authored`
+   jobs (agent moca, codemode off), sorted by start; one row per version: overall score + 95 % CI,
+   TB2 core, authored core, tokens/solved, median / p90 agent time, solved/attempts, exceptions, run
+   links. SVG line chart of overall score vs version with CI whiskers (a tiny `svg_trend` helper;
+   deterministic; dark theme). Empty state when no release runs: one line saying how to run them.
+   Nav link "History" added in `page()` (`build_site.py:531–550`).
+7. **Scoring section** stays descriptive; add one line stating the overall score weights TB2 and
+   authored cells equally per cell (D11).
 
 ---
 
@@ -218,10 +280,11 @@ path or file from any real project or package is copied or named. Each fixture i
 generic names (`example.test/<slug>` Go modules, `Widgets.Ui` / `Gate.Lib` .NET projects) and only
 reproduces the failure *class*; provenance in `docs/authored-tasks.json` records the failure class,
 never a source repository, package or host.
-**Rules (repo):** `tasks/authored/*` are **local-only** (`LOCAL_TASKS`), never terminal-bench numbers,
-never mixed into TB2 sweeps; every task must pass **oracle 1.0 / nop 0.0** via
-`./scripts/audit-local.sh tasks/authored/<task>`. Provenance recorded in `docs/authored-tasks.json`
-(analogous to `docs/task-repairs.json`).
+**Rules (repo):** `tasks/authored/*` are a **local-only dataset** — run as their own `authored` jobs,
+never inside a `terminal-bench` job, and never labelled or quoted as terminal-bench numbers; they are
+included in the overall score and shown in their own site section (D8/D11, §2.3, §4). Every task must
+pass **oracle 1.0 / nop 0.0** via `./scripts/audit-local.sh tasks/authored/<task>`. Provenance
+recorded in `docs/authored-tasks.json` (analogous to `docs/task-repairs.json`).
 
 ### 5.1 Sources (failure classes from the project's working history)
 
@@ -316,12 +379,18 @@ with `dotnet restore` at image build, `--no-restore` at verify time.
 ### 5.4 Instrument wiring for authored cells
 
 - `docs/authored-v1.txt` lists the 6 cell names; `docs/prereg-authored-v1.md` freezes scoring
-  (correctness mean of per-cell rates, k=3, same tokens/time axes), states **local-only**.
-- `render_config.py`: new profile `authored` → `LOCAL_TASKS=tasks/authored` semantics
-  (`dataset.path = tasks/authored`, `task_names` from `docs/authored-v1.txt`); `AGENTS` default all four.
-  `make authored` runs it with `JOB_LABEL=authored`. Site **does not** show local jobs (AGENTS rule);
-  results go to `bench_report.py`/terminal only. (Surfacing them on a clearly-marked local-only page is
-  a separate policy decision — not in this plan.)
+  (per-cell rates, k=3, the top-up rule for full, the composite arrangement in §3.1), states
+  **local-only**.
+- `render_config.py`: profile `authored` → dataset `{path: tasks/authored, task_names: read("docs/authored-v1.txt")}`
+  (same semantics as `LOCAL_TASKS=tasks/authored`, defaulted); `DEFAULT_ATTEMPTS["authored"] = 3`;
+  `AGENTS` default all four; `LOCAL_TASKS` still overrides. `JOB_LABEL` carries the release/arm label
+  (`v0.9.3` for core; two jobs per release — D12).
+- Run with both instruments: `make authored` (profile `authored`); release flow = `core` job +
+  `authored` job; milestone = `full` job + `authored` full job (all arms). The top-up rule applies to
+  the authored full job too (`topup_cells.py` detects the job's profile from its name and prints
+  `run authored`).
+- Shown on the site in the dedicated authored section/table (D10, §4) and folded into the overall
+  score (D11); local audits and repairs stay hidden.
 - `docs/authored-tasks.json`: one entry per task with `locale: local-only`, `language`, `failure_class`
   (no repository, package or host names), `oracle`/`nop` audit job ids, date.
 
@@ -447,9 +516,10 @@ commands are run before the commit. Phase order matters: Phase 0 freezes the dat
 
 **Task 1.3 — Makefile + README profile table**
 
-- `Makefile`: `.PHONY` add `core all authored regress`; targets:
-  `core: ## run the core-v1 instrument (12 cells × 3 attempts)`, `all: ## run all 89 Terminal-Bench 2.0 tasks (expensive)`, `regress`, `authored`.
-  Keep `full` (now `full-v1`), `subset` with a "(legacy)" comment.
+- `Makefile`: `.PHONY` add `core all regress`; targets:
+  `core: ## run the core-v1 instrument (12 cells × 3 attempts)`, `all: ## run all 89 Terminal-Bench 2.0 tasks (expensive)`, `regress`.
+  Keep `full` (now `full-v1`), `subset` with a "(legacy)" comment. The `authored` and `release` targets
+  land with Task 6.7.
 - README: profiles table (`smoke | subset (legacy) | core | full | all | audit | authored`), the
   instruments section (short, links the pre-registration docs).
 - Commit: `[docs:bench] README/Makefile: the core/full/all profiles`.
@@ -483,7 +553,7 @@ commands are run before the commit. Phase order matters: Phase 0 freezes the dat
   on 25 cells at k=3) — expected.
 - Commit: `[feat:bench] Site: verdict chips from the shared rule`.
 
-### Phase 3 — History page and reliability fields
+### Phase 3 — Reliability fields, composite overall score and History page
 
 **Task 3.1 — reliability/token fields in `arm_stats`**
 
@@ -499,31 +569,69 @@ commands are run before the commit. Phase order matters: Phase 0 freezes the dat
   mixed=1, consistent=1, maybe=2, flake_ratio=0.5.
 - Commit: `[feat:bench] compare_arms: reliability + failure-burn token fields`.
 
-**Task 3.2 — kinds + History page (`build_site.py`)**
+**Task 3.2 — kinds, composite overall score and the authored section (`build_site.py`, `compare_arms.py`)**
 
-- `load_jobs` (`build_site.py:172–173`): map
-  `profile in ("subset", "full")` → `"comparison"`, `profile == "core"` → `"core"`,
-  `profile == "smoke"` → `"smoke"`, else `"other"` (`all`, unknown).
-  Summary (`render_summary_page:855`) and Overall (`render_overall_page:964`) already filter
-  `kind == "comparison"`, so core/all stay off both pages without further changes.
-- Runs: in `build()` (`:1307–1316`), iterate `visible = [j for j in jobs if j["kind"] != "other"]`
-  for `runs.html` and the per-run pages (and `keep`), so `all`/screen jobs get neither a run page nor
-  a runs row; `core` and `smoke` stay listed. Update the `render_runs_page` subtitle ("comparison runs,
-  core runs and smoke gates") and the `build()` print line to `4 index pages`.
-- `moca_history(jobs, task_side)`: filter `kind == "core"`, agent moca, `job_codemode == "off"`; per job
-  compute stats via `compare_arms.arm_stats` (build an arm through the existing `arms_from_jobs` path then
-  call `cells_of`/`arm_stats`), produce rows sorted by `started_at`.
-- `svg_trend(points)` helper (~50 lines): deterministic SVG line+whisker chart (x = version order,
-  y = score %, CI bars) in the dark palette.
-- `render_history_page(jobs, task_side)` → `site/history.html` using `page(..., active="history", ...)`;
-  add `("history.html", "history", "History")` in `page()`'s `links` (`:532–536`).
-- Empty state: `<div class="note">No core runs yet. Run ... AGENTS=moca JOB_LABEL=vX ./scripts/bench.sh run core -y</div>`.
-- Update `build()` (`:1297`) to write `history.html` (3 index pages become 4 — update the print line).
-- Tests (`test/build_site_test.py`): add a synthetic `cab-core-...` job (reuse `make_job` with agent moca,
-  version v0.9.3, tasks `fix-git` + `dna-assembly`); assert `history.html` exists, contains `v0.9.3`,
-  the score; assert the core job does not appear in `index.html`'s arms; assert index still passes.
+- `load_jobs` (`build_site.py:144–188`): replace the blanket `if is_local_job(config): continue`
+  (line ~164) with a keep rule — retain local jobs **only** when they are authored-profile benchmark
+  runs (job name starts `cab-authored-`, agents are benchmark agents, not `oracle`/`nop`); every
+  other local job stays dropped. Kind mapping (`:173`): `profile in ("subset", "full")` →
+  `"comparison"`, `"core"` → `"core"`, `"authored"` → `"authored"`, `"smoke"` → `"smoke"`, else
+  `"other"` (`all`, unknown). `profile` comes from the job-name prefix (existing `job_profile`).
+- `scripts/compare_arms.py`: add `merge_arm_cells(arms)` — builds a fresh arm whose cells are the union
+  of the input arms' cells with instrument-prefixed keys (`tb2:<task>`, `authored:<task>`; the
+  instrument comes from the job's dataset identity; refuse a duplicate after prefix) and rows
+  concatenated, so `arm_stats`, `pair_outcomes` and `verdict` work unchanged on the union. Add
+  `--combined` to the CLI: every label's pooled jobs are split by instrument, merged, and the output
+  prints the composite table with `TB2-only` / `authored-only` component rows beneath.
+  Tests in `test/compare_arms_test.py`: union score = per-cell mean over all cells; components
+  reported; CI resamples over union cells; an arm present in only one instrument handled without
+  crash (overall = `None`, "authored run missing").
+- `build_site.py`:
+  - `combined_arms(jobs, task_side)`: for the Summary, pair each latest comparison arm with the latest
+    `authored` arm of the same `(agent, version, codemode)` (by `started_at`); build overall arms via
+    `merge_arm_cells`. An arm with no authored job has overall `None` ("authored run missing" + the
+    command to run it).
+  - Summary cards show the overall (combined) big number with `TB2 x % · authored y %` beneath; the
+    100-pt bench score (`SCORE_POINTS` / `run_score`) is computed on the combined arm stats. Pair
+    deltas are the combined `verdict()`, with the TB2-only delta in the small print.
+  - `render_overall_page`: pool `comparison` jobs and `authored` jobs per agent separately, then merge
+    each agent's pooled TB2 and authored arms via `merge_arm_cells` for the overall column
+    (components in the small print); the authored section table is repeated with pooled rates.
+  - New **authored section** on `index.html` (and the pooled table on `overall.html`): heading
+    "Authored Go/.NET cells (local-only) — included in the overall score, not a Terminal-Bench number",
+    table rows = the 6 authored cells, columns = arms, cells = `solved/attempts` with a rate chip,
+    totals row (authored-only score, CI), links to the authored run pages.
+  - `runs.html` + per-run pages use `visible = [j for j in jobs if j["kind"] != "other"]` in `build()`
+    (`:1307–1316`) so authored and core jobs get pages and rows (chips `authored` / `core`), `all`
+    stays hidden.
+- Tests (`test/build_site_test.py`): add a synthetic `cab-authored-…` job fixture (authored cells,
+  2 arms) next to the comparison fixture; assert `index.html` contains the authored section title and
+  per-cell rows, that the summary score equals the union mean (not TB2-only, not authored-only), that a
+  missing authored job renders "authored run missing", and that `runs.html` lists the authored job;
+  existing site tests keep passing.
 - Verify: `make test && make site`.
-- Commit: `[feat:bench] Site: History page (core-v1 version timeline) and job kinds`.
+- Commit: `[feat:bench] Site: overall score includes authored cells; authored section/table`.
+
+**Task 3.3 — `site/history.html` (moca version timeline, overall + components)**
+
+- `moca_history(jobs, task_side)`: filter `kind in ("core", "authored")`, agent moca,
+  `job_codemode == "off"`; pair each `core` job with the `authored` job closest by `started_at` (same
+  `JOB_LABEL` when present); per version return `{version, date, overall, ci, tb2, authored,
+  tokens_per_solved, median_agent_seconds, p90_agent_seconds, solved, attempts, exceptions, jobs}`
+  with `overall` from `merge_arm_cells`; a version with only the TB2 job is shown as incomplete.
+- `svg_trend(points)` helper (~50 lines): deterministic SVG line+whisker chart (x = version order,
+  y = overall score %, CI bars) in the dark palette.
+- `render_history_page(jobs, task_side)` → `site/history.html` using `page(..., active="history", ...)`;
+  columns: version, date, overall (CI), TB2 core, authored core, tokens/solved, median/p90,
+  solved/attempts, exceptions, run links; add `("history.html", "history", "History")` in `page()`'s
+  `links` (`:532–536`).
+- Empty state: `<div class="note">No core runs yet. Run ... AGENTS=moca JOB_LABEL=vX ./scripts/bench.sh run core -y (and the matching authored run) ...</div>`.
+  Update `build()` (`:1297–1319`) to write `history.html` and print `5 index pages`.
+- Tests (`test/build_site_test.py`): synthetic core + authored jobs (v0.9.3) → `history.html` contains
+  `v0.9.3`, the overall/TB2/authored figures; core/authored jobs do not appear as arms in `index.html`;
+  a core job without authored shows the incomplete row.
+- Verify: `make test && make site`.
+- Commit: `[feat:bench] Site: History page (core-v1 timeline, overall + components)`.
 
 ### Phase 4 — Top-up and screening tools
 
@@ -539,11 +647,12 @@ commands are run before the commit. Phase order matters: Phase 0 freezes the dat
   had_no_verdict = any(no_verdict > 0 for a in arms)
   selected = mixed or disagree or had_no_verdict
   ```
-- Write the list (one task per line); print one command per arm:
-  `TASK_FILE=<out> AGENTS=<arm> N_ATTEMPTS=<target_k - 3> JOB_LABEL=<arm>-topup ./scripts/bench.sh run full -y --max-retries 1`
+- Write the list (one task per line); print one command per arm, using the profile detected from the
+  job name (`full` or `authored`):
+  `TASK_FILE=<out> AGENTS=<arm> N_ATTEMPTS=<target_k - 3> JOB_LABEL=<arm>-topup ./scripts/bench.sh run <profile> -y --max-retries 1`
   and the pooled compare line `label=<arm>=<base>+<topup>`.
 - Tests `test/topup_cells_test.py` with synthetic jobs: unanimous/no-verdict/mixed/disagree cases → the
-  expected selection; not-finished job refused.
+  expected selection; not-finished job refused; a `cab-authored-…` job prints `run authored`.
 - Commit: `[feat:bench] topup_cells: adaptive second leg for full rounds`.
 
 **Task 4.2 — `scripts/screen_cells.py`**
@@ -573,24 +682,26 @@ commands are run before the commit. Phase order matters: Phase 0 freezes the dat
 
 **Task 5.1 — `scripts/regress.py`**
 
-- CLI: `regress.py <core-job> [--baseline docs/moca-baseline.json] [--update-baseline] [--json]`.
-- Load core job & baseline via `bench_report`/`compare_arms` helpers; require the baseline core list sha
-  equal to the candidate's (compare `manifest.dataset.task_list_sha256` or the task-name set).
-- Implement the §3.2 thresholds as a list of `(level, message)`; print a table; exit 1 on any FAIL,
-  2 on usage/baseline mismatch, 0 otherwise. `--update-baseline` writes/updates the JSON (only when the
-  call is explicit; never implicit).
-- Tests `test/regress_test.py` with synthetic core job dirs (`make_job`-style fixtures copied from
-  `test/build_site_test.py`): pass case; anchor < 2/3 → FAIL; tokens 1.3× baseline → FAIL; score drop
-  with p<0.10 CI below 0 → FAIL; time p90 1.6× → FAIL; tiny non-significant dip → WARN; mismatched
-  core list → exit 2.
+- CLI: `regress.py <core-job> <authored-job> [--baseline docs/moca-baseline.json] [--update-baseline] [--json]`;
+  both jobs required — a single job exits 2 (D12).
+- Load both jobs & the baseline via `bench_report`/`compare_arms` helpers; require the baseline list
+  sha to equal the candidate's for each instrument, and both candidate jobs to share the repo commit;
+  compute overall via `merge_arm_cells` (Task 3.2).
+- Implement the §3.2 thresholds as a list of `(level, message)` across TB2, authored and overall;
+  print a table; exit 1 on any FAIL, 2 on usage/baseline mismatch, 0 otherwise. `--update-baseline`
+  writes/updates the JSON (only when the call is explicit; never implicit).
+- Tests `test/regress_test.py` with synthetic core + authored job dirs (`make_job`-style fixtures from
+  `test/build_site_test.py`): pass case; TB2 anchor < 2/3 → FAIL; authored cell drop → FAIL; tokens
+  1.3× baseline → FAIL; score drop with p<0.10 CI below 0 → FAIL; time p90 1.6× → FAIL; tiny
+  non-significant dip → WARN; mismatched core/authored list → exit 2; single job → exit 2.
 - Add `test/regress_test.py` to Makefile `test`.
-- Commit: `[feat:bench] regress: the moca core-v1 release gate`.
+- Commit: `[feat:bench] regress: the moca core-v1 + authored release gate`.
 
 **Task 5.2 — baseline + `make regress` + workflow doc**
 
-- `docs/moca-baseline.json` seeded by running core on the current moca (after Hermes round; use the
-  fresh core job, not a legacy subset job).
-- Makefile: `regress: ## gate a core-v1 job against the moca baseline (ARGS="<job>")`.
+- `docs/moca-baseline.json` seeded by running core **and** authored on the current moca (after Hermes
+  round; use the fresh jobs, not legacy subset ones).
+- Makefile: `regress: ## gate a core-v1 + authored-v1 release against the moca baseline (ARGS="<core-job> <authored-job>")`.
 - README: release workflow (§7 runbook) with the exact commands.
 - Commit: `[docs:bench] moca baseline + make regress`.
 
@@ -622,42 +733,53 @@ verifier's compile-error injection yields exit 0 and fails. Commit
 
 **Task 6.7 — authored instrument wiring**
 
-- `docs/authored-v1.txt` (6 names), `docs/prereg-authored-v1.md`, `docs/authored-tasks.json` (provenance:
-  failure class only — no repository/package names — audit job ids, language, local-only flag).
+- `docs/authored-v1.txt` (6 names), `docs/prereg-authored-v1.md` (cells, k=3, top-up rule for full,
+  the composite arrangement from §3.1), `docs/authored-tasks.json` (provenance: failure class only —
+  no repository/package names — audit job ids, language, local-only flag).
 - `render_config.py`: profile `authored` → dataset `{path: tasks/authored, task_names: read("docs/authored-v1.txt")}`
-  (set `LOCAL_TASKS=tasks/authored` semantics in code — it is the same as `LOCAL_TASKS` but defaulted);
-  `DEFAULT_ATTEMPTS["authored"] = 3`; allow `LOCAL_TASKS` to still override.
-- Makefile `authored` target; test in `test/bench_instruments_test.py` that `authored` renders `dataset.path`
-  and the 6 task names.
+  (same semantics as `LOCAL_TASKS=tasks/authored`, defaulted); `DEFAULT_ATTEMPTS["authored"] = 3`;
+  allow-list gains `"authored"`; `LOCAL_TASKS` still overrides.
+- Makefile: `authored: ## run the authored-v1 Go/.NET cells (local-only; included in the overall score)`
+  → `./scripts/bench.sh run authored`; `release: ## run core-v1 + authored-v1 (moca release gate inputs)`
+  → `./scripts/bench.sh run core && ./scripts/bench.sh run authored` (thin wrappers, like `core`/`all`).
+- Tests in `test/bench_instruments_test.py`: `authored` renders `dataset.path` ending `tasks/authored`
+  and the 6 task names; `release` target present in the Makefile.
 - Verify: `make test`, `./scripts/audit-local.sh tasks/authored`.
-- Commit: `[feat:bench] authored-v1 instrument: six Go/.NET cells from real failure history`.
+- Commit: `[feat:bench] authored-v1 instrument: six Go/.NET cells wired for core and full`.
 
 ### Phase 7 — Docs, site rebuild, PR
 
 **Task 7.1 — README**
 
-- Sections: "Two instruments" (core/full/all, tables, commands), "Verdicts" (better/worse/on par/undetermined,
-  δ), "History page", "Release gate" (runbook), "Authored suite" (local-only rule, 6 cells, table with
-  failure classes), layout entries for every new file, the "profiles" table. Add the new job-profile
-  rows to the knobs table if any (`N_ATTEMPTS` unchanged).
-- Update AGENTS.md: layout bullets for `agents`/scripts/tests; the `render_config.py` contract line
-  (profiles list); `build_site.py` bullet (History, verdicts, kinds); `scripts/regress.py`,
-  `scripts/topup_cells.py`, `scripts/screen_cells.py` bullets; `docs/tb2-core-v1.txt`,
-  `tb2-full-v1/v2.txt`, `moca-baseline.json`, `authored-tasks.json` entries; the "PR-only main" unchanged.
+- Sections: "Two instruments" (core/full/all, tables, commands), "Authored suite" (local-only rule,
+  6 cells, table with failure classes, run with core and full as separate jobs, included in the overall
+  score, own site section), "Overall score" (union + equal weight per cell, components always shown,
+  never a Terminal-Bench number), "Verdicts" (better/worse/on par (±5 pts)/undetermined, δ),
+  "History page", "Release gate" (runbook with the two-job release shape), layout entries for every new
+  file, the "profiles" table. Knobs table unchanged (`N_ATTEMPTS` unchanged).
+- Update AGENTS.md: the `tasks/` bullet's local-only sentence ("never mix them into a sweep whose other
+  columns came from the registry") is amended to the D8/D11 rule — separate `authored` jobs, own
+  section, included in the overall score, never quoted as terminal-bench numbers; layout bullets for
+  the new scripts/tests; the `render_config.py` contract line (profiles `smoke|subset|core|full|all|
+  audit|authored`); `build_site.py` bullet (History, verdicts, kinds, composite overall, authored
+  section); `scripts/regress.py`, `topup_cells.py`, `screen_cells.py` bullets; `docs/tb2-core-v1.txt`,
+  `tb2-full-v1/v2.txt`, `authored-v1.txt`, `moca-baseline.json`, `authored-tasks.json` entries;
+  "PR-only main" unchanged.
 - Commit: `[docs:bench] Document the core/full instruments, verdicts, gate and authored suite`.
 
 **Task 7.2 — site rebuild + visual check**
 
 - `make site`; open `site/history.html`, `site/index.html`, `site/overall.html`, `site/runs.html` in the
   headless browser: dark theme intact, no horizontal overflow at 765/390 px, History renders (or the empty
-  state), verdict chips present, no `ollama`/local strings.
-- Commit: `[chore:bench] Site: rebuild with history page`.
+  state), verdict chips present, the authored section/table renders on Summary and Overall, and no
+  `ollama`/local-model strings (the authored block's "local-only" label is expected).
+- Commit: `[chore:bench] Site: rebuild with history page, overall score and authored section`.
 
 **Task 7.3 — PR**
 
 - Branch `feat/core-full-instruments` from `main`; PR title
   `[feat:bench] Core/full instruments, version history, regression gate, authored Go/.NET cells`;
-  body: the measurement summary (from §1), the decision register (D1–D10), the phase→commit map, the
+  body: the measurement summary (from §1), the decision register (D1–D12), the phase→commit map, the
   verification ladder run, the spend used, and the open items (screen run waits for approval; authored
   wave 2 bUnit cell deferred). **Do not merge without the user's explicit approval.**
 
@@ -666,18 +788,23 @@ verifier's compile-error injection yields exit 0 and fails. Commit
 ## 7. Runbook (after this plan is implemented)
 
 ```bash
-# per moca release (goal 1 + 3) — ~1.5 h, ~$0.45
+# per moca release (goals 1 + 3) — two jobs (TB2 + authored), ~2 h, ~$0.65
 AGENTS=moca JOB_LABEL=v0.9.3 ./scripts/bench.sh run core -y --max-retries 1
-JOB=$(ls -td results/jobs/cab-core-* | head -1 | xargs basename)
-make regress ARGS="JOB"                     # PASS / WARN / FAIL; --update-baseline only on acceptance
-make site                                   # History gets the new row
+AGENTS=moca JOB_LABEL=v0.9.3 ./scripts/bench.sh run authored -y --max-retries 1
+CORE=$(ls -td results/jobs/cab-core-* | head -1 | xargs basename)
+AUTH=$(ls -td results/jobs/cab-authored-* | head -1 | xargs basename)
+make regress ARGS="$CORE $AUTH"             # PASS / WARN / FAIL; --update-baseline only on acceptance
+make site                                   # History + overall include the new release
 
-# milestone comparison round (goal 2) — full-v2, all arms, sequential
-./scripts/bench.sh run full -y --max-retries 1               # arms: moca, opencode, pi, hermes
-python3 scripts/topup_cells.py <full-job>                    # warns + prints the top-up legs
-# run the printed top-up commands, then pool in compare_arms:
-python3 scripts/compare_arms.py moca=<base>+<topup> opencode=<base>+<topup> \
-  pi=<base>+<topup> hermes=<base>+<topup> --out docs/bench-<date>.md
+# milestone comparison round (goal 2) — full-v2 TB2 + authored, all arms
+./scripts/bench.sh run full -y --max-retries 1       # arms: moca, opencode, pi, hermes
+python3 scripts/topup_cells.py <full-job>            # TB2 top-up legs
+./scripts/bench.sh run authored -y --max-retries 1   # authored cells, all arms
+python3 scripts/topup_cells.py <authored-job>        # authored top-up legs (run authored)
+# pool every leg per arm; --combined prints overall + TB2-only/authored-only components
+python3 scripts/compare_arms.py --combined \
+  moca=<base>+<topup>+<authbase>+<authtopup> opencode=… pi=… hermes=… \
+  --out docs/bench-<date>.md
 make site
 ```
 
@@ -688,7 +815,7 @@ make site
 | 0 | 4 docs commits (0.1–0.4) | `make test` still green; list checks in §6 |
 | 1 | 3 commits (render_config + test + docs) | `make test`; `render_config.py core/full/all` dry renders |
 | 2 | 2 commits (compare_arms verdict + site) | `make test`; `make site`; headless check |
-| 3 | 2 commits (stats + History) | `make test`; `make site`; headless check at 390 px |
+| 3 | 3 commits (stats + composite/authored section + History) | `make test`; `make site`; headless check at 390 px |
 | 4 | 2 code commits + gated screen commit | tools' tests; screen only after spend approval |
 | 5 | 2 commits (regress + baseline) | `regress_test`; one real core job passes/warns as expected |
 | 6 | 6 task commits + 1 instrument commit | `audit-local` oracle 1.0/nop 0.0 each; `make test` |
@@ -698,13 +825,16 @@ make site
 
 | run | trials | wall clock (N_CONCURRENT=2) | spend |
 |---|---|---|---|
-| core (moca only) | 36 | ~1.4 h | ~$0.45 |
-| core (all arms) | 4 × 36 | ~1.5–3 h/arm | ~$1.5 |
-| full-v2 base (per arm) | ~108 | moca ~4.2 h; Hermes ~11 h | ~$1.4 |
-| full-v2 + top-up (5 arms) | ~170–180/arm | ~45–55 h sequential | ~$10 |
+| core, per release — TB2 job (moca) | 36 | ~1.4 h | ~$0.45 |
+| core, per release — authored job (moca) | 18 | ~30–45 min | ~$0.2 |
+| core (all arms; TB2 + authored) | 5 × 54 = 270 | ~1.4–4.5 h/arm | ~$3 |
+| full-v2 base (per arm, TB2) | ~108 | moca ~4.2 h; Hermes ~11 h | ~$1.4 |
+| full-v2 base + top-up (5 arms, TB2) | ~170–180/arm | ~45–55 h sequential | ~$10 |
+| authored full, base (5 arms) | 90 | ~5 h sequential | ~$1.1 |
+| authored full, top-up worst case (5 arms) | up to 210 | up to ~11 h | ~$2.5 |
 | screen (moca + opencode, 51 cells × 3) | 306 | ~12–16 h (sharded) | ~$4–5 |
 | authored-v1 audit (oracle + nop) | 12 | ~20 min | $0 |
-| authored-v1 (moca × 6 cells × 3) | 18 | ~30–45 min | ~$0.2 |
+| full milestone total (TB2 + authored, 5 arms) | ~930–1190 | ~50–75 h sequential | ~$13–16 |
 
 Disk: 29 GB free today; Go images ≈ 0.5 GB each, .NET SDK images ≈ 1 GB+ each; prune between tasks
 (`make prune`); screens and `all` runs must stay sharded.
@@ -717,14 +847,17 @@ Disk: 29 GB free today; Go images ≈ 0.5 GB each, .NET SDK images ≈ 1 GB+ eac
   verdict remains `undetermined` — say so on the page, do not loosen δ after seeing the data.
 - **Rejected: composite "better overall" verdict** (correctness + tokens + time into one number) —
   weights are arbitrary and the site's 50/25/25 index is already descriptive only.
-- **Rejected: mixing authored cells into core/full** — local-only rule in AGENTS; a separate instrument
-  keeps them honest.
+- **Decided (user, 2026-12-19): authored cells run with core and full and count towards the overall
+  score** — as separate jobs (D8/D12), in their own site section, included in the overall score
+  (D11), never presented as terminal-bench numbers. AGENTS.md's local-only rule is amended in Task 7.1
+  to match. Risk: the union gives the 6 authored cells ~13–14 % of the weight at 36–40 TB2 cells; if
+  that turns out too heavy or too light, change the weighting in one place (D11 / `merge_arm_cells`)
+  and say so — never switch weights silently mid-round.
 - **Rejected: Windows-native Go cells (job objects, LockFileEx)** — the harness has no Windows runner;
   T2 tests the cross-process lock class on Linux instead.
 - **Rejected: bUnit cell in wave 1** — needs bUnit/xUnit restore baked into a ~1 GB image; wave 2 once
   the .NET base image is proven by T4–T6.
-- **Open:** whether to surface authored-suite results on the site (currently excluded by the
-  local-dataset rule). Default: no; results live in `bench_report.py`. Revisit after wave 1.
-- **Open:** whether `full` should also include the authored cells as a separate column/bloc — default no.
+- **Open:** overall-score weighting — D11 proposes equal per cell (authored ≈ 13–14 %); confirm before
+  the first full round (alternative: 50/50 per instrument, or a fixed 20 % authored weight).
 - **Open:** `δ = 5 pts` — if the team prefers 3 pts, the CI requirement roughly doubles the cell count;
   decide before the first full-v2 round.
