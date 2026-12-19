@@ -15,6 +15,7 @@ doctor: ## check docker/harbor/adapter/credentials (ARGS=--probe for live probes
 test: ## harness unit tests: moca run line + session mirror, report parsers, site builder, harbor pin guard (no spend)
 	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/moca_run_command_test.py
 	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/moca_agent_config_test.py
+	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/hermes_adapter_test.py
 	python3 test/bench_moca_knobs_test.py
 	python3 test/compare_arms_test.py
 	python3 test/bench_cell_stability_test.py

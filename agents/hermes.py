@@ -35,15 +35,55 @@ comparable across runs; the pinned version travels in ``kwargs.version``.
 """
 from __future__ import annotations
 
+import json
 from typing import override
 
 from harbor.agents.installed.hermes import Hermes as _UpstreamHermes
 from harbor.environments.base import BaseEnvironment
+from harbor.models.agent.context import AgentContext
 from harbor.models.trial.result import AgentInfo, ModelInfo
 
 # One data root for install, version check and run (upstream's run() already
 # points HERMES_HOME here; the stock install left it at ~/.hermes instead).
 _HERMES_HOME = "/tmp/hermes"
+
+
+def session_totals(jsonl_text: str) -> dict | None:
+    """Token totals from a Hermes v1.0.x session export record.
+
+    The export writes one JSON object per session; totals sit on the session
+    record, not on each message (the per-message ``usage`` shape upstream's
+    ATIF conversion reads is not written by v1.0.x). Hermes' ``input_tokens``
+    excludes cache reads — prompt tokens are input + cache_read + cache_write,
+    the same convention moca uses (``n_input_tokens`` incl. cache).
+    """
+    for line in jsonl_text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(rec, dict) or "input_tokens" not in rec:
+            continue
+        inp = int(rec.get("input_tokens") or 0)
+        cache_read = int(rec.get("cache_read_tokens") or 0)
+        cache_write = int(rec.get("cache_write_tokens") or 0)
+        cost = rec.get("actual_cost_usd")
+        if not isinstance(cost, (int, float)) or cost <= 0:
+            cost = rec.get("estimated_cost_usd")
+        return {
+            "id": rec.get("id"),
+            "prompt": inp + cache_read + cache_write,
+            "completion": int(rec.get("output_tokens") or 0),
+            "cache_read": cache_read,
+            "cache_write": cache_write,
+            "reasoning": int(rec.get("reasoning_tokens") or 0),
+            "api_calls": int(rec.get("api_call_count") or 0),
+            "cost": cost if isinstance(cost, (int, float)) and cost > 0 else None,
+        }
+    return None
 
 
 class Hermes(_UpstreamHermes):
@@ -101,3 +141,68 @@ class Hermes(_UpstreamHermes):
         return (
             f'export PATH="$HOME/.local/bin:$PATH" HERMES_HOME={_HERMES_HOME}; hermes --version'
         )
+
+    def populate_context_post_run(self, context: AgentContext) -> None:
+        """Backfill token totals from the session record.
+
+        Upstream's conversion only reads per-message ``usage`` fields, which
+        the v1.0.x export does not carry — every trial reported 0 tokens. Let
+        upstream build the ATIF trajectory, then set the metrics from the
+        session totals and patch the trajectory's final_metrics with the same
+        numbers (``bench_report.py steps`` reads them from there).
+        """
+        previous = self._reported_session_metrics
+        super().populate_context_post_run(context)
+        session_path = self.logs_dir / "hermes-session.jsonl"
+        if not session_path.exists():
+            return
+        try:
+            totals = session_totals(session_path.read_text())
+        except OSError:
+            return
+        if totals is None:
+            return
+        prompt, completion = totals["prompt"], totals["completion"]
+        native_id = totals.get("id")
+        if (
+            self._last_run_was_resume
+            and previous is not None
+            and (native_id is None or previous[0] is None or native_id == previous[0])
+            and prompt >= previous[1]
+            and completion >= previous[2]
+        ):
+            context.n_input_tokens = prompt - previous[1]
+            context.n_output_tokens = completion - previous[2]
+        else:
+            context.n_input_tokens = prompt
+            context.n_output_tokens = completion
+        context.n_cache_tokens = totals["cache_read"]
+        context.cost_usd = totals["cost"]
+        self._reported_session_metrics = (native_id, prompt, completion)
+
+        traj_path = self.logs_dir / "trajectory.json"
+        if traj_path.exists():
+            try:
+                traj = json.loads(traj_path.read_text())
+                metrics = traj.setdefault("final_metrics", {})
+                metrics.update(
+                    {
+                        "total_prompt_tokens": prompt,
+                        "total_completion_tokens": completion,
+                        "total_cached_tokens": totals["cache_read"],
+                    }
+                )
+                if totals["cost"] is not None:
+                    metrics["total_cost_usd"] = totals["cost"]
+                extra = dict(metrics.get("extra") or {})
+                extra.update(
+                    {
+                        "cache_write_tokens": totals["cache_write"],
+                        "reasoning_tokens": totals["reasoning"],
+                        "api_calls": totals["api_calls"],
+                    }
+                )
+                metrics["extra"] = extra
+                traj_path.write_text(json.dumps(traj, indent=2))
+            except (OSError, json.JSONDecodeError, AttributeError):
+                pass
