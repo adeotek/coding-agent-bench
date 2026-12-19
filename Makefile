@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
-.PHONY: help setup doctor test probe dry-run smoke subset core full all sharded render audit report view net-view prune runlist audit-watch stability local-audit site
+.PHONY: help setup doctor test probe dry-run smoke subset core full all regress sharded render audit report view net-view prune runlist audit-watch stability local-audit site
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -21,6 +21,7 @@ test: ## harness unit tests: moca run line + session mirror, report parsers, sit
 	python3 test/compare_arms_test.py
 	python3 test/topup_cells_test.py
 	python3 test/screen_cells_test.py
+	python3 test/regress_test.py
 	python3 test/bench_cell_stability_test.py
 	python3 test/bench_local_tasks_test.py
 	python3 test/bench_report_steps_test.py
@@ -52,6 +53,9 @@ full: ## run the full-v1 comparison instrument (27 cells × 3 attempts)
 
 all: ## run all 89 Terminal-Bench 2.0 tasks (expensive: images, hours)
 	./scripts/bench.sh run all
+
+regress: ## gate a core-v1 + authored-v1 release against the moca baseline (ARGS="<core-job> <authored-job>")
+	python3 scripts/regress.py $(ARGS)
 
 sharded: ## run a profile as N sequential shards (PROFILE=subset SHARDS=4; prunes images between)
 	./scripts/sharded_run.sh $(or $(PROFILE),subset) $(or $(SHARDS),4)
