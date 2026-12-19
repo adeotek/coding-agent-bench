@@ -13,12 +13,14 @@ Usage
 -----
   scripts/compare_arms.py moca-off=<job> moca-on=<job> \
       pi=<job> opencode=<job> hermes=<job> [--out=<file.md>] [--charts=<dir>] [--iters=N] [--seed=N]
-      [--delta-equiv=0.05]
+      [--delta-equiv=0.05] [--combined]
 
 `--out` writes the generated markdown section (tables + chart links) to a file;
 without it the section is printed. `--charts` writes the SVG files there
-(default docs/charts). Everything is stdlib and deterministic: same store, same
-output.
+(default docs/charts). `--combined` folds each label's pooled jobs into one
+arm over the union of TB2 and authored cells (D11; equal weight per cell) and
+prints the TB2-only / authored-only components beneath. Everything is stdlib
+and deterministic: same store, same output.
 """
 from __future__ import annotations
 
@@ -148,8 +150,11 @@ def load_arms(pairs: list[tuple[str, str]]) -> tuple[list[dict], dict[str, str]]
             agents = {r["agent"] for r in job["rows"]}
             if len(agents) != 1:
                 sys.exit(f"compare_arms: job {job_name} ran {sorted(agents)} — expected a single-agent job")
+            datasets = (job.get("config") or {}).get("datasets") or [{}]
+            instrument = "authored" if any("path" in (d or {}) for d in datasets) else "tb2"
             for row in job["rows"]:
                 row["_job"] = job_name
+                row["_instrument"] = instrument
                 rows.append(row)
         first = rows[0]
         if len({r["agent"] for r in rows}) != 1 or len({r.get("version") for r in rows}) != 1 \
@@ -162,6 +167,7 @@ def load_arms(pairs: list[tuple[str, str]]) -> tuple[list[dict], dict[str, str]]
                 "agent": first["agent"],
                 "version": first.get("version"),
                 "model": first.get("model"),
+                "instruments": sorted({r.get("_instrument") or "tb2" for r in rows}),
                 "rows": rows,
                 "job_dir": JOBS / job_names[0],
             }
@@ -184,6 +190,85 @@ def cells_of(arm: dict, task_side: dict[str, str]) -> dict[str, dict]:
     for cell in out.values():
         cell["rate"] = (sum(cell["rates"]) / len(cell["rates"])) if cell["rates"] else None
         cell["attempts"] = len(cell["rows"])
+    return out
+
+
+def cells_from_rows(rows: list[dict], task_side: dict[str, str]) -> dict[str, dict]:
+    """Cells keyed by `<instrument>:<task>` — the union cells of the overall score (D11)."""
+    out: dict[str, dict] = {}
+    for row in rows:
+        inst = row.get("_instrument") or "tb2"
+        key = f"{inst}:{row['task']}"
+        cell = out.setdefault(
+            key,
+            {"rows": [], "scoreable": row["task"] not in task_side, "rates": [], "no_verdict": 0,
+             "instrument": inst, "task": row["task"]},
+        )
+        cell["rows"].append(row)
+        v = br.verdict(row)
+        if v == "?":
+            cell["no_verdict"] += 1
+        else:
+            cell["rates"].append(1.0 if v == "P" else 0.0)
+    for cell in out.values():
+        cell["rate"] = (sum(cell["rates"]) / len(cell["rates"])) if cell["rates"] else None
+        cell["attempts"] = len(cell["rows"])
+    return out
+
+
+def merge_arm_cells(arms: list[dict], task_side: dict[str, str] | None = None) -> dict:
+    """Union of arms' cells under instrument-prefixed keys (D11, equal weight per cell).
+
+    Cells are keyed `tb2:<task>` / `authored:<task>` (instrument from the row's tag — a
+    pooled arm may carry both). A duplicate key across input arms is refused so a task
+    can never be counted twice; the merged arm feeds `arm_stats`/`pair_outcomes`
+    unchanged.
+    """
+    if not arms:
+        sys.exit("compare_arms: merge_arm_cells needs at least one arm")
+    base = arms[0]
+    for arm in arms[1:]:
+        if any(arm.get(k) != base.get(k) for k in ("agent", "version", "model")):
+            sys.exit("compare_arms: merge_arm_cells arms disagree on agent/version/model")
+    seen: set[tuple[str, str]] = set()
+    for arm in arms:
+        keys = {(r.get("_instrument") or "tb2", r["task"]) for r in arm.get("rows") or []}
+        dup = seen & keys
+        if dup:
+            sys.exit(f"compare_arms: duplicate cell(s) after prefix: {sorted(f'{i}:{t}' for i, t in dup)}")
+        seen |= keys
+    rows = [r for arm in arms for r in arm.get("rows") or []]
+    cells = cells_from_rows(rows, task_side or {})
+    merged = {k: base[k] for k in ("label", "agent", "version", "model", "codemode", "color", "short") if k in base}
+    merged.update(
+        {
+            "job": "+".join(a.get("job", "") for a in arms if a.get("job")),
+            "rows": rows,
+            "cells": cells,
+        }
+    )
+    return merged
+
+
+def combine_instruments(arms: list[dict], task_side: dict[str, str]) -> list[dict]:
+    """CLI `--combined`: each label (pooled jobs may hold TB2 and authored legs) becomes one
+    merged arm over the union cells, with `components` per instrument."""
+    out = []
+    for arm in arms:
+        by_inst: dict[str, list[dict]] = {}
+        for row in arm.get("rows") or []:
+            by_inst.setdefault(row.get("_instrument") or "tb2", []).append(row)
+        subs = []
+        components = {}
+        for inst, rws in by_inst.items():
+            sub = dict(arm)
+            sub["rows"] = rws
+            subs.append(sub)
+            components[inst] = arm_stats({**arm, "rows": rws}, cells_from_rows(rws, task_side), task_side)
+        merged = merge_arm_cells(subs, task_side)
+        merged["stats"] = arm_stats(merged, merged["cells"], task_side)
+        merged["components"] = components
+        out.append(merged)
     return out
 
 
@@ -636,6 +721,7 @@ def main() -> int:
     charts_dir = REPO / "docs" / "charts"
     iters, seed = ITERS, SEED
     delta_equiv = DELTA_EQUIVALENCE
+    combined = False
     args = sys.argv[1:]
     i = 0
     while i < len(args):
@@ -650,6 +736,8 @@ def main() -> int:
             seed = int(a.split("=", 1)[1])
         elif a.startswith("--delta-equiv="):
             delta_equiv = float(a.split("=", 1)[1])
+        elif a == "--combined":
+            combined = True
         elif "=" in a:
             label, job = a.split("=", 1)
             pairs.append((label, job))
@@ -663,8 +751,13 @@ def main() -> int:
     ITERS, SEED = iters, seed
     charts_dir.mkdir(parents=True, exist_ok=True)
 
-    cells_by_arm = {a["label"]: cells_of(a, task_side) for a in arms}
-    stats = [arm_stats(a, cells_by_arm[a["label"]], task_side) for a in arms]
+    if combined:
+        arms = combine_instruments(arms, task_side)
+        cells_by_arm = {a["label"]: a["cells"] for a in arms}
+        stats = [a["stats"] for a in arms]
+    else:
+        cells_by_arm = {a["label"]: cells_of(a, task_side) for a in arms}
+        stats = [arm_stats(a, cells_by_arm[a["label"]], task_side) for a in arms]
     shared, correctness, token_ratios, speed_ratios = pair_outcomes(arms, cells_by_arm, task_side)
 
     labels = [a["label"] for a in arms]

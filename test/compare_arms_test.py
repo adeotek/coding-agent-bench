@@ -157,6 +157,49 @@ def main() -> int:
         pcells = ca.cells_of(pooled[0], {})
         check("pooled arm: attempts accumulate per cell", pcells["task-one"]["attempts"] == 4, str(pcells["task-one"]["attempts"]))
 
+    # instrument tagging + D11 merge: TB2 ∪ authored cells, equal weight per cell
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        tb2 = tmp / "arm-tb2"
+        auth = tmp / "arm-auth"
+        for n in range(3):
+            trial(tb2, "task-one", n, 1.0, 1000, 100, 60.0, agent="arm-a")
+            trial(tb2, "task-two", n, 0.0, 1000, 100, 60.0, agent="arm-a")
+            trial(auth, "auth-one", n, 1.0, 1000, 100, 60.0, agent="arm-a")
+            trial(auth, "auth-two", n, 1.0 if n == 0 else 0.0, 1000, 100, 60.0, agent="arm-a")
+        (tb2 / "config.json").write_text(json.dumps({"datasets": [{"name": "terminal-bench", "version": "2.0"}]}))
+        (auth / "config.json").write_text(json.dumps({"datasets": [{"path": "tasks/authored", "task_names": ["auth-one", "auth-two"]}]}))
+        ca.JOBS = tmp
+        arms_m, task_side_m = ca.load_arms([("A", "arm-tb2"), ("Auth", "arm-auth")])
+        check("load_arms tags rows by dataset identity",
+              arms_m[0]["rows"][0]["_instrument"] == "tb2" and arms_m[1]["rows"][0]["_instrument"] == "authored",
+              str([arms_m[0]["instruments"], arms_m[1]["instruments"]]))
+        merged = ca.merge_arm_cells([arms_m[0], arms_m[1]], task_side_m)
+        check("merge: cells keyed tb2:<task> / authored:<task>",
+              set(merged["cells"]) == {"tb2:task-one", "tb2:task-two", "authored:auth-one", "authored:auth-two"},
+              str(sorted(merged["cells"])))
+        ms = ca.arm_stats(merged, merged["cells"], task_side_m)
+        # cell rates: tb2 1.0, 0.0; authored 1.0, 1/3 → union mean = (1+0+1+1/3)/4 = 7/12
+        check("merge: score is the equal-weight union mean (7/12)", abs(ms["score"] - 7 / 12) < 1e-9, str(ms["score"]))
+        check("merge: rows are pooled", len(merged["rows"]) == 12, str(len(merged["rows"])))
+        try:
+            ca.merge_arm_cells([arms_m[0], arms_m[0]], task_side_m)
+            dup_refused = False
+        except SystemExit:
+            dup_refused = True
+        check("merge: a duplicate cell after prefix is refused", dup_refused)
+
+        pooled2, ts2 = ca.load_arms([("P", "arm-tb2+arm-auth")])
+        comb = ca.combine_instruments(pooled2, ts2)[0]
+        check("combine: pooled label splits into instruments",
+              set(comb["components"]) == {"tb2", "authored"},
+              str(sorted(comb["components"])))
+        check("combine: overall = union mean, components kept",
+              abs(comb["stats"]["score"] - 7 / 12) < 1e-9
+              and abs(comb["components"]["tb2"]["score"] - 0.5) < 1e-9
+              and abs(comb["components"]["authored"]["score"] - 2 / 3) < 1e-9,
+              str((comb["stats"]["score"], comb["components"]["tb2"]["score"], comb["components"]["authored"]["score"])))
+
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         ca.svg_bar_chart(tmp / "c.svg", "Title", "Sub", ["a", "b"], [{"name": "x", "values": [1.0, 2.0], "errors": [(0.5, 1.5), (1.5, 2.5)]}], "%", y_max=10)

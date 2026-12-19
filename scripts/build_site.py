@@ -166,15 +166,24 @@ def load_jobs(jobs_dir: Path) -> list[dict]:
                 manifest = json.loads((job_dir / "manifest.json").read_text())
             except json.JSONDecodeError:
                 manifest = None
-        if is_local_job(config):
+        profile = job_profile(job_dir.name)
+        # A local-dataset job is only shown when it is an authored-profile benchmark run
+        # (its own `authored` jobs); local audits and repairs stay hidden.
+        if is_local_job(config) and profile != "authored":
             continue
         agents = {r["agent"] for r in rows}
         if agents <= {"oracle", "nop"}:
             continue
         if any((r.get("model") or "").startswith("ollama/") for r in rows):
             continue
-        profile = job_profile(job_dir.name)
-        kind = "comparison" if profile in ("subset", "full") else ("smoke" if profile == "smoke" else "other")
+        kind = (
+            "comparison" if profile in ("subset", "full") else
+            "core" if profile == "core" else
+            "authored" if profile == "authored" else
+            "smoke" if profile == "smoke" else "other"
+        )
+        for row in rows:
+            row["_instrument"] = "authored" if kind == "authored" else "tb2"
         datasets = config.get("datasets") or [{}]
         jobs.append(
             {
@@ -325,6 +334,102 @@ def agent_pools(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
     return sorted(pools, key=lambda a: agent_order(a["agent"]))
 
 
+# --- overall score (D11: TB2 ∪ authored, equal weight per cell) ---------------
+
+def _write_overall(base: dict, auth: dict | None, task_side: dict[str, str]) -> dict:
+    """One arm's overall line: merged TB2 ∪ authored cells when an authored run exists."""
+    out = dict(base)
+    out["authored_arm"] = auth
+    out["base_stats"] = base["stats"]
+    out["tb2_arm"] = base
+    if auth is None:
+        out["overall"] = False
+        out["components"] = None
+        return out
+    merged = ca.merge_arm_cells([base, auth], task_side)
+    merged["stats"] = ca.arm_stats(merged, merged["cells"], task_side)
+    merged["components"] = {"tb2": base["stats"], "authored": auth["stats"]}
+    merged.update({"authored_arm": auth, "base_stats": base["stats"], "tb2_arm": base, "overall": True})
+    if "jobs" in base:
+        merged["jobs"] = base["jobs"]
+    if "versions" in base:
+        merged["versions"] = base["versions"]
+    return merged
+
+
+def attach_authored_arms(arms: list[dict], jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
+    """Pair each comparison arm with its authored counterpart (same agent, version,
+    codemode) and merge TB2 ∪ authored cells into the overall score (D11)."""
+    auth_jobs = [j for j in jobs if j["kind"] == "authored"]
+    auth_arms = arms_from_jobs(auth_jobs, task_side) if auth_jobs else []
+    by_sig = {(a["agent"], a["version"], a.get("codemode")): a for a in auth_arms}
+    return [
+        _write_overall(a, by_sig.get((a["agent"], a["version"], a.get("codemode"))), task_side)
+        for a in arms
+    ]
+
+
+def attach_authored_pools(pools: list[dict], jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
+    """Overall page: pool comparison jobs and authored jobs per agent, then merge."""
+    auth_jobs = [j for j in jobs if j["kind"] == "authored"]
+    auth_pools = agent_pools(auth_jobs, task_side) if auth_jobs else []
+    by_agent = {a["agent"]: a for a in auth_pools}
+    return [_write_overall(p, by_agent.get(p["agent"]), task_side) for p in pools]
+
+
+def components_txt(a: dict) -> str:
+    c = a.get("components")
+    if not c:
+        return "—"
+    return f'TB2 {pct(c["tb2"]["score"])} · authored {pct(c["authored"]["score"])}'
+
+
+def authored_section(arms: list[dict]) -> str:
+    """The authored-v1 block: per-cell table across arms + authored-only totals row."""
+    heading = (
+        "<h2>Authored Go/.NET cells (local-only) — included in the overall score, "
+        "not a Terminal-Bench number</h2>"
+    )
+    if not arms:
+        return (
+            heading
+            + '\n<div class="note">No authored-v1 run in results/jobs yet — run <code>make authored</code> '
+            "(same version/model as the comparison arms) to add the authored cells and the overall score.</div>"
+        )
+    tasks = sorted({t for a in arms for t, c in a["cells"].items() if c["scoreable"]})
+    rows = []
+    for t in tasks:
+        row = [f"<code>{esc(t)}</code>"]
+        for a in arms:
+            c = a["cells"].get(t)
+            if not c or not c["rates"]:
+                row.append("—")
+                continue
+            k = int(round(sum(c["rates"])))
+            n = len(c["rates"])
+            chip = "pass" if c["rate"] == 1 else ("fail" if c["rate"] == 0 else "warn")
+            row.append(f'{k}/{n} <span class="chip {chip}">{pct(c["rate"], 0)}</span>')
+        rows.append(row)
+    totals = ["<strong>Authored score</strong>"]
+    for a in arms:
+        s = a["stats"]
+        totals.append(
+            f'<strong>{pct(s["score"])}</strong> <span class="muted">({pct_ci(s["ci"])})</span> '
+            f'<span class="muted">· {s["solved"]}/{s["attempts"]}</span>'
+        )
+    rows.append(totals)
+    headings = ["authored cell"] + [
+        f'<span style="color:{a["color"]}">{esc(a["short"])}</span>' for a in arms
+    ]
+    return (
+        heading
+        + '\n<div class="sub">authored-v1: the six synthetic Go/.NET coding-debugging cells, run as their own '
+        "<code>authored</code> jobs (k = 3). Included in the overall score at equal weight per cell (D11); "
+        "never quoted as a Terminal-Bench number.</div>\n"
+        + table(headings, rows)
+    )
+
+
 # --- pairwise vs moca ---------------------------------------------------------
 
 def pair_against(baseline: dict, other: dict) -> dict:
@@ -382,6 +487,13 @@ def pair_against(baseline: dict, other: dict) -> dict:
         "speed_reading": ca.ratio_verdict(sec_ratio, sec_ci[0], sec_ci[1]),
         "tokens_reading": ca.ratio_verdict(tok_ratio, tok_ci[0], tok_ci[1]),
     }
+
+
+def pair_for_display(baseline: dict, other: dict) -> dict:
+    """Overall pair when both arms carry authored coverage (both have `overall`), else the TB2 pair."""
+    if baseline.get("overall") and other.get("overall"):
+        return pair_against(baseline, other)
+    return pair_against(baseline.get("tb2_arm") or baseline, other.get("tb2_arm") or other)
 
 
 def pick_baseline(arms: list[dict]) -> dict | None:
@@ -583,7 +695,7 @@ def arm_table(arms: list[dict], baseline: dict | None) -> str:
         for a in arms:
             if a is baseline:
                 continue
-            pairs[id(a)] = pair_against(baseline, a)
+            pairs[id(a)] = pair_for_display(baseline, a)
     rows = []
     for a in arms:
         s = a["stats"]
@@ -603,6 +715,7 @@ def arm_table(arms: list[dict], baseline: dict | None) -> str:
                 str(runs),
                 f'{s["solved"]}/{s["attempts"]}',
                 f'<strong>{pct(s["score"])}</strong> <span class="muted">({pct_ci(s["ci"])})</span>',
+                components_txt(a),
                 delta,
                 fmt_min(s["median_agent_seconds"]),
                 fmt_tok(s["tokens_per_solved"]),
@@ -611,21 +724,25 @@ def arm_table(arms: list[dict], baseline: dict | None) -> str:
             ]
         )
     return table(
-        ["arm", "version", "model", "runs", "solved", "score (95 % task-bootstrap CI)", "vs moca", "median agent time", "tokens / solved", "$ / solved", "exceptions"],
+        ["arm", "version", "model", "runs", "solved", "score (95 % task-bootstrap CI)",
+         "components (TB2 · authored)", "vs moca", "median agent time", "tokens / solved", "$ / solved", "exceptions"],
         rows,
-        num_cols={3, 4, 5, 7, 8, 9},
+        num_cols={3, 4, 5, 8, 9, 10},
     )
 
 
-def pairwise_table(pairs: list[dict], baseline_label: str) -> str:
+def pairwise_table(pairs: list[dict], baseline_label: str, tb2_deltas: dict[str, float] | None = None) -> str:
     rows = []
     for p in pairs:
         o = p["other"]
+        delta_cell = delta_txt(p["delta"])
+        if tb2_deltas and o["label"] in tb2_deltas and abs(tb2_deltas[o["label"]] - p["delta"]) > 1e-12:
+            delta_cell += f'<br><span class="muted">TB2 {delta_txt(tb2_deltas[o["label"]])}</span>'
         rows.append(
             [
                 f'<strong>{esc(o["label"])}</strong>',
                 f'{pct(o["stats"]["score"])}',
-                delta_txt(p["delta"]),
+                delta_cell,
                 pct_ci(p["ci"]),
                 f'{p["other_only"]} / {p["baseline_only"]}',
                 f'{p["p"]:.3f}',
@@ -779,7 +896,11 @@ def category_table(arms: list[dict]) -> str:
         for task, cell in a["cells"].items():
             if not cell["scoreable"] or cell["rate"] is None:
                 continue
-            cat = (meta.get(task) or {}).get("category") or "uncategorized"
+            cell_task = cell.get("task") or task
+            info = meta.get(cell_task)
+            if not info:
+                continue  # authored cells are not TB2 categories — they have their own table
+            cat = info.get("category") or "uncategorized"
             per_arm = groups.setdefault(cat, {})
             bucket = per_arm.setdefault(a["label"], {"rates": [], "solved": 0, "attempts": 0})
             bucket["rates"].append(cell["rate"])
@@ -856,7 +977,7 @@ def score_section(arms: list[dict]) -> str:
 
 def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     comp = [j for j in jobs if j["kind"] == "comparison"]
-    arms = latest_version_arms(comp, task_side) if comp else []
+    arms = attach_authored_arms(latest_version_arms(comp, task_side), jobs, task_side) if comp else []
     baseline = pick_baseline(arms)
     missing = expected_agents(arms)
     body: list[str] = []
@@ -870,11 +991,25 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
         f'{DISPLAY.get(a["agent"], a["agent"])} {a["version"]}' for a in arms
     )
     cells_n = max((a["stats"]["cells"] for a in arms), default=0)
+    tb2_cells = max((((a.get("components") or {}).get("tb2") or a["stats"])["cells"]) for a in arms)
+    auth_cells = max((((a.get("components") or {}).get("authored") or {}).get("cells", 0)) for a in arms)
+    any_overall = any(a.get("overall") for a in arms)
+    all_overall = bool(arms) and all(a.get("overall") for a in arms)
     baseline_label = baseline["label"]
-    pairs = [pair_against(baseline, a) for a in arms if a is not baseline]
+    pairs = [pair_for_display(baseline, a) for a in arms if a is not baseline]
+    tb2_deltas: dict[str, float] = {}
+    if all_overall and baseline is not None and baseline.get("tb2_arm") is not None:
+        for a in arms:
+            if a is baseline or a.get("tb2_arm") is None:
+                continue
+            tb2_deltas[a["label"]] = pair_against(baseline["tb2_arm"], a["tb2_arm"])["delta"]
+    cell_txt = (
+        f"{tb2_cells} TB2 cells + {auth_cells} authored cells (task-side excluded)"
+        if all_overall else f"{tb2_cells} scoreable cells (task-side cells excluded)"
+    )
     body.append(
         f'<div class="sub">Latest release of each agent in <code>results/jobs/</code> · '
-        f'{esc(versions)} · {cells_n} scoreable cells (task-side cells excluded) · Terminal-Bench 2.0, '
+        f'{esc(versions)} · {cell_txt} · Terminal-Bench 2.0, '
         f"same model <code>opencode-go/deepseek-v4.1-flash</code> for the zen arms, one Docker sandbox, each task's own verifier.</div>"
     )
 
@@ -884,17 +1019,28 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     for a in arms:
         s = a["stats"]
         color = a["color"]
-        extra = ""
         if id(a) in pair_by_arm:
             p = pair_by_arm[id(a)]
             extra = f'{delta_txt(p["delta"])} vs {esc(baseline_label)} · {pct_ci(p["ci"])}'
         else:
             extra = "baseline arm"
+        if a.get("overall"):
+            comp = a["components"]
+            tail = (
+                f'TB2 {pct(comp["tb2"]["score"])} · authored {pct(comp["authored"]["score"])}<br>'
+                "overall = TB2 ∪ authored cells, equal weight per cell"
+            )
+            big = pct(s["score"])
+            ci_txt = f'95 % CI {pct_ci(s["ci"])}'
+        else:
+            tail = "authored run missing — run <code>make authored</code><br>scores below are TB2-only"
+            big = '<span style="font-size:15px">authored run missing</span>'
+            ci_txt = f'95 % CI {pct_ci(s["ci"])} (TB2 only)'
         cards.append(
             f'<div class="card"><div class="name"><span class="dot" style="background:{color}"></span>{esc(a["label"])} '
             f'<span class="muted">{esc(a["version"])}</span></div>'
-            f'<div class="big">{pct(s["score"])}</div>'
-            f'<div class="small">95 % CI {pct_ci(s["ci"])}<br>{esc(extra)}</div></div>'
+            f'<div class="big">{big}</div>'
+            f'<div class="small">{ci_txt}<br>{esc(extra)}<br>{tail}</div></div>'
         )
     for agent in missing:
         cards.append(
@@ -902,6 +1048,12 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
             f'<div class="big">not yet measured</div><div class="small">no run in results/jobs</div></div>'
         )
     body.append(f'<div class="cards">{"".join(cards)}</div>')
+
+    if any_overall and not all_overall:
+        body.append(
+            '<div class="note">Authored coverage is incomplete — rows without a <code>components</code> entry are '
+            "TB2-only; run the matching <code>authored</code> job (<code>make authored</code>) to complete the overall score.</div>"
+        )
 
     if pairs:
         decided = [p for p in pairs if p["reading"] in ("better", "worse")]
@@ -945,6 +1097,15 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     body.append("<h2>Scoring</h2>")
     body.append(score_section(arms))
 
+    auth_cols = []
+    for a in arms:
+        auth = a.get("authored_arm")
+        if auth is not None:
+            col = dict(auth)
+            col["label"], col["short"], col["color"] = a["label"], a["short"], a["color"]
+            auth_cols.append(col)
+    body.append(authored_section(auth_cols))
+
     body.append("<h2>Charts</h2>")
     score_rows = [
         {"label": a["short"], "value": a["stats"]["score"] * 100, "lo": a["stats"]["ci"][0] * 100,
@@ -978,9 +1139,14 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
 
     if pairs:
         body.append(f"<h2>Pairwise vs {esc(baseline_label)}</h2>")
-        body.append(pairwise_table(pairs, esc(baseline_label)))
+        body.append(pairwise_table(pairs, esc(baseline_label), tb2_deltas))
+        pair_note = (
+            "Pairing is by cell on the overall score (TB2 ∪ authored, equal weight per cell); the TB2-only delta is in small print. "
+            if all_overall else "Pairing is by task on TB2 cells. "
+        )
         body.append(
-            '<div class="sub">Pairing is by task: the delta is the mean per-task pass-rate difference, the CI resamples tasks '
+            '<div class="sub">' + pair_note +
+            "The delta is the mean per-cell pass-rate difference, the CI resamples cells "
             "(never trials), and McNemar runs on the cells that crossed the 0.5 line. A delta whose CI includes zero is not a finding.</div>"
         )
     body.append('<p class="muted">Every run, per-task detail and the all-runs view: <a href="runs.html">Runs</a> · <a href="overall.html">Overall</a>.</p>')
@@ -989,8 +1155,8 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
 
 def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     comp = [j for j in jobs if j["kind"] == "comparison"]
-    pools = agent_pools(comp, task_side) if comp else []
-    arms = arms_from_jobs(comp, task_side) if comp else []
+    pools = attach_authored_pools(agent_pools(comp, task_side), jobs, task_side) if comp else []
+    arms = attach_authored_arms(arms_from_jobs(comp, task_side), jobs, task_side) if comp else []
     baseline = pick_baseline(pools)
     body: list[str] = []
     body.append("<h1>Overall comparison — all runs</h1>")
@@ -1014,7 +1180,14 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     if baseline is not None:
         for a in pools:
             if a is not baseline:
-                pairs.append(pair_against(baseline, a))
+                pairs.append(pair_for_display(baseline, a))
+    all_overall = bool(pools) and all(a.get("overall") for a in pools)
+    tb2_deltas: dict[str, float] = {}
+    if all_overall and baseline is not None and baseline.get("tb2_arm") is not None:
+        for a in pools:
+            if a is baseline or a.get("tb2_arm") is None:
+                continue
+            tb2_deltas[a["label"]] = pair_against(baseline["tb2_arm"], a["tb2_arm"])["delta"]
     pair_by_arm = {id(p["other"]): p for p in pairs}
     rows = []
     for a in pools:
@@ -1033,6 +1206,7 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
                 str(len(a["jobs"])),
                 f'{s["solved"]}/{s["attempts"]}',
                 f'<strong>{pct(s["score"])}</strong> <span class="muted">({pct_ci(s["ci"])})</span>',
+                components_txt(a),
                 delta,
                 fmt_min(s["median_agent_seconds"]),
                 fmt_tok(s["tokens_per_solved"]),
@@ -1043,14 +1217,22 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     body.append("<h2>By agent (all runs pooled)</h2>")
     body.append(
         table(
-            ["agent", "versions", "runs", "solved", "score (95 % task-bootstrap CI)", "vs moca",
-             "median agent time", "tokens / solved", "$ / solved", "exceptions"],
-            rows, num_cols={2, 3, 4, 6, 7, 8},
+            ["agent", "versions", "runs", "solved", "score (95 % task-bootstrap CI)",
+             "components (TB2 · authored)", "vs moca", "median agent time", "tokens / solved", "$ / solved", "exceptions"],
+            rows, num_cols={2, 3, 4, 7, 8, 9},
         )
     )
     cells_n = max((a["stats"]["cells"] for a in pools), default=0)
     body.append("<h2>Scoring</h2>")
     body.append(score_section(pools))
+    if any(a.get("overall") for a in pools) and not all(a.get("overall") for a in pools):
+        body.append(
+            '<div class="note">Authored coverage is incomplete — rows without a <code>components</code> entry are '
+            "TB2-only; run the matching <code>authored</code> job (<code>make authored</code>) to complete the overall score.</div>"
+        )
+    auth_jobs = [j for j in jobs if j["kind"] == "authored"]
+    auth_pools = agent_pools(auth_jobs, task_side) if auth_jobs else []
+    body.append(authored_section(auth_pools))
     body.append("<h2>Charts</h2>")
     body.append(
         '<div class="chart">'
@@ -1076,7 +1258,7 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     )
     if pairs:
         body.append("<h2>Pairwise vs moca</h2>")
-        body.append(pairwise_table(pairs, esc(baseline["label"])))
+        body.append(pairwise_table(pairs, esc(baseline["label"]) if baseline is not None else "", tb2_deltas))
 
     if arms:
         body.append("<h2>Arms across all runs</h2>")
@@ -1093,7 +1275,7 @@ def run_score(arm: dict) -> str:
 def render_runs_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     body = ["<h1>Runs</h1>"]
     body.append(
-        f'<div class="sub">{len(jobs)} run(s) in <code>results/jobs/</code> — the comparison runs and the smoke gates. '
+        f'<div class="sub">{len(jobs)} run(s) in <code>results/jobs/</code> — the comparison runs, core gates, authored runs and the smoke gates. '
         "Each links to its own page (summary, per-task table, charts).</div>"
     )
     if not jobs:
@@ -1192,7 +1374,17 @@ def render_run_page(job: dict, task_side: dict[str, str]) -> str:
             rows, num_cols={3, 4, 5, 6, 7, 9, 10},
         )
     )
-    if job["kind"] != "comparison":
+    if job["kind"] == "authored":
+        body.append(
+            '<div class="note"><strong>Authored-v1 (local-only)</strong> run — included in the overall score at '
+            "equal weight per cell (D11); never quoted as a Terminal-Bench number.</div>"
+        )
+    elif job["kind"] == "core":
+        body.append(
+            '<div class="note"><strong>Core-v1 release gate</strong> run — 12 frozen cells; the regression gate '
+            "(<code>scripts/regress.py</code>) reads this job.</div>"
+        )
+    elif job["kind"] != "comparison":
         body.append('<div class="note">This is a pipeline/gate run (smoke), not a comparison measurement — the score is a single hello-world task.</div>')
 
     if len(arms) == 1:
@@ -1331,10 +1523,11 @@ def build(jobs_dir: Path, out_dir: Path) -> None:
     (out_dir / "style.css").write_text(CSS.strip() + "\n")
     (out_dir / "index.html").write_text(render_summary_page(jobs, task_side))
     (out_dir / "overall.html").write_text(render_overall_page(jobs, task_side))
-    (out_dir / "runs.html").write_text(render_runs_page(jobs, task_side))
+    visible = [j for j in jobs if j["kind"] != "other"]
+    (out_dir / "runs.html").write_text(render_runs_page(visible, task_side))
 
     keep = set()
-    for job in jobs:
+    for job in visible:
         target = runs_dir / f"{job['name']}.html"
         target.write_text(render_run_page(job, task_side))
         keep.add(target.name)
@@ -1342,8 +1535,8 @@ def build(jobs_dir: Path, out_dir: Path) -> None:
         if stale.name not in keep:
             stale.unlink()
 
-    n_comp = sum(1 for j in jobs if j["kind"] == "comparison")
-    print(f"site: {out_dir} — {len(jobs)} run page(s) ({n_comp} comparison), 3 index pages")
+    n_comp = sum(1 for j in visible if j["kind"] == "comparison")
+    print(f"site: {out_dir} — {len(visible)} run page(s) ({n_comp} comparison), 4 index pages")
 
 
 def main() -> int:
