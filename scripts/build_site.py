@@ -8,18 +8,23 @@ every run (`scripts/bench.sh run` calls this, `make site` runs it by hand).
 Pages
 -----
   index.html        the summary — moca vs OpenCode, Pi and Hermes Agent on the
-                    latest release of each agent, with a table and two charts
-  overall.html      the overall comparison compiled from every comparison run
-                    in results/jobs (all versions pooled per agent)
-  runs.html         every run in the store, linked to its own page
+                    latest release of each agent, with a table, the 100-point
+                    scoring split, the authored-v1 cells and charts
+  overall.html      the overall comparison compiled from every comparison and
+                    authored run in results/jobs (all versions pooled per agent)
+  history.html      moca's core-v1 release timeline (overall, components, CI)
+  runs.html         every run in the store (comparison, core, authored, smoke)
   runs/<job>.html   one run: summary table, per-task table, two charts
 
 Ground rules (the same ones the rest of the bench lives by):
   * numbers come from `result.json` via scripts/bench_report.py — never prose;
   * cells listed in docs/task-side.json are excluded from every score;
   * a trial with no verdict leaves its cell's denominator, never scores 0;
-  * ollama-model jobs, local-task jobs (`dataset.path`) and the oracle/nop
-    audit pair are not part of any comparison and are skipped;
+  * an arm's overall score is the union of its TB2 and authored-v1 cells with
+    equal weight per cell (D11); an arm without an authored job shows
+    "authored run missing", never a TB2-only number as the overall;
+  * ollama-model jobs, local-dataset jobs other than authored-profile runs, and
+    the oracle/nop audit pair are not part of any comparison and are skipped;
   * the output is deterministic: same store, same bytes (no wall-clock stamp).
 
 Usage
@@ -30,6 +35,7 @@ Usage
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import html
 import importlib.util
 import json
@@ -647,6 +653,7 @@ def page(title: str, active: str, root: str, body: str) -> str:
     links = [
         (f"{root}index.html", "summary", "Summary"),
         (f"{root}overall.html", "overall", "Overall"),
+        (f"{root}history.html", "history", "History"),
         (f"{root}runs.html", "runs", "Runs"),
     ]
     nav = "".join(
@@ -1267,6 +1274,214 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     return page("Overall", "overall", "", "\n".join(body))
 
 
+# --- history page (moca core-v1 version timeline) -----------------------------
+
+def job_label(name: str) -> str:
+    """The JOB_LABEL slug inside a job name (cab-<profile>[-s<k>of<n>][-<label>]-<stamp>-<pid>)."""
+    parts = name.split("-")
+    if len(parts) < 3 or parts[0] != "cab":
+        return ""
+    rest = parts[2:]
+    if rest and rest[0].startswith("s") and "of" in rest[0]:
+        rest = rest[1:]
+    out = []
+    for part in rest:
+        if len(part) == 8 and part.isdigit():
+            break
+        out.append(part)
+    return "-".join(out)
+
+
+def _iso(stamp: str | None) -> dt.datetime | None:
+    if not stamp:
+        return None
+    try:
+        return dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _pair_core_authored(core: dict | None, authored: list[dict]) -> dict | None:
+    if not authored:
+        return None
+    if core is None:
+        return max(authored, key=lambda j: (j["started_at"], j["name"]))
+    label = job_label(core["name"])
+    same = [j for j in authored if job_label(j["name"]) == label]
+    pool = same or authored
+
+    def distance(job: dict) -> float:
+        a, b = _iso(core["started_at"]), _iso(job["started_at"])
+        return abs((a - b).total_seconds()) if a and b else float("inf")
+
+    return min(pool, key=lambda j: (distance(j), j["started_at"], j["name"]))
+
+
+def moca_history(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
+    """One row per moca version on the core-v1 instrument: overall (core ∪ authored), core
+    and authored components, tokens/time, jobs. A version missing either job is incomplete."""
+    core_jobs: list[dict] = []
+    auth_jobs: list[dict] = []
+    for job in jobs:
+        if job["kind"] not in ("core", "authored"):
+            continue
+        if {r["agent"] for r in job["rows"]} != {"moca"}:
+            continue
+        if job_codemode(job["config"], "moca") != "off":
+            continue
+        if len({r.get("version") or "?" for r in job["rows"]}) != 1:
+            continue
+        (core_jobs if job["kind"] == "core" else auth_jobs).append(job)
+
+    def ver(job: dict) -> str:
+        return job["rows"][0].get("version") or "?"
+
+    versions = sorted({ver(j) for j in core_jobs} | {ver(j) for j in auth_jobs})
+    rows: list[dict] = []
+    for version in versions:
+        cs = [j for j in core_jobs if ver(j) == version]
+        as_ = [j for j in auth_jobs if ver(j) == version]
+        core = max(cs, key=lambda j: (j["started_at"], j["name"])) if cs else None
+        auth = _pair_core_authored(core, as_)
+
+        def arm_of(job: dict | None) -> dict | None:
+            if job is None:
+                return None
+            arms = arms_from_jobs([job], task_side)
+            return arms[0] if arms else None
+
+        c_arm, a_arm = arm_of(core), arm_of(auth)
+        complete = c_arm is not None and a_arm is not None
+        if complete:
+            merged = ca.merge_arm_cells([c_arm, a_arm], task_side)
+            stats = ca.arm_stats(merged, merged["cells"], task_side)
+        else:
+            stats = (c_arm or a_arm)["stats"] if (c_arm or a_arm) else None
+        started = next((j["started_at"] for j in (core, auth) if j and j.get("started_at")), "")
+        rows.append(
+            {
+                "version": version,
+                "date": started[:10] if started else "—",
+                "complete": complete,
+                "overall": (stats["score"], stats["ci"]) if (complete and stats is not None) else None,
+                "tb2": (c_arm["stats"]["score"], c_arm["stats"]["ci"]) if c_arm else None,
+                "authored": (a_arm["stats"]["score"], a_arm["stats"]["ci"]) if a_arm else None,
+                "tokens_per_solved": stats.get("tokens_per_solved") if stats else None,
+                "median_agent_seconds": stats.get("median_agent_seconds") if stats else None,
+                "p90_agent_seconds": stats.get("p90_agent_seconds") if stats else None,
+                "solved": stats.get("solved") if stats else None,
+                "attempts": stats.get("attempts") if stats else None,
+                "exceptions": stats.get("exceptions") if stats else {},
+                "core_job": core["name"] if core else None,
+                "authored_job": auth["name"] if auth else None,
+            }
+        )
+    return rows
+
+
+def svg_trend(rows: list[dict]) -> str:
+    """Deterministic line + whisker chart of overall score by version (dark palette)."""
+    width, height = 880, 230
+    left, right, top, bottom = 58, 24, 54, 42
+    plot_w, plot_h = width - left - right, height - top - bottom
+    n = len(rows)
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+        'font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">',
+        f'<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">{esc("moca core-v1 score by version")}</text>',
+        f'<text x="8" y="40" font-size="11.5" fill="#94a3b8">{esc("overall = TB2 core ∪ authored-v1 cells, equal weight per cell (D11) · whiskers: 95 % task-bootstrap CI")}</text>',
+    ]
+    for i in range(5):
+        val = i * 25
+        y = top + plot_h * (1 - i / 4)
+        out.append(f'<line x1="{left}" y1="{y:.1f}" x2="{width - right}" y2="{y:.1f}" stroke="#223047" stroke-width="1"/>')
+        out.append(f'<text x="{left - 8}" y="{y + 4:.1f}" font-size="10.5" fill="#94a3b8" text-anchor="end">{val}%</text>')
+
+    def x_at(idx: int) -> float:
+        return left + plot_w / 2 if n == 1 else left + plot_w * idx / (n - 1)
+
+    prev: tuple[float, float] | None = None
+    for idx, row in enumerate(rows):
+        x = x_at(idx)
+        out.append(f'<text x="{x:.1f}" y="{height - 12}" font-size="11" fill="#cbd5e1" text-anchor="middle">{esc(row["version"])}</text>')
+        if not row["overall"]:
+            out.append(f'<circle cx="{x:.1f}" cy="{top + plot_h - 6:.1f}" r="3.5" fill="none" stroke="#94a3b8" stroke-width="1.5"/>')
+            prev = None
+            continue
+        score, (lo, hi) = row["overall"]
+        y = top + plot_h * (1 - score)
+        if prev is not None:
+            out.append(f'<line x1="{prev[0]:.1f}" y1="{prev[1]:.1f}" x2="{x:.1f}" y2="{y:.1f}" stroke="#60a5fa" stroke-width="2"/>')
+        y_hi = top + plot_h * (1 - hi)
+        y_lo = top + plot_h * (1 - lo)
+        out.append(f'<line x1="{x:.1f}" y1="{y_hi:.1f}" x2="{x:.1f}" y2="{y_lo:.1f}" stroke="#e2e8f0" stroke-width="1.5"/>')
+        out.append(f'<line x1="{x - 5:.1f}" y1="{y_hi:.1f}" x2="{x + 5:.1f}" y2="{y_hi:.1f}" stroke="#e2e8f0" stroke-width="1.5"/>')
+        out.append(f'<line x1="{x - 5:.1f}" y1="{y_lo:.1f}" x2="{x + 5:.1f}" y2="{y_lo:.1f}" stroke="#e2e8f0" stroke-width="1.5"/>')
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="#60a5fa"/>')
+        out.append(f'<text x="{x:.1f}" y="{y - 9:.1f}" font-size="11" fill="#cbd5e1" text-anchor="middle">{score * 100:.1f} %</text>')
+        prev = (x, y)
+    out.append("</svg>")
+    return "\n".join(out)
+
+
+def render_history_page(jobs: list[dict], task_side: dict[str, str]) -> str:
+    rows = moca_history(jobs, task_side)
+    body: list[str] = ["<h1>moca release history — core-v1</h1>"]
+    if not rows:
+        body.append(
+            '<div class="note">No core runs yet. Run <code>AGENTS=moca JOB_LABEL=vX ./scripts/bench.sh run core -y</code> '
+            "(and the matching authored job, <code>make authored</code>) and rebuild the site (<code>make site</code>).</div>"
+        )
+        return page("History", "history", "", "\n".join(body))
+    body.append(
+        '<div class="sub">moca release timeline on the frozen core-v1 instrument (12 cells × 3 attempts, '
+        "<code>AGENTS=moca</code>); overall = TB2 core ∪ authored-v1 cells, equal weight per cell (D11). "
+        "A version without both jobs is marked incomplete.</div>"
+    )
+    body.append('<div class="chart">' + svg_trend(rows) + "</div>")
+    trows = []
+    for r in rows:
+        def pair_txt(pair) -> str:
+            if not pair:
+                return "—"
+            return f'<strong>{pct(pair[0])}</strong> <span class="muted">({pct_ci(pair[1])})</span>'
+
+        exc = ", ".join(f"{k} ×{v}" for k, v in sorted((r["exceptions"] or {}).items())) or "—"
+        links = []
+        if r["core_job"]:
+            links.append(f'<a href="runs/{esc(r["core_job"])}.html">core</a>')
+        if r["authored_job"]:
+            links.append(f'<a href="runs/{esc(r["authored_job"])}.html">authored</a>')
+        status = "" if r["complete"] else ' <span class="chip warn">incomplete</span>'
+        trows.append(
+            [
+                f'<strong>{esc(r["version"])}</strong>{status}',
+                esc(r["date"]),
+                pair_txt(r["overall"]),
+                pair_txt(r["tb2"]),
+                pair_txt(r["authored"]),
+                fmt_tok(r["tokens_per_solved"]) if r["tokens_per_solved"] is not None else "—",
+                f'{fmt_min(r["median_agent_seconds"])} / {fmt_min(r["p90_agent_seconds"])}',
+                f'{r["solved"]}/{r["attempts"]}' if r["attempts"] is not None else "—",
+                esc(exc),
+                " · ".join(links) or "—",
+            ]
+        )
+    body.append(
+        table(
+            ["version", "date", "overall (95 % CI)", "TB2 core", "authored-v1", "tokens / solved",
+             "median / p90 agent time", "solved", "exceptions", "runs"],
+            trows,
+            num_cols={5, 6, 7},
+        )
+    )
+    body.append(
+        '<div class="sub">Core cannot resolve below ~20 pts at k = 3 — read a flat row as '
+        '"no regression detected at core-v1 resolution", not as equality.</div>'
+    )
+    return page("History", "history", "", "\n".join(body))
+
+
 def run_score(arm: dict) -> str:
     s = arm["stats"]
     return f'{pct(s["score"])} <span class="muted">({pct_ci(s["ci"])})</span>'
@@ -1523,6 +1738,7 @@ def build(jobs_dir: Path, out_dir: Path) -> None:
     (out_dir / "style.css").write_text(CSS.strip() + "\n")
     (out_dir / "index.html").write_text(render_summary_page(jobs, task_side))
     (out_dir / "overall.html").write_text(render_overall_page(jobs, task_side))
+    (out_dir / "history.html").write_text(render_history_page(jobs, task_side))
     visible = [j for j in jobs if j["kind"] != "other"]
     (out_dir / "runs.html").write_text(render_runs_page(visible, task_side))
 
@@ -1536,7 +1752,7 @@ def build(jobs_dir: Path, out_dir: Path) -> None:
             stale.unlink()
 
     n_comp = sum(1 for j in visible if j["kind"] == "comparison")
-    print(f"site: {out_dir} — {len(visible)} run page(s) ({n_comp} comparison), 4 index pages")
+    print(f"site: {out_dir} — {len(visible)} run page(s) ({n_comp} comparison), 5 index pages")
 
 
 def main() -> int:

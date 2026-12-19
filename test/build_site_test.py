@@ -214,6 +214,45 @@ def main() -> int:
           abs(flip_auth - 1 / 12) < 1e-9 and abs(flip_auth - flip_tb2) < 1e-12,
           f"{flip_auth} vs {flip_tb2}")
 
+    # history page: core-v1 + authored jobs measured per moca version
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "jobs"
+        out = Path(tmp) / "site"
+        root.mkdir()
+        model = "opencode-go/deepseek-v4.1-flash"
+        make_job(root, "cab-core-v0.9.3-20261218-000001-1", agent="moca", version="v0.9.3",
+                 model=model, tasks=["fix-git", "dna-assembly"],
+                 trials=[("fix-git", 1.0)] * 3
+                 + [("dna-assembly", 1.0), ("dna-assembly", 0.0), ("dna-assembly", 0.0)])
+        make_job(root, "cab-authored-v0.9.3-20261218-000002-2", agent="moca", version="v0.9.3",
+                 model=model, tasks=["goos-suffix-trap", "lockfile-single-writer"],
+                 trials=[("goos-suffix-trap", 1.0)] * 3 + [("lockfile-single-writer", 0.0)] * 3,
+                 local=True)
+        make_job(root, "cab-core-v0.9.4-20261218-000003-3", agent="moca", version="v0.9.4",
+                 model=model, tasks=["fix-git"], trials=[("fix-git", 1.0)] * 3)
+        bs.build(root, out)
+        hist = (out / "history.html").read_text()
+        idx = (out / "index.html").read_text()
+        runs_txt = (out / "runs.html").read_text()
+        check("history page lists the version row", "v0.9.3" in hist and "58.3 %" in hist, hist[:300])
+        check("history shows components (TB2 66.7 % · authored 50.0 %)",
+              "66.7 %" in hist and "50.0 %" in hist)
+        check("history marks a version without authored as incomplete",
+              "v0.9.4" in hist and "incomplete" in hist)
+        check("history links the run pages", "runs/cab-core-v0.9.3-20261218-000001-1.html" in hist)
+        check("core and authored jobs are not comparison arms", "v0.9.3" not in idx)
+        check("runs page includes core and authored jobs",
+              "cab-core-v0.9.3-20261218-000001-1" in runs_txt
+              and "cab-authored-v0.9.3-20261218-000002-2" in runs_txt)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "jobs"
+        out = Path(tmp) / "site"
+        root.mkdir()
+        bs.build(root, out)
+        check("history empty state names the core run command",
+              "No core runs yet" in (out / "history.html").read_text())
+
     # category split: real task names carry category metadata in docs/tb2-meta.json
     if (REPO / "docs" / "tb2-meta.json").is_file():
         with tempfile.TemporaryDirectory() as tmp:
