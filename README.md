@@ -45,13 +45,14 @@ Two integrations are custom because the upstream packages moved ahead of Harbor 
 `agents/moca.py` (moca is not pre-integrated) and `agents/opencode_v2.py` (Harbor's
 built-in `opencode` agent drives v1: the v2 npm package is `@opencode/cli`, not
 `opencode-ai`, and v2 moved `--model` onto `run` — the subclass overrides install and
-the run command, everything else is inherited). A third is an install-path fix:
-`agents/hermes.py` subclasses Harbor's built-in `hermes` agent because its install
-command installed under the default `~/.hermes` data root while `run()` uses
-`/tmp/hermes` (a CLI invocation under that root exits "no dependency environment is
-committed") and closed with `hermes version` — not a CLI subcommand (the CLI answers
-`hermes --version`); the subclass overrides `install()` and `get_version_command()`
-only.
+the run command, everything else is inherited). A third fixes the built-in Hermes
+adapter's install and metrics on real releases: `agents/hermes.py` installs with
+`--hermes-home /tmp/hermes` (upstream installed to `~/.hermes` while `run()` uses
+`/tmp/hermes` — a CLI under that root exits "no dependency environment is committed")
+and checks `hermes --version` (not `hermes version`, not a CLI subcommand), splits the
+`opencode-go/` model alias for the custom provider (the gateway wants the bare model
+id), and reads Hermes' token totals from the session record (the v1.0.x export has no
+per-message `usage`). The agent name stays `hermes`.
 
 ## Prerequisites
 
