@@ -4,8 +4,11 @@
 Profiles
 --------
 smoke   the hello-world task, all agents (pipeline + auth check)
-subset  terminal-bench@2.0, first N_TASKS tasks (cheap iteration)
-full    terminal-bench@2.0, all tasks
+subset  terminal-bench@2.0, first N_TASKS tasks (legacy comparison)
+core    the frozen core-v1 list — docs/tb2-core-v1.txt (12 cells × 3 attempts)
+full    the frozen full-v1 list — docs/tb2-full-v1.txt (27 cells × 3 attempts)
+all     terminal-bench@2.0, all 89 tasks (screening / audits)
+audit   Harbor's oracle/nop pair over TASK_FILE
 
 Configuration is read from environment variables with defaults (see
 .env.example); results/effective-<profile>.json is written and its path is
@@ -147,7 +150,11 @@ def shard_slice(names: list[str], shard: tuple[int, int]) -> list[str]:
 # of 24 (cell, agent) pairs still split at three attempts (docs/cell-stability.json).
 # An audit runs the oracle/nop pair, which have no sampling variance worth
 # repeating; a smoke is a wiring check. Both stay at one.
-DEFAULT_ATTEMPTS = {"smoke": 1, "audit": 1, "subset": 3, "full": 3}
+DEFAULT_ATTEMPTS = {"smoke": 1, "audit": 1, "subset": 3, "core": 3, "full": 3, "all": 3}
+
+# The two frozen instruments (docs/prereg-core-v1.md, docs/prereg-full-v1.md).
+# A change to either list means a new version file, never a hand edit.
+PROFILE_TASK_LISTS = {"core": "docs/tb2-core-v1.txt", "full": "docs/tb2-full-v1.txt"}
 
 
 def build(profile: str) -> dict:
@@ -216,6 +223,8 @@ def build(profile: str) -> dict:
         if not names:
             sys.exit(f"render_config: TASK_FILE={task_file} lists no tasks")
         dataset["task_names"] = drop_defective(names, profile)
+    elif profile in PROFILE_TASK_LISTS:
+        dataset["task_names"] = drop_defective(read_task_list(PROFILE_TASK_LISTS[profile]), profile)
     elif profile == "subset":
         names = env("TASK_NAMES")
         if names:
@@ -263,6 +272,31 @@ def defective_cells() -> dict[str, str]:
     return out
 
 
+def read_task_list(rel: str) -> list[str]:
+    """Read a frozen task-list file (first token per non-comment line) and check
+    every name against docs/tb2-all.txt. A typo or a removed task fails here,
+    before a job config is written and long before any money is spent."""
+    path = REPO / rel
+    if not path.is_file():
+        sys.exit(f"render_config: missing task list {rel}")
+    names = [
+        line.split()[0]
+        for line in path.read_text().splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    if not names:
+        sys.exit(f"render_config: task list {rel} is empty")
+    known = {
+        line.split()[0]
+        for line in (REPO / "docs" / "tb2-all.txt").read_text().splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    }
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        sys.exit(f"render_config: {rel} has task(s) not in tb2-all.txt: {', '.join(unknown)}")
+    return names
+
+
 def drop_defective(names: list[str], profile: str) -> list[str]:
     """Keep agent money off cells whose own reference solution fails.
 
@@ -299,8 +333,8 @@ def main() -> None:
         out_arg = argv[i + 1]
         del argv[i : i + 2]
     profile = argv[0] if argv else "subset"
-    if profile not in ("smoke", "subset", "full", "audit"):
-        sys.exit(f"render_config: unknown profile {profile!r} (smoke|subset|full|audit)")
+    if profile not in ("smoke", "subset", "core", "full", "all", "audit"):
+        sys.exit(f"render_config: unknown profile {profile!r} (smoke|subset|core|full|all|audit)")
     cfg = build(profile)
     out = Path(out_arg) if out_arg else REPO / "results" / f"effective-{profile}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
