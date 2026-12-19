@@ -19,6 +19,7 @@ test: ## harness unit tests: moca run line + session mirror, report parsers, sit
 	python3 test/bench_moca_knobs_test.py
 	python3 test/bench_instruments_test.py
 	python3 test/compare_arms_test.py
+	python3 test/topup_cells_test.py
 	python3 test/bench_cell_stability_test.py
 	python3 test/bench_local_tasks_test.py
 	python3 test/bench_report_steps_test.py
