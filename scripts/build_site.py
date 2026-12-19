@@ -658,6 +658,197 @@ def missing_notice(missing: list[str], *, hint: str) -> str:
     )
 
 
+# --- bench scoring -------------------------------------------------------------
+
+# The bench's 100-point score, divided across the three axes the bench measures.
+# Correctness keeps the pre-registered quantity (mean of per-cell pass rates)
+# and carries half the points; speed and token efficiency share the other half
+# and are normalised against the best arm on the page (the fastest median
+# agent time = full speed points, the leanest tokens-per-solved = full token
+# points), so the index is relative to the field, not an absolute unit.
+# Cost ($/solved) is displayed but not scored: it correlates with tokens at a
+# fixed model price and not every harness reports it.
+SCORE_POINTS = {"correctness": 50.0, "speed": 25.0, "tokens": 25.0}
+
+
+def bench_scores(arms: list[dict]) -> list[dict]:
+    """Divide the 100 bench points per arm: 50 correctness + 25 speed + 25 tokens."""
+    speed_ref = min(
+        (a["stats"].get("median_agent_seconds") or 0.0 for a in arms if a["stats"].get("median_agent_seconds")),
+        default=0.0,
+    )
+    tokens_ref = min(
+        (a["stats"].get("tokens_per_solved") or 0.0 for a in arms if a["stats"].get("tokens_per_solved")),
+        default=0.0,
+    )
+    scores = []
+    for a in arms:
+        s = a["stats"]
+        c_pts = SCORE_POINTS["correctness"] * s["score"]
+        sec = s.get("median_agent_seconds") or 0.0
+        s_pts = SCORE_POINTS["speed"] * (speed_ref / sec) if sec > 0 and speed_ref > 0 else 0.0
+        tok = s.get("tokens_per_solved") or 0.0
+        t_pts = SCORE_POINTS["tokens"] * (tokens_ref / tok) if tok > 0 and tokens_ref > 0 else 0.0
+        scores.append(
+            {
+                "arm": a,
+                "correctness_pts": c_pts,
+                "speed_pts": s_pts,
+                "tokens_pts": t_pts,
+                "total": c_pts + s_pts + t_pts,
+                "speed_ref": speed_ref,
+                "tokens_ref": tokens_ref,
+            }
+        )
+    return scores
+
+
+def score_stack_svg(scores: list[dict]) -> str:
+    """Stacked horizontal bars of the 100-point split, one row per arm."""
+    width, row_h, label_w, right, top, bottom = 880, 30, 200, 96, 54, 36
+    height = top + row_h * len(scores) + bottom
+    plot_w = width - label_w - right
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+        'font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">',
+        f'<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">{esc("Bench score by arm — 100 points divided")}</text>',
+        f'<text x="8" y="40" font-size="11.5" fill="#94a3b8">{esc("correctness 50 (mean cell rate) · speed 25 (fastest median ÷ arm median) · token efficiency 25 (leanest tokens/solved ÷ arm)")}</text>',
+    ]
+    for i in range(5):
+        x = label_w + plot_w * i / 4
+        out.append(f'<line x1="{x:.1f}" y1="{top - 6}" x2="{x:.1f}" y2="{height - bottom + 4}" stroke="#223047" stroke-width="1"/>')
+        out.append(f'<text x="{x:.1f}" y="{height - 18}" font-size="10.5" fill="#94a3b8" text-anchor="middle">{i * 25}</text>')
+    segs = (
+        ("correctness_pts", "correctness", "#60a5fa"),
+        ("speed_pts", "speed", "#2dd4bf"),
+        ("tokens_pts", "token efficiency", "#c084fc"),
+    )
+    for idx, row in enumerate(scores):
+        y = top + idx * row_h
+        bar_h = max(row_h - 12, 10)
+        arm = row["arm"]
+        out.append(
+            f'<text x="{label_w - 8}" y="{y + bar_h - 1}" font-size="11.5" fill="#cbd5e1" text-anchor="end">'
+            f'{esc(arm["short"])}</text>'
+        )
+        cursor = 0.0
+        for key, _name, color in segs:
+            v = max(row[key], 0.0)
+            w = plot_w * v / 100.0
+            if w > 0:
+                out.append(
+                    f'<rect x="{label_w + plot_w * cursor / 100.0:.1f}" y="{y + 1}" width="{w:.1f}" height="{bar_h}" fill="{color}" rx="2"/>'
+                )
+            cursor += v
+        out.append(
+            f'<text x="{width - 6}" y="{y + bar_h - 1}" font-size="11" fill="#e2e8f0" text-anchor="end">'
+            f'{row["total"]:.1f} / 100</text>'
+        )
+    lx = label_w
+    for _key, name, color in segs:
+        out.append(f'<rect x="{lx}" y="{height - 14}" width="10" height="10" fill="{color}" rx="2"/>')
+        out.append(f'<text x="{lx + 14}" y="{height - 5}" font-size="10.5" fill="#94a3b8">{esc(name)}</text>')
+        lx += 34 + 6.2 * len(name)
+    out.append("</svg>")
+    return "\n".join(out)
+
+
+def task_meta() -> dict[str, dict]:
+    """Task metadata (category, difficulty) from docs/tb2-meta.json; empty if absent."""
+    path = REPO / "docs" / "tb2-meta.json"
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return {}
+    tasks = data.get("tasks")
+    return tasks if isinstance(tasks, dict) else {}
+
+
+def category_table(arms: list[dict]) -> str:
+    """Correctness split by task category — mean of per-cell rates per group."""
+    meta = task_meta()
+    if not meta:
+        return ""
+    groups: dict[str, dict[str, dict]] = {}
+    for a in arms:
+        for task, cell in a["cells"].items():
+            if not cell["scoreable"] or cell["rate"] is None:
+                continue
+            cat = (meta.get(task) or {}).get("category") or "uncategorized"
+            per_arm = groups.setdefault(cat, {})
+            bucket = per_arm.setdefault(a["label"], {"rates": [], "solved": 0, "attempts": 0})
+            bucket["rates"].append(cell["rate"])
+            bucket["solved"] += int(round(sum(cell["rates"])))
+            bucket["attempts"] += len(cell["rates"])
+    if not groups:
+        return ""
+    order = sorted(groups, key=lambda c: (-max(len(g["rates"]) for g in groups[c].values()) if groups[c] else 0, c))
+    rows = []
+    for cat in order:
+        per_arm = groups[cat]
+        cell_n = max((len(b["rates"]) for b in per_arm.values()), default=0)
+        row = [f"<strong>{esc(cat)}</strong> <span class=\"muted\">({cell_n} cell{'s' if cell_n != 1 else ''})</span>"]
+        for a in arms:
+            b = per_arm.get(a["label"])
+            if not b or not b["rates"]:
+                row.append("—")
+                continue
+            rate = sum(b["rates"]) / len(b["rates"])
+            row.append(f'{pct(rate)} <span class="muted">({b["solved"]}/{b["attempts"]})</span>')
+        rows.append(row)
+    return table(["task category"] + [f'<span style="color:{a["color"]}">{esc(a["short"])}</span>' for a in arms], rows)
+
+
+def score_section(arms: list[dict]) -> str:
+    """The scoring block: the 100-point split, its stacked chart and the category split."""
+    scores = bench_scores(arms)
+    out: list[str] = []
+    out.append(
+        '<div class="note"><strong>Bench score — 100 points divided across the measured axes:</strong> '
+        f'<strong>correctness {SCORE_POINTS["correctness"]:.0f} pts</strong> = {SCORE_POINTS["correctness"]:.0f} × the pre-registered '
+        "solve rate (mean of per-cell pass rates); "
+        f'<strong>speed {SCORE_POINTS["speed"]:.0f} pts</strong> = {SCORE_POINTS["speed"]:.0f} × (fastest median agent time ÷ arm median agent time); '
+        f'<strong>token efficiency {SCORE_POINTS["tokens"]:.0f} pts</strong> = {SCORE_POINTS["tokens"]:.0f} × (leanest tokens per solved ÷ arm tokens per solved). '
+        "Speed and token points are relative to the best arm on this page; cost ($/solved) is shown but not scored "
+        "(same model price for the arms, and not every harness reports it). The index is descriptive — the pre-registered "
+        "correctness verdict (95 % CI + exact McNemar) stays in the pairwise table.</div>"
+    )
+    rows = []
+    for row in scores:
+        a = row["arm"]
+        s = a["stats"]
+        rows.append(
+            [
+                f'<strong>{esc(a["label"])}</strong>',
+                f'{row["correctness_pts"]:.1f} / {SCORE_POINTS["correctness"]:.0f} <span class="muted">({pct(s["score"])})</span>',
+                f'{row["speed_pts"]:.1f} / {SCORE_POINTS["speed"]:.0f} <span class="muted">({fmt_min(s["median_agent_seconds"])})</span>',
+                f'{row["tokens_pts"]:.1f} / {SCORE_POINTS["tokens"]:.0f} <span class="muted">({fmt_tok(s["tokens_per_solved"])} / solved)</span>',
+                f'<strong>{row["total"]:.1f}</strong>',
+                fmt_money(s["cost_per_solved"]),
+            ]
+        )
+    out.append(
+        table(
+            ["arm", "correctness (50 pts)", "speed (25 pts)", "token efficiency (25 pts)", "bench score (/100)", "$ / solved"],
+            rows,
+            num_cols={1, 2, 3, 4, 5},
+        )
+    )
+    out.append('<div class="chart">' + score_stack_svg(scores) + "</div>")
+    cat = category_table(arms)
+    if cat:
+        out.append("<h2>Scoring by task category</h2>")
+        out.append(
+            '<div class="sub">Correctness split by the category recorded in each task\'s <code>task.toml</code> '
+            "(<code>docs/tb2-meta.json</code>): mean of the per-cell pass rates in the group, with solved/scored attempts. "
+            "Small groups are noisy — read them as a map of where the arms differ, not as verdicts.</div>"
+        )
+        out.append(cat)
+    return "\n".join(out)
+
+
 # --- pages --------------------------------------------------------------------
 
 def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
@@ -723,6 +914,9 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     body.append("<h2>Arms</h2>")
     body.append(arm_table(arms, baseline))
     body.append(missing_notice(missing, hint="AGENTS=hermes TASK_FILE=docs/tb2-comparison-27.txt ./scripts/bench.sh run subset"))
+
+    body.append("<h2>Scoring</h2>")
+    body.append(score_section(arms))
 
     body.append("<h2>Charts</h2>")
     score_rows = [
@@ -828,6 +1022,8 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
         )
     )
     cells_n = max((a["stats"]["cells"] for a in pools), default=0)
+    body.append("<h2>Scoring</h2>")
+    body.append(score_section(pools))
     body.append("<h2>Charts</h2>")
     body.append(
         '<div class="chart">'

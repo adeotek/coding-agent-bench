@@ -130,6 +130,14 @@ def main() -> int:
           task_side_name is None or "66.7 %" in index)
     check("ollama job is absent from the summary", "moca-ollama" not in index and "qwen4" not in index)
     check("hermes is named as not measured", "Hermes" in index and "not yet measured" in index)
+    # bench score = 50 x cell-rate + 25 x fastest/arm median + 25 x leanest/arm tokens-per-solved.
+    # moca 66.7 % correctness (33.3 pts) + 25 speed (both 60 s) + 25 tokens (1650 vs 3300) = 83.3
+    # pi 33.3 % (16.7 pts) + 25 speed + 12.5 tokens = 54.2
+    check("scoring section is on the summary", "Bench score — 100 points divided" in index)
+    check("moca bench score is 50/25/25 of its components", "<strong>83.3</strong>" in index, "")
+    check("pi bench score is 50/25/25 of its components", "<strong>54.2</strong>" in index, "")
+    check("overall page carries the scoring section", "Bench score — 100 points divided" in overall)
+    check("overall page has the stacked score chart", "Bench score by arm — 100 points divided" in overall)
     check("overall page exists and pools the agents", "Overall comparison" in overall and "Pi" in overall)
     check("runs page lists the runs and links pages",
           "cab-subset-moca-off-20261217-000001-1" in runs and "runs/cab-subset-moca-off-20261217-000001-1.html" in runs)
@@ -150,6 +158,21 @@ def main() -> int:
         bs.build(root, out)
         second = (out / "index.html").read_bytes()
     check("output is deterministic", first == second)
+
+    # category split: real task names carry category metadata in docs/tb2-meta.json
+    if (REPO / "docs" / "tb2-meta.json").is_file():
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "jobs"
+            out = Path(tmp) / "site"
+            root.mkdir()
+            make_job(root, "cab-subset-moca-off-20261217-000010-a", agent="moca", version="v0.9.2",
+                     model="opencode-go/deepseek-v4.1-flash", tasks=["fix-git", "dna-insert"],
+                     trials=[("fix-git", 1.0), ("fix-git", 1.0), ("dna-insert", 0.0), ("dna-insert", 0.0)])
+            bs.build(root, out)
+            cat_index = (out / "index.html").read_text()
+        check("category table splits correctness by task category",
+              "Scoring by task category" in cat_index
+              and "software-engineering" in cat_index and "scientific-computing" in cat_index)
 
     print()
     if FAILS:
