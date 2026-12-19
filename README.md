@@ -16,6 +16,7 @@ Harbor runs every trial in a Docker container: it installs the agent CLI *inside
 ```
 agents/moca.py          Harbor integration (BaseInstalledAgent) for moca
 agents/opencode_v2.py   Harbor integration for OpenCode v2 (@opencode/cli)
+agents/hermes.py        Harbor Hermes adapter subclass (fixes its `hermes version` install check)
 scripts/bench.sh        main entry point (setup | doctor | probe | dry-run | run | view | prune)
 scripts/render_config.py renders the effective Harbor JobConfig JSON per profile
 scripts/bench_report.py re-derives the report tables from results/jobs (runs|summary|matrix|steps|compare|json)
@@ -30,6 +31,7 @@ docs/tb2-measurable.txt      the 78 cells whose oracle passes here (derived; mak
 docs/tb2-watch.txt           the 11 cells that are not healthy (derived; make runlist)
 docs/tb2-subset-24.txt       the comparison set: the fixed 12 + 12 cells moca cannot pass cheaply
 docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 round (subset-24 + 4 never-run cells)
+docs/tb2-meta.json           task category + difficulty per cell (from each task's task.toml; powers the site's per-category score split)
 docs/task-side.json          cells with a demonstrated verifier defect — excluded from every score
 docs/task-repairs.json       evidence for the repaired cells under tasks/repairs
 docs/bench-2026-12-17-codemode-comparison.md  the five-arm round write-up (2026-12-17)
@@ -43,7 +45,14 @@ Two integrations are custom because the upstream packages moved ahead of Harbor 
 `agents/moca.py` (moca is not pre-integrated) and `agents/opencode_v2.py` (Harbor's
 built-in `opencode` agent drives v1: the v2 npm package is `@opencode/cli`, not
 `opencode-ai`, and v2 moved `--model` onto `run` — the subclass overrides install and
-the run command, everything else is inherited).
+the run command, everything else is inherited). A third fixes the built-in Hermes
+adapter's install and metrics on real releases: `agents/hermes.py` installs with
+`--hermes-home /tmp/hermes` (upstream installed to `~/.hermes` while `run()` uses
+`/tmp/hermes` — a CLI under that root exits "no dependency environment is committed")
+and checks `hermes --version` (not `hermes version`, not a CLI subcommand), splits the
+`opencode-go/` model alias for the custom provider (the gateway wants the bare model
+id), and reads Hermes' token totals from the session record (the v1.0.x export has no
+per-message `usage`). The agent name stays `hermes`.
 
 ## Prerequisites
 
@@ -64,7 +73,7 @@ How credentials reach the containers:
 
 - **moca** — the adapter writes a minimal `~/.config/moca/config.jsonc` that references the key as `env:OPENCODE_API_KEY` (the key is never written to disk). The value is delivered in Harbor's agent phase via `--ae OPENCODE_API_KEY=…`, which `bench.sh` adds automatically.
 - **OpenCode / Pi** — same mechanism, same variable: the provider-dependent agents get the credential for the model selected with `-m`.
-- **Hermes** — Harbor's built-in `hermes` adapter resolves the key from `OPENCODE_API_KEY` (`model_api_key_name`) and writes it into the container as `OPENAI_API_KEY` for the custom provider profile it points at `https://opencode.ai/zen/go/v1` (OpenAI chat-completions format). Hermes detects the opencode.ai host and sends the `x-opencode-session` header the go tier requires.
+- **Hermes** — the Hermes arm is a thin subclass of Harbor's built-in `hermes` adapter (`agents/hermes.py`). The adapter resolves the key from `OPENCODE_API_KEY` (`model_api_key_name`) and writes it into the container as `OPENAI_API_KEY` for the custom provider profile it points at `https://opencode.ai/zen/go/v1` (OpenAI chat-completions format). Hermes detects the opencode.ai host and sends the `x-opencode-session` header the go tier requires.
 
 One name, deliberately: `OPENCODE_API_KEY` is moca's own built-in default for the `opencode-go` provider, so all four agents read the same variable. The old `OPENCODE_GO_KEY` name is still accepted by `bench.sh` with a deprecation warning (rename it in `.env`).
 
@@ -127,7 +136,7 @@ make net-view       # same viewer bound to 0.0.0.0 (network access — mind your
 
 `make site` (also run automatically at the end of every `bench.sh run`) writes the site:
 
-- `site/index.html` — the **summary**: moca vs OpenCode, Pi and Hermes on each agent's latest release, with a table, a solve-rate chart and a tokens/solved chart, plus a pairwise table vs moca (paired per task: Δ score + task-bootstrap CI + exact McNemar) and a card for any arm not yet measured;
+- `site/index.html` — the **summary**: moca vs OpenCode, Pi and Hermes on each agent's latest release, with a table, a **bench score** (100 points divided across the axes: correctness 50, speed 25, token efficiency 25 — see [Scoring](#scoring-on-the-site)), a per-task-category correctness split, a solve-rate chart and a tokens/solved chart, plus a pairwise table vs moca (paired per task: Δ score + task-bootstrap CI + exact McNemar) and a card for any arm not yet measured;
 - `site/overall.html` — the **overall comparison** compiled from every comparison run in `results/jobs` (all versions pooled per agent), same tables and charts;
 - `site/runs.html` + `site/runs/<job>.html` — every run with its own summary, per-task table and two charts;
 - `site/` is committed; the job store is not, so the pages are the published record. Pushing to `main` deploys `site/` to GitHub Pages via `.github/workflows/pages.yml` — the live site is <https://adeotek.github.io/coding-agent-bench/>.
@@ -148,7 +157,7 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 | `JOB_LABEL` | — | optional slug inserted into the job name (`cab-<profile>-<label>-<stamp>-<pid>`) so single-agent arms are distinguishable in the store |
 | `OPENCODE_VERSION` | `2.5.1` | pinned OpenCode release (npm `@opencode/cli`) |
 | `PI_VERSION` | `1.10.0` | pinned Pi release (npm `@earendil-works/pi-coding-agent`) |
-| `HERMES_VERSION` | `v1.0.7` | pinned Hermes Agent release (installed by Harbor's adapter from `NousResearch/hermes-agent` at that tag) |
+| `HERMES_VERSION` | `v1.0.7` | pinned Hermes Agent release (installed by the `agents/hermes.py` adapter from `NousResearch/hermes-agent` at that tag) |
 | `HERMES_BASE_URL` | `https://opencode.ai/zen/go/v1` | the gateway the Hermes arm is pointed at (Hermes has no built-in `opencode-go` route) |
 | `N_TASKS` | `20` | subset size |
 | `TASK_NAMES` | — | comma-separated task names (overrides `N_TASKS`) |
@@ -297,6 +306,24 @@ LOCAL_TASKS=tasks/authored/csv-normalizer ./scripts/audit-local.sh
 
 The benchmark's report artifact is the static site in [`site/`](site/index.html), published at [adeotek.github.io/coding-agent-bench](https://adeotek.github.io/coding-agent-bench/) — regenerated by `scripts/build_site.py` (automatically at the end of every `bench.sh run`, or `make site`) and deployed to GitHub Pages from `main`. Every number in it is re-derived from `results/jobs/`; never hand-edit `site/`.
 
+### Scoring on the site
+
+Two things sit side by side on the pages, and they answer different questions:
+
+- **Correctness (the pre-registered score)** — the mean of the per-cell pass rates over the
+  scoreable cells (cells in `docs/task-side.json` are excluded, a trial with no verdict leaves its
+  cell's denominator), with a 95 % task-bootstrap CI. This is the number the pairwise table tests
+  (Δ + CI + exact McNemar on majority flips) — the statistical claim lives there.
+- **Bench score, 100 points divided** — one descriptive index per arm:
+  **correctness 50 pts** = 50 × the solve rate; **speed 25 pts** = 25 × (fastest median agent
+  time ÷ arm median agent time); **token efficiency 25 pts** = 25 × (leanest tokens per solved ÷
+  arm tokens per solved). Speed and token points are relative to the best arm on the page; cost
+  ($/solved) is shown but not scored (same model price, and OpenCode does not report cost). A
+  stacked chart breaks the total into its three parts.
+- **Scoring by task category** — correctness split by the `category` in each task's `task.toml`
+  (vendored in `docs/tb2-meta.json`), as the mean of the per-cell rates in the group. Small groups
+  are noisy; it maps where the arms differ, it is not a verdict.
+
 Update procedure (same commit as the run):
 
 ```bash
@@ -382,7 +409,7 @@ Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.2 · OpenCode
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).
 - The current round is **2026-12-17**: moca v0.9.2 (codemode off/on), Pi 1.10.0 and OpenCode 2.5.1 on `opencode-go/deepseek-v4.1-flash`, 27 cells × 3 attempts; written up in [`docs/bench-2026-12-17-codemode-comparison.md`](docs/bench-2026-12-17-codemode-comparison.md) and summarised on the site. The local Ollama arm of that round is archived and excluded from the site.
-- Hermes Agent has an arm in the renderer (`AGENTS=hermes`), pinned to `v1.0.7`; no Hermes run exists in the store yet, so the site carries it as "not yet measured".
+- **Hermes Agent v1.0.7** joined the same 27-cell set on 2026-12-19 ([`docs/bench-2026-12-19-hermes-arm.md`](docs/bench-2026-12-19-hermes-arm.md)): 65/75 scoreable trials = **86.7 %** (95 % CI 73.3–97.3), 0 exceptions, 408 k tokens / solved. Not pre-registered (an extension of the 2026-12-17 round); all arms remain within noise of each other (every pairwise CI includes 0), and the site's Summary, Overall and Runs list the arm.
 - Earlier rounds (2026-10-11 … 2026-11-21: the Claude Code era, the 12-task subset, screening and truncation studies) are in [`archive/`](archive/README.md) — superseded, kept for provenance.
 
 ## References

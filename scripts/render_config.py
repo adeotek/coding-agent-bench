@@ -88,15 +88,19 @@ def agents(profile: str) -> list[dict]:
             "hermes",
             {
                 # Harbor 0.25.0 ships the Hermes adapter; it installs
-                # NousResearch/hermes-agent at the pinned tag. Hermes has no
-                # built-in route for the `opencode-go` provider, so it is
-                # pointed at the gateway explicitly: base_url + an explicit
-                # API format makes the adapter write a custom provider profile
-                # (api_mode chat_completions, key read from OPENCODE_API_KEY and
+                # NousResearch/hermes-agent at the pinned tag. Two deviations:
+                # (1) the subclass fixes the install command's closing
+                # `hermes version` check, which is not a CLI subcommand on any
+                # release (the CLI answers `hermes --version`) and failed every
+                # setup with exit 2; (2) Hermes has no built-in route for the
+                # `opencode-go` provider, so it is pointed at the gateway
+                # explicitly: base_url + an explicit API format makes the
+                # adapter write a custom provider profile (api_mode
+                # chat_completions, key read from OPENCODE_API_KEY and
                 # injected as OPENAI_API_KEY). Hermes detects the opencode.ai
                 # host and sends the x-opencode-session header the go tier
                 # requires.
-                "name": "hermes",
+                "import_path": "agents.hermes:Hermes",
                 "model_name": zen,
                 "base_url": env("HERMES_BASE_URL", "https://opencode.ai/zen/go/v1"),
                 "model_api_key_name": "OPENCODE_API_KEY",

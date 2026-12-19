@@ -53,7 +53,10 @@ def moca_kwargs(cfg: dict) -> dict:
 
 
 def hermes(cfg: dict) -> dict:
-    return next(a for a in cfg["agents"] if a.get("name") == "hermes")
+    return next(
+        a for a in cfg["agents"]
+        if a.get("name") == "hermes" or a.get("import_path") == "agents.hermes:Hermes"
+    )
 
 
 def main() -> int:
@@ -71,9 +74,12 @@ def main() -> int:
     cfg, _ = build_with(TASK_NAMES="fix-git")
     names = [a.get("name") or a.get("import_path") for a in cfg["agents"]]
     check("four arms: moca, opencode, pi, hermes", len(names) == 4 and
-          any(a.get("name") == "hermes" for a in cfg["agents"]) and
+          any(a.get("name") == "hermes" or a.get("import_path") == "agents.hermes:Hermes"
+              for a in cfg["agents"]) and
           not any(a.get("name") == "claude-code" for a in cfg["agents"]), str(names))
     h = hermes(cfg)
+    check("hermes is the custom adapter with the install-line fix",
+          h.get("import_path") == "agents.hermes:Hermes", str(h))
     check("hermes shares ZEN_MODEL", h.get("model_name") == "opencode-go/deepseek-v4.1-flash", str(h))
     check("hermes base_url is the zen go gateway",
           h.get("base_url") == "https://opencode.ai/zen/go/v1", str(h))

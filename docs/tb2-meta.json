@@ -1,0 +1,361 @@
+{
+  "_source": "derived from the Harbor task cache (task.toml [metadata] category/difficulty) \u2014 used by scripts/build_site.py for the per-category correctness split",
+  "tasks": {
+    "adaptive-rejection-sampler": {
+      "category": "scientific-computing",
+      "difficulty": "medium"
+    },
+    "bn-fit-modify": {
+      "category": "scientific-computing",
+      "difficulty": "hard"
+    },
+    "break-filter-js-from-html": {
+      "category": "security",
+      "difficulty": "medium"
+    },
+    "build-cython-ext": {
+      "category": "debugging",
+      "difficulty": "medium"
+    },
+    "build-pmars": {
+      "category": "software-engineering",
+      "difficulty": "medium"
+    },
+    "build-pov-ray": {
+      "category": "software-engineering",
+      "difficulty": "medium"
+    },
+    "caffe-cifar-10": {
+      "category": "machine-learning",
+      "difficulty": "medium"
+    },
+    "cancel-async-tasks": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "chess-best-move": {
+      "category": "games",
+      "difficulty": "medium"
+    },
+    "circuit-fibsqrt": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "cobol-modernization": {
+      "category": "software-engineering",
+      "difficulty": "easy"
+    },
+    "code-from-image": {
+      "category": "software-engineering",
+      "difficulty": "medium"
+    },
+    "compile-compcert": {
+      "category": "system-administration",
+      "difficulty": "medium"
+    },
+    "configure-git-webserver": {
+      "category": "system-administration",
+      "difficulty": "hard"
+    },
+    "constraints-scheduling": {
+      "category": "personal-assistant",
+      "difficulty": "medium"
+    },
+    "count-dataset-tokens": {
+      "category": "model-training",
+      "difficulty": "medium"
+    },
+    "crack-7z-hash": {
+      "category": "security",
+      "difficulty": "medium"
+    },
+    "custom-memory-heap-crash": {
+      "category": "debugging",
+      "difficulty": "medium"
+    },
+    "db-wal-recovery": {
+      "category": "file-operations",
+      "difficulty": "medium"
+    },
+    "distribution-search": {
+      "category": "machine-learning",
+      "difficulty": "medium"
+    },
+    "dna-assembly": {
+      "category": "scientific-computing",
+      "difficulty": "hard"
+    },
+    "dna-insert": {
+      "category": "scientific-computing",
+      "difficulty": "medium"
+    },
+    "extract-elf": {
+      "category": "file-operations",
+      "difficulty": "medium"
+    },
+    "extract-moves-from-video": {
+      "category": "file-operations",
+      "difficulty": "hard"
+    },
+    "feal-differential-cryptanalysis": {
+      "category": "mathematics",
+      "difficulty": "hard"
+    },
+    "feal-linear-cryptanalysis": {
+      "category": "mathematics",
+      "difficulty": "hard"
+    },
+    "filter-js-from-html": {
+      "category": "security",
+      "difficulty": "medium"
+    },
+    "financial-document-processor": {
+      "category": "data-processing",
+      "difficulty": "medium"
+    },
+    "fix-code-vulnerability": {
+      "category": "security",
+      "difficulty": "hard"
+    },
+    "fix-git": {
+      "category": "software-engineering",
+      "difficulty": "easy"
+    },
+    "fix-ocaml-gc": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "gcode-to-text": {
+      "category": "file-operations",
+      "difficulty": "medium"
+    },
+    "git-leak-recovery": {
+      "category": "software-engineering",
+      "difficulty": "medium"
+    },
+    "git-multibranch": {
+      "category": "system-administration",
+      "difficulty": "medium"
+    },
+    "gpt2-codegolf": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "headless-terminal": {
+      "category": "software-engineering",
+      "difficulty": "medium"
+    },
+    "hf-model-inference": {
+      "category": "data-science",
+      "difficulty": "medium"
+    },
+    "install-windows-3.11": {
+      "category": "system-administration",
+      "difficulty": "hard"
+    },
+    "kv-store-grpc": {
+      "category": "software-engineering",
+      "difficulty": "medium"
+    },
+    "large-scale-text-editing": {
+      "category": "file-operations",
+      "difficulty": "medium"
+    },
+    "largest-eigenval": {
+      "category": "mathematics",
+      "difficulty": "medium"
+    },
+    "llm-inference-batching-scheduler": {
+      "category": "machine-learning",
+      "difficulty": "hard"
+    },
+    "log-summary-date-ranges": {
+      "category": "data-processing",
+      "difficulty": "medium"
+    },
+    "mailman": {
+      "category": "system-administration",
+      "difficulty": "medium"
+    },
+    "make-doom-for-mips": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "make-mips-interpreter": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "mcmc-sampling-stan": {
+      "category": "data-science",
+      "difficulty": "hard"
+    },
+    "merge-diff-arc-agi-task": {
+      "category": "debugging",
+      "difficulty": "medium"
+    },
+    "model-extraction-relu-logits": {
+      "category": "mathematics",
+      "difficulty": "hard"
+    },
+    "modernize-scientific-stack": {
+      "category": "scientific-computing",
+      "difficulty": "medium"
+    },
+    "mteb-leaderboard": {
+      "category": "data-science",
+      "difficulty": "medium"
+    },
+    "mteb-retrieve": {
+      "category": "data-science",
+      "difficulty": "medium"
+    },
+    "multi-source-data-merger": {
+      "category": "data-processing",
+      "difficulty": "medium"
+    },
+    "nginx-request-logging": {
+      "category": "system-administration",
+      "difficulty": "medium"
+    },
+    "openssl-selfsigned-cert": {
+      "category": "security",
+      "difficulty": "medium"
+    },
+    "overfull-hbox": {
+      "category": "debugging",
+      "difficulty": "easy"
+    },
+    "password-recovery": {
+      "category": "security",
+      "difficulty": "hard"
+    },
+    "path-tracing": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "path-tracing-reverse": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "polyglot-c-py": {
+      "category": "software-engineering",
+      "difficulty": "medium"
+    },
+    "polyglot-rust-c": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "portfolio-optimization": {
+      "category": "optimization",
+      "difficulty": "medium"
+    },
+    "protein-assembly": {
+      "category": "scientific-computing",
+      "difficulty": "hard"
+    },
+    "prove-plus-comm": {
+      "category": "software-engineering",
+      "difficulty": "easy"
+    },
+    "pypi-server": {
+      "category": "software-engineering",
+      "difficulty": "medium"
+    },
+    "pytorch-model-cli": {
+      "category": "model-training",
+      "difficulty": "medium"
+    },
+    "pytorch-model-recovery": {
+      "category": "model-training",
+      "difficulty": "medium"
+    },
+    "qemu-alpine-ssh": {
+      "category": "system-administration",
+      "difficulty": "medium"
+    },
+    "qemu-startup": {
+      "category": "system-administration",
+      "difficulty": "medium"
+    },
+    "query-optimize": {
+      "category": "data-science",
+      "difficulty": "medium"
+    },
+    "raman-fitting": {
+      "category": "scientific-computing",
+      "difficulty": "medium"
+    },
+    "regex-chess": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "regex-log": {
+      "category": "data-processing",
+      "difficulty": "medium"
+    },
+    "reshard-c4-data": {
+      "category": "data-science",
+      "difficulty": "medium"
+    },
+    "rstan-to-pystan": {
+      "category": "data-science",
+      "difficulty": "medium"
+    },
+    "sam-cell-seg": {
+      "category": "data-science",
+      "difficulty": "hard"
+    },
+    "sanitize-git-repo": {
+      "category": "security",
+      "difficulty": "medium"
+    },
+    "schemelike-metacircular-eval": {
+      "category": "software-engineering",
+      "difficulty": "medium"
+    },
+    "sparql-university": {
+      "category": "data-querying",
+      "difficulty": "hard"
+    },
+    "sqlite-db-truncate": {
+      "category": "debugging",
+      "difficulty": "medium"
+    },
+    "sqlite-with-gcov": {
+      "category": "system-administration",
+      "difficulty": "medium"
+    },
+    "torch-pipeline-parallelism": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "torch-tensor-parallelism": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    },
+    "train-fasttext": {
+      "category": "model-training",
+      "difficulty": "hard"
+    },
+    "tune-mjcf": {
+      "category": "scientific-computing",
+      "difficulty": "medium"
+    },
+    "video-processing": {
+      "category": "video-processing",
+      "difficulty": "hard"
+    },
+    "vulnerable-secret": {
+      "category": "security",
+      "difficulty": "medium"
+    },
+    "winning-avg-corewars": {
+      "category": "software-engineering",
+      "difficulty": "medium"
+    },
+    "write-compressor": {
+      "category": "software-engineering",
+      "difficulty": "hard"
+    }
+  }
+}

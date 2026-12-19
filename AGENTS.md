@@ -57,7 +57,25 @@ make -n <target>             # show what a target would run, without running it
   - *metrics*: `populate_context_post_run` sums `usage.{input,output,cacheRead,cacheWrite}` and `cost` from the session → `n_input_tokens` (incl. cache), `n_output_tokens`, `n_cache_tokens`, `cost_usd`. If moca's session schema changes, update this parser and re-verify `agent_result` in a smoke run.
   - *exit 3*: `NonZeroAgentExitCodeError` = moca's step-budget wrap-up (or stuck loop) — incomplete, but score the verifier reward anyway; completed-enough work can still pass.
 - **`agents/opencode_v2.py`** — OpenCode v2 needs a custom integration because Harbor 0.25.0's built-in `opencode` agent still drives v1 (installs `opencode-ai`; hardcodes `--dangerously-skip-permissions` and a global `--model`). The subclass overrides only `install()` (npm `@opencode/cli`, explicit idempotent `postinstall.mjs` run — npm ≥ 12 blocks install scripts by default) and `run()` (`opencode run --standalone --format=json --thinking --auto --model=… --`), passing the version via `kwargs.version`. Everything else — JSON-event trajectory/metrics parsing, config/skills registration, credential plumbing via `OPENCODE_API_KEY` — is inherited and was verified against a real v2.0.30 run (v2's `step_finish.token`/`cost` shape is unchanged; keep it that way or fix the inherited parser's assumptions in a subclass override).
-- **`scripts/render_config.py`** — single source of the effective JobConfig. Invariants: moca/OpenCode/Pi/Hermes share `ZEN_MODEL`; dataset pinned to `terminal-bench` `2.0`; profiles `smoke | subset | full`; custom agents via `import_path` (moca, opencode v2), pre-integrated agents via `name` (pi, hermes). The Hermes arm is Harbor's built-in `hermes` adapter: because Harbor's Hermes adapter has no built-in `opencode-go` route it carries `base_url` (`HERMES_BASE_URL`, default `https://opencode.ai/zen/go/v1`), `model_api_key_name: OPENCODE_API_KEY` and `model_api_format: openai_chat_completions` — which makes the adapter write a custom provider profile (key injected as `OPENAI_API_KEY`, `api_mode: chat_completions`) and select `--provider custom:runtime`. Defaults: `ZEN_MODEL=opencode-go/deepseek-v4.1-flash`, `MOCA_VERSION=v0.9.2`, `MOCA_MAX_STEPS=250`, `MOCA_MODE=yolo`, `MOCA_CODEMODE=off`, `OPENCODE_VERSION=2.5.1`, `PI_VERSION=1.10.0`, `HERMES_VERSION=v1.0.7`, `HERMES_BASE_URL=https://opencode.ai/zen/go/v1`, `N_TASKS=20`, `N_CONCURRENT=2`, `N_ATTEMPTS=3` for `subset`/`full` and 1 for `smoke`/`audit` (a per-cell verdict needs ≥3 attempts; a comparison run forced to 1 prints a warning). Knobs are env vars — add README's table row when adding one.
+- **`agents/hermes.py`** — Harbor 0.25.0's built-in `hermes` adapter cannot run a real
+  release as shipped; the subclass fixes three things and inherits the rest:
+  (1) `install()` runs `install.sh` with the default data root (`~/.hermes`) while `run()`
+  exports `HERMES_HOME=/tmp/hermes`, and closes with `hermes version` — not a CLI subcommand
+  (the CLI answers `hermes --version`; removed upstream), so setup failed with exit 2; the
+  subclass installs with `--hermes-home /tmp/hermes` and checks `hermes --version`;
+  (2) `_parse_model_name_for_connection()` splits the bench's `opencode-go/` alias that
+  LiteLLM cannot resolve — the custom provider at `base_url` wants the bare model id (the
+  gateway answered 400 to the full string), while `to_agent_info()` keeps the configured
+  alias in `agent_info.model_info.name` like the other arms;
+  (3) `populate_context_post_run()` reads the token totals from the session record — the
+  v1.0.x export has no per-message `usage`, so upstream reported 0 tokens; `n_input_tokens`
+  = input + cache_read + cache_write (moca's convention), `n_cache_tokens` = cache_read,
+  and the trajectory `final_metrics` are patched to match. Inherited and verified by a real
+  v1.0.7 smoke run: credential resolution (`base_url`, `model_api_key_name: OPENCODE_API_KEY`
+  → `OPENAI_API_KEY`, `model_api_format: openai_chat_completions`), the run line (`hermes
+  --yolo chat -q … -Q --provider custom:runtime`), session export and ATIF conversion. The
+  agent name stays `hermes` (upstream's), so the site/report grouping is unchanged.
+- **`scripts/render_config.py`** — single source of the effective JobConfig. Invariants: moca/OpenCode/Pi/Hermes share `ZEN_MODEL`; dataset pinned to `terminal-bench` `2.0`; profiles `smoke | subset | full`; custom agents via `import_path` (moca, opencode v2, hermes), pre-integrated agents via `name` (pi). The Hermes arm is the `agents/hermes.py` subclass of Harbor's built-in `hermes` adapter (the subclass fixes the adapter's dead `hermes version` install check): because Harbor's Hermes adapter has no built-in `opencode-go` route it carries `base_url` (`HERMES_BASE_URL`, default `https://opencode.ai/zen/go/v1`), `model_api_key_name: OPENCODE_API_KEY` and `model_api_format: openai_chat_completions` — which makes the adapter write a custom provider profile (key injected as `OPENAI_API_KEY`, `api_mode: chat_completions`) and select `--provider custom:runtime`. Defaults: `ZEN_MODEL=opencode-go/deepseek-v4.1-flash`, `MOCA_VERSION=v0.9.2`, `MOCA_MAX_STEPS=250`, `MOCA_MODE=yolo`, `MOCA_CODEMODE=off`, `OPENCODE_VERSION=2.5.1`, `PI_VERSION=1.10.0`, `HERMES_VERSION=v1.0.7`, `HERMES_BASE_URL=https://opencode.ai/zen/go/v1`, `N_TASKS=20`, `N_CONCURRENT=2`, `N_ATTEMPTS=3` for `subset`/`full` and 1 for `smoke`/`audit` (a per-cell verdict needs ≥3 attempts; a comparison run forced to 1 prints a warning). Knobs are env vars — add README's table row when adding one.
 - **`scripts/bench.sh`** — orchestration layer: loads `.env`, assembles the `--ae` arguments, exports `PYTHONPATH`, renders, runs Harbor. `run` renders to a per-run config file (`results/effective-<profile>-<timestamp>-<pid>.json`, with the canonical `effective-<profile>.json` refreshed for inspection) and passes a matching unique `--job-name` (`cab-<profile>[-s<k>of<n>][-<JOB_LABEL>]-<timestamp>-<pid>`) — Harbor names job directories by second, so concurrent legs would otherwise collide; `dry-run`/`render` keep the canonical path. `JOB_LABEL` is the readable arm slug for single-agent comparison jobs (rendered into the manifest knobs too). After a run it regenerates the site (`scripts/build_site.py`, best-effort, never fatal, never commits). Keep `make` targets thin wrappers around it; logic belongs here.
 - **`scripts/runlist.sh` + `docs/tb2-measurable.txt` / `docs/tb2-watch.txt`** — the run lists are
   **derived** from the audit job store (never hand-edited): measurable = oracle-green cells here,
@@ -110,7 +128,11 @@ make -n <target>             # show what a target would run, without running it
   12-task set is saturated and cannot show a release improving anything.
 - **`scripts/build_site.py` + `site/` + `.github/workflows/pages.yml`** — the report artifact. `make site`
   (and every `bench.sh run`) rewrites `site/` from `results/jobs/`: `index.html` (summary: latest release
-  of each agent, arms table, solve-rate and tokens/solved charts, pairwise-vs-moca table), `overall.html`
+  of each agent, arms table, **bench score** = 100 points divided into correctness 50 (50 × mean cell
+  rate) + speed 25 (25 × fastest median ÷ arm median) + token efficiency 25 (25 × leanest tokens/solved ÷
+  arm tokens/solved) with a stacked chart and a per-category correctness split from `docs/tb2-meta.json`
+  — descriptive, the correctness verdict stays the pairwise CI + McNemar; plus solve-rate/tokens charts and
+  pairwise-vs-moca table), `overall.html`
   (all comparison runs pooled per agent), `runs.html` and `runs/<job>.html` (per-run summary, per-task
   table, charts). Rules the builder enforces: task-side cells excluded, no-verdict trials leave the
   denominator, ollama-model jobs, local-dataset jobs and oracle/nop audits are never shown, Hermes is
