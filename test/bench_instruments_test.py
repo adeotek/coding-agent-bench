@@ -127,6 +127,46 @@ def main() -> int:
     check("TASK_FILE overrides a profile's frozen list",
           exc is None and cfg is not None and cfg["datasets"][0].get("task_names") == core_names, str(exc))
 
+    authored_names = task_names(REPO / "docs" / "authored-v1.txt")
+    check("authored-v1 list has the six Go/.NET cells",
+          len(authored_names) == 6
+          and {"goos-suffix-trap", "lockfile-single-writer", "casefold-relative-path",
+               "dotnet-pack-staticwebassets", "dotnet-culture-invariant-report",
+               "dotnet-stale-test-gate"} == set(authored_names),
+          str(authored_names))
+    check("authored-v1 cells exist as local task dirs",
+          all((REPO / "tasks" / "authored" / n / "task.toml").is_file() for n in authored_names))
+    cfg, _, exc = build_with("authored")
+    check("authored profile renders", exc is None and cfg is not None, str(exc))
+    if cfg:
+        ds = cfg["datasets"][0]
+        check("authored job is cab-authored-…", cfg["job_name"].startswith("cab-authored-"), cfg["job_name"])
+        check("authored renders the frozen 6 cells", ds.get("task_names") == authored_names, str(ds))
+        check("authored dataset path ends tasks/authored",
+              str(ds.get("path", "")).replace("\\", "/").rstrip("/").endswith("tasks/authored"), str(ds))
+        check("authored dataset has no registry name/version",
+              "name" not in ds and "version" not in ds, str(ds))
+        check("authored attempts default to 3", cfg["n_attempts"] == 3, str(cfg["n_attempts"]))
+
+    cfg, _, exc = build_with("authored", LOCAL_TASKS="tasks/repairs")
+    check("LOCAL_TASKS overrides the authored profile path",
+          exc is None and cfg is not None
+          and str(cfg["datasets"][0].get("path", "")).replace("\\", "/").rstrip("/").endswith("tasks/repairs")
+          and "task_names" not in cfg["datasets"][0], str(exc or (cfg or {}).get("datasets")))
+
+    mk = (REPO / "Makefile").read_text()
+    try:
+        rc.read_authored_list("docs/tb2-core-v1.txt")
+        msg = None
+    except SystemExit as exc2:
+        msg = str(exc2)
+    check("authored list check rejects names missing from tasks/authored",
+          msg is not None and "missing from tasks/authored" in msg, str(msg))
+    check("Makefile has authored target", "authored: ## run the authored-v1" in mk and "run authored" in mk)
+    check("Makefile has release target running core then authored",
+          "release: ## run core-v1 + authored-v1" in mk
+          and "run core && ./scripts/bench.sh run authored" in mk)
+
     msg = main_exits(["bogus"])
     check("unknown profile exits with the profile list",
           msg is not None and "unknown profile" in msg and "core|full|all" in msg, str(msg))

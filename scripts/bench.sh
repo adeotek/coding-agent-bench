@@ -6,7 +6,7 @@
 #   ./scripts/bench.sh doctor [--probe]   check binaries, adapter, credentials
 #   ./scripts/bench.sh probe              live 1-token credential probes
 #   ./scripts/bench.sh dry-run [profile]  validate the rendered job config
-#   ./scripts/bench.sh run <profile> [args...]   smoke | subset | core | full | all | audit
+#   ./scripts/bench.sh run <profile> [args...]   smoke | subset | core | full | all | authored | audit
 #   ./scripts/bench.sh render [profile]   write results/effective-<p>.json
 #   ./scripts/bench.sh view [args...]     browse job results (args pass to harbor view)
 #   ./scripts/bench.sh prune              reclaim docker disk

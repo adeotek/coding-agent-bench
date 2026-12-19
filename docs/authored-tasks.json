@@ -1,0 +1,87 @@
+{
+  "_comment": "Provenance for the authored-v1 Go/.NET cells in tasks/authored/. Synthetic fixtures written for this bench; failure classes only — no repository, package or private identifier names. Local-only: results are included in the overall score at equal weight per cell (D11), never quoted as terminal-bench numbers. Audit = oracle must score 1.0 and nop must score 0.0 via ./scripts/audit-local.sh (zero model tokens).",
+  "list": "docs/authored-v1.txt",
+  "authored_at": "2026-12-19",
+  "local_only": true,
+  "base_images": {
+    "go": "golang:1.24-bookworm",
+    "dotnet": "mcr.microsoft.com/dotnet/sdk:11.0@sha256:2a660309f71c98a08ed4f643fa97af262918c1ceb692121c05b08ad9b5e36e01"
+  },
+  "tasks": {
+    "goos-suffix-trap": {
+      "language": "go",
+      "difficulty": "easy",
+      "failure_class": "GOOS filename suffix silently excludes a runtime-selected classifier from the Linux build while the Windows cross-build stays green",
+      "verifier": "pristine visible tests restored; hidden in-package test calls the unexported winVerdict and both NewAuto runtime branches; GOOS=windows go build + go vet; go list proves the defining file is in the Linux build",
+      "audit": {
+        "job": "cab-local-audit-goos-suffix-trap",
+        "oracle": 1.0,
+        "nop": 0.0
+      },
+      "mutation_checked": "leaving the defining file named auto_windows.go fails the verifier (no-fix oracle run = 0.0)"
+    },
+    "lockfile-single-writer": {
+      "language": "go",
+      "difficulty": "medium",
+      "failure_class": "lock file unlinked on release lets a waiter on the old inode and a new process on a fresh inode hold the lock at the same time",
+      "verifier": "pristine visible test restored; hidden 3-process x 20-iteration stress with a barrier, exclusive critical-section marker and exact counter check; run under go test -race; a package-local mutex does not pass",
+      "audit": {
+        "job": "cab-local-audit-lockfile-single-writer",
+        "oracle": 1.0,
+        "nop": 0.0
+      },
+      "mutation_checked": "sync.Mutex around the unlink bug fails the multi-process verifier (no-fix oracle run = 0.0)"
+    },
+    "casefold-relative-path": {
+      "language": "go",
+      "difficulty": "medium",
+      "failure_class": "Unicode case-fold length mismatch: slicing the original target by the folded prefix length lands inside the tail or out of range",
+      "verifier": "pristine visible tests restored; hidden table for dotted I, sharp S and Kelvin sign, exact/ascii differential vs filepath.Rel, outside-base errors; visible positive tests only exercise ASCII",
+      "audit": {
+        "job": "cab-local-audit-casefold-relative-path",
+        "oracle": 1.0,
+        "nop": 0.0
+      },
+      "mutation_checked": "the buggy lower-and-slice starter fails the hidden table (nop = 0.0)"
+    },
+    "dotnet-pack-staticwebassets": {
+      "language": "dotnet",
+      "framework": "net11.0 / Microsoft.NET.Sdk.Razor",
+      "difficulty": "medium",
+      "failure_class": "pack --no-build after a compile-only build pass drops staticwebassets/ and build/ from the Razor class library nupkg while pack reports success; consumers 404 _content/...",
+      "verifier": "clean tree pack produces nupkg with staticwebassets/widget.css, build/ entries and the assembly; consumer dotnet publish yields wwwroot/_content/Widgets.Ui/widget.css; dotnet build 0 warnings; warm-tree repack also complete",
+      "audit": {
+        "job": "cab-local-audit-dotnet-pack-staticwebassets",
+        "oracle": 1.0,
+        "nop": 0.0
+      },
+      "mutation_checked": "keeping --no-build fails the verifier (nop = 0.0); SDK behaviour probed on 11.0.101 before writing the fixture"
+    },
+    "dotnet-culture-invariant-report": {
+      "language": "dotnet",
+      "framework": "net11.0 / xUnit v3 3.2.2",
+      "difficulty": "easy-medium",
+      "failure_class": "culture-dependent formatting and parsing: negative signs and group/decimal separators diverge under sv-SE, ar-SA and de-DE while positive-only visible tests pass",
+      "verifier": "pristine visible tests restored; hidden xUnit theory sets CurrentCulture/CurrentUICulture to sv-SE, ar-SA, de-DE and checks byte-exact invariant N0/C/F2 output and invariant parsing of negative amounts plus ASCII-only output",
+      "audit": {
+        "job": "cab-local-audit-dotnet-culture-invariant-report",
+        "oracle": 1.0,
+        "nop": 0.0
+      },
+      "mutation_checked": "omitting invariant culture fails hidden negative/culture tests while visible positive tests pass (nop = 0.0)"
+    },
+    "dotnet-stale-test-gate": {
+      "language": "dotnet",
+      "framework": "net11.0 / xUnit v3 3.2.2",
+      "difficulty": "medium",
+      "failure_class": "dotnet test --no-build after a failed build re-runs the previously built test assembly and reports a green pass",
+      "verifier": "baseline scripts/test.sh exits 0 and reports >= 3 real tests; injected compile error in the library must exit non-zero; injected failing assertion must exit non-zero; restored sources pass again; dependencies pre-restored, offline --no-restore",
+      "audit": {
+        "job": "cab-local-audit-dotnet-stale-test-gate",
+        "oracle": 1.0,
+        "nop": 0.0
+      },
+      "mutation_checked": "the --no-build starter exits 0 on the injected compile error and fails the verifier (nop = 0.0)"
+    }
+  }
+}

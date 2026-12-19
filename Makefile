@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
-.PHONY: help setup doctor test probe dry-run smoke subset core full all regress sharded render audit report view net-view prune runlist audit-watch stability local-audit site
+.PHONY: help setup doctor test probe dry-run smoke subset core full all authored release regress sharded render audit report view net-view prune runlist audit-watch stability local-audit site
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -36,7 +36,7 @@ test: ## harness unit tests: moca run line + session mirror, report parsers, sit
 probe: ## live credential probes (one tiny request per agent)
 	./scripts/bench.sh probe
 
-dry-run: ## validate the rendered job config (ARGS=smoke|subset|core|full|all, default subset)
+dry-run: ## validate the rendered job config (ARGS=smoke|subset|core|full|all|authored, default subset)
 	./scripts/bench.sh dry-run $(or $(ARGS),subset)
 
 smoke: ## run the hello-world task across all agents (pipeline + auth check)
@@ -50,6 +50,12 @@ core: ## run the core-v1 instrument (12 cells × 3 attempts: moca release gate)
 
 full: ## run the full-v1 comparison instrument (27 cells × 3 attempts)
 	./scripts/bench.sh run full
+
+authored: ## run the authored-v1 Go/.NET cells (local-only; included in the overall score)
+	./scripts/bench.sh run authored
+
+release: ## run core-v1 + authored-v1 (moca release gate inputs)
+	./scripts/bench.sh run core && ./scripts/bench.sh run authored
 
 all: ## run all 89 Terminal-Bench 2.0 tasks (expensive: images, hours)
 	./scripts/bench.sh run all
