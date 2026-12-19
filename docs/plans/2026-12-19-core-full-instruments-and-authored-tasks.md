@@ -6,7 +6,7 @@
 approval (and the Hermes subset arm `cab-subset-hermes-20261219-121608-260489` must finish first).
 Rev. 2 (2026-12-19): authored cells are executed for **both** core and full as separate jobs, their
 results are shown in a dedicated site section, and each agent's **overall score includes them**
-(§2.3, D8/D11, §4, Tasks 3.2/3.3, 6.7).
+(§2.3, D8/D11, §4, Tasks 3.2/3.3, 6.7). Weighting confirmed 2026-12-19: D11 option A, equal per cell.
 
 **Goal:** Turn the bench into two sized instruments for its three jobs — a fast `core` set that tracks
 moca release-to-release and gates regressions, and a powered `full` set that answers "is moca better,
@@ -44,7 +44,7 @@ cells for `full-v2` from a screen job.
 | D8 | authored suite | 6 cells (3 Go, 3 .NET), local-only dataset, run as its own `authored` jobs for **both** core (moca) and full (all arms); never inside a TB2 job and never labelled terminal-bench | separated at the job/dataset level, as the local-only rule requires; user directive 2026-12-19 |
 | D9 | `subset` profile | kept, deprecated (reproduces old rounds) | history stays reproducible |
 | D10 | site summary/overall | TB2 arms (full/subset) + authored arms paired by agent/version; `core` → History; `all` → hidden; authored results get their own section/table | screens are not comparisons; authored must be visible but never read as TB2 |
-| D11 | overall score | per agent = mean of per-cell pass rates over the **union** of scoreable full-v2 TB2 cells and authored-v1 cells, equal weight per cell (authored = 6/(N+6), ~13–14 % at 36–40 cells); CI + McNemar over the union; TB2-only and authored-only always shown as components | user directive "overall score includes them"; equal per cell is the least arbitrary rule and needs no new weights |
+| D11 | overall score | **decided (option A, user 2026-12-19)**: per agent = mean of per-cell pass rates over the **union** of scoreable full-v2 TB2 cells and authored-v1 cells, **equal weight per cell** — authored share = 6/(N+6): 33.3 % in core (12+6), 18.2 % in full-v1 (27+6), ≈13.6 % in full-v2 (38+6); CI + McNemar on the same weighted per-cell values; TB2-only and authored-only always shown as components | no arbitrary constant; every task is one observation (same rule as TB2's own score); keeps full-v2 resolution (±8.4 → ±7.8 pts illustrative halfwidth vs ±11.3 for 50/50) |
 | D12 | release run shape | two jobs per release: `cab-core-…` (TB2) + `cab-authored-…` (authored, moca); the gate takes both | one Harbor job = one dataset; keeps TB2 rows clean |
 
 ---
@@ -171,14 +171,18 @@ torch-tensor-parallelism signal
 - **Primary endpoint: correctness** — mean of per-cell pass rates over scoreable cells (unchanged;
   computed per instrument — TB2 and authored — and over their union as the overall score below),
   paired task-bootstrap 95 % CI + exact McNemar on majority flips (`compare_arms.pair_outcomes`).
-- **Overall score (D11, new):** per arm, mean of per-cell pass rates over the union of scoreable cells
-  from the TB2 full job and the authored job (cells namespaced `tb2:<task>` / `authored:<task>`,
-  equal weight per cell). Same task-bootstrap CI (resampling the union cells) and exact McNemar on
-  majority flips; `verdict()` applies unchanged. Components — `TB2-only` (the terminal-bench figure,
-  still the one comparable with published numbers) and `authored-only` — are always reported next to
-  the overall; when an arm has no authored job for its version, overall is shown as not measured
-  rather than silently computed on TB2 only. The 100-pt bench score (`SCORE_POINTS`) is computed on
-  the combined arm stats (medians/tokens over the union trials).
+- **Overall score (D11, decided 2026-12-19 — option A, equal per cell):** per arm, mean of per-cell
+  pass rates over the union of scoreable cells from the TB2 full job and the authored job (cells
+  namespaced `tb2:<task>` / `authored:<task>`, each cell weight 1). Authored share = 6/(N+6): 33.3 %
+  in the core set (12+6), 18.2 % in full-v1 (27+6), ≈13.6 % in full-v2 (38+6) — each pre-registration
+  records the share for its frozen lists; weights are never changed after seeing outcomes. Same
+  task-bootstrap CI (resolving cells within each instrument and combining with the same weights) and
+  exact McNemar on the weighted majority flips; `verdict()` applies unchanged. Components — `TB2-only`
+  (the terminal-bench figure, still the one comparable with published numbers) and `authored-only` —
+  are always reported next to the overall; when an arm has no authored job for its version, overall
+  is shown as not measured rather than silently computed on TB2 only. The 100-pt bench score
+  (`SCORE_POINTS`) is computed on the combined arm stats (its correctness limb uses the same weighted
+  overall; medians/tokens over the union trials).
 - **`verdict()` (new, in `scripts/compare_arms.py`; imported by `build_site.py`)**, one definition:
 
   ```python
@@ -606,9 +610,10 @@ commands are run before the commit. Phase order matters: Phase 0 freezes the dat
     stays hidden.
 - Tests (`test/build_site_test.py`): add a synthetic `cab-authored-…` job fixture (authored cells,
   2 arms) next to the comparison fixture; assert `index.html` contains the authored section title and
-  per-cell rows, that the summary score equals the union mean (not TB2-only, not authored-only), that a
-  missing authored job renders "authored run missing", and that `runs.html` lists the authored job;
-  existing site tests keep passing.
+  per-cell rows, that the summary score equals the union mean (not TB2-only, not authored-only),
+  that a one-cell rate change moves the overall by exactly `1/(N+6)` for both a TB2 and an authored
+  cell (equal-weight pin, D11), that a missing authored job renders "authored run missing", and that
+  `runs.html` lists the authored job; existing site tests keep passing.
 - Verify: `make test && make site`.
 - Commit: `[feat:bench] Site: overall score includes authored cells; authored section/table`.
 
@@ -857,7 +862,11 @@ Disk: 29 GB free today; Go images ≈ 0.5 GB each, .NET SDK images ≈ 1 GB+ eac
   T2 tests the cross-process lock class on Linux instead.
 - **Rejected: bUnit cell in wave 1** — needs bUnit/xUnit restore baked into a ~1 GB image; wave 2 once
   the .NET base image is proven by T4–T6.
-- **Open:** overall-score weighting — D11 proposes equal per cell (authored ≈ 13–14 %); confirm before
-  the first full round (alternative: 50/50 per instrument, or a fixed 20 % authored weight).
+- **Decided (user, 2026-12-19): overall-score weighting = option A, equal per cell** (D11). Rejected:
+  50/50 per instrument (inflates the full-round CI halfwidth ~35 %, ≈8.4 → 11.3 pts, on a 6-cell k=3
+  component; one authored cell flip = 2.78 pts) and a fixed authored % (adds an arbitrary constant —
+  e.g. 20 % makes an authored cell 1.58× a TB2 cell in full but 0.5× in core). The authored share is
+  list-dependent by design: 33.3 % core (12+6), 18.2 % full-v1 (27+6), ≈13.6 % full-v2 (38+6) — the
+  frozen share is recorded in each pre-registration and never re-weighted after seeing outcomes.
 - **Open:** `δ = 5 pts` — if the team prefers 3 pts, the CI requirement roughly doubles the cell count;
   decide before the first full-v2 round.
