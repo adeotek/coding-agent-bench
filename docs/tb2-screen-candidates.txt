@@ -1,0 +1,56 @@
+# Screen candidates: the 51 measurable cells outside the 27-cell comparison set
+# (docs/tb2-measurable.txt minus docs/tb2-comparison-27.txt). Frozen 2026-12-19.
+# Run only after spend approval (plan Task 4.3):
+#   TASK_FILE=docs/tb2-screen-candidates.txt AGENTS=moca,opencode ./scripts/sharded_run.sh subset 4
+# Then screen_cells.py derives docs/screen-<date>.md and (if >= 8 candidates) full-v2.
+adaptive-rejection-sampler
+build-pov-ray
+caffe-cifar-10
+cancel-async-tasks
+chess-best-move
+code-from-image
+compile-compcert
+constraints-scheduling
+count-dataset-tokens
+distribution-search
+extract-moves-from-video
+feal-differential-cryptanalysis
+feal-linear-cryptanalysis
+financial-document-processor
+fix-code-vulnerability
+fix-ocaml-gc
+git-leak-recovery
+gpt2-codegolf
+headless-terminal
+hf-model-inference
+install-windows-3.11
+largest-eigenval
+llm-inference-batching-scheduler
+make-mips-interpreter
+merge-diff-arc-agi-task
+model-extraction-relu-logits
+mteb-retrieve
+openssl-selfsigned-cert
+path-tracing
+path-tracing-reverse
+polyglot-c-py
+polyglot-rust-c
+portfolio-optimization
+prove-plus-comm
+pypi-server
+pytorch-model-recovery
+query-optimize
+raman-fitting
+regex-chess
+regex-log
+reshard-c4-data
+sam-cell-seg
+schemelike-metacircular-eval
+sparql-university
+sqlite-db-truncate
+sqlite-with-gcov
+torch-pipeline-parallelism
+video-processing
+vulnerable-secret
+winning-avg-corewars
+write-compressor
