@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "version": "v0.9.5",
+  "set_at": "2026-12-20T01:03:25+00:00",
+  "repo_commit": "1c034b11b3ce768efd4358c25db06abd6cb1ca92",
+  "core_job": "cab-core-v0.9.5-20261220-015759-1619822",
+  "authored_job": "cab-authored-v0.9.5-20261220-025249-1739476",
+  "tb2": {
+    "job": "cab-core-v0.9.5-20261220-015759-1619822",
+    "list_sha": "df4ce27163fba0efc8a08035cb34d252faaab91f4b4e3d5b0621ef81346b1671",
+    "n_tasks": 12,
+    "score": 0.8888888888888888,
+    "ci": [
+      0.8055555555555555,
+      0.9722222222222222
+    ],
+    "tokens_per_solved": 328089.09375,
+    "median_agent_seconds": 87.6551125,
+    "p90_agent_seconds": 290.451934,
+    "cells": {
+      "db-wal-recovery": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "dna-assembly": {
+        "solved": 2,
+        "attempts": 3,
+        "rate": 0.6666666666666666,
+        "exceptions": {}
+      },
+      "extract-elf": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "fix-git": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "large-scale-text-editing": {
+        "solved": 2,
+        "attempts": 3,
+        "rate": 0.6666666666666666,
+        "exceptions": {}
+      },
+      "mailman": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "multi-source-data-merger": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "overfull-hbox": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "password-recovery": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "pytorch-model-cli": {
+        "solved": 2,
+        "attempts": 3,
+        "rate": 0.6666666666666666,
+        "exceptions": {}
+      },
+      "sanitize-git-repo": {
+        "solved": 2,
+        "attempts": 3,
+        "rate": 0.6666666666666666,
+        "exceptions": {}
+      },
+      "torch-tensor-parallelism": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      }
+    }
+  },
+  "authored": {
+    "job": "cab-authored-v0.9.5-20261220-025249-1739476",
+    "list_sha": "4322b637fbea4492be22d99f2d68f3b489d00a5c2806cae5683f20d05fa49a91",
+    "n_tasks": 6,
+    "score": 1.0,
+    "ci": [
+      1.0,
+      1.0
+    ],
+    "tokens_per_solved": 51857.22222222222,
+    "median_agent_seconds": 39.464468,
+    "p90_agent_seconds": 51.105192200000005,
+    "cells": {
+      "casefold-relative-path": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "dotnet-culture-invariant-report": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "dotnet-pack-staticwebassets": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "dotnet-stale-test-gate": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "goos-suffix-trap": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      },
+      "lockfile-single-writer": {
+        "solved": 3,
+        "attempts": 3,
+        "rate": 1.0,
+        "exceptions": {}
+      }
+    }
+  },
+  "overall": {
+    "score": 0.925925925925926,
+    "ci": [
+      0.8518518518518517,
+      0.9814814814814815
+    ]
+  }
+}
