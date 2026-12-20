@@ -50,7 +50,7 @@ def agents(profile: str) -> list[dict]:
         return [{"name": "oracle"}, {"name": "nop"}]
     zen = env("ZEN_MODEL", "opencode-go/deepseek-v4.1-flash")
     moca_kwargs: dict = {
-        "version": env("MOCA_VERSION", "v0.9.2"),
+        "version": env("MOCA_VERSION", "v0.9.5"),
         "max_steps": env_int("MOCA_MAX_STEPS", 250),
         # Rendered, not inherited: v0.7.2 changed moca's default
         # permission mode to `auto`, so the protocol's yolo stance

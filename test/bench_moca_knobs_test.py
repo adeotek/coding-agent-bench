@@ -65,7 +65,7 @@ def main() -> int:
     check("default codemode is off", kw.get("codemode") == "off", str(kw))
     check("default kwargs carry only the supported knobs",
           set(kw) == {"version", "max_steps", "mode", "codemode"}, str(kw))
-    check("default pin is v0.9.2", kw.get("version") == "v0.9.2", str(kw))
+    check("default pin is v0.9.5", kw.get("version") == "v0.9.5", str(kw))
     check("mode is rendered", kw.get("mode") == "yolo", str(kw))
 
     cfg, _ = build_with(TASK_NAMES="fix-git", MOCA_CODEMODE="on")

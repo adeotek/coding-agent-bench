@@ -229,7 +229,7 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 | Variable | Default | Purpose |
 |---|---|---|
 | `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca, OpenCode, Pi and Hermes |
-| `MOCA_VERSION` | `v0.9.2` | pinned moca release package |
+| `MOCA_VERSION` | `v0.9.5` | pinned moca release package (the accepted baseline) |
 | `MOCA_MAX_STEPS` | `250` | moca `context.maxSteps` (moca's own default is 40; limits are reported) |
 | `MOCA_MODE` | `yolo` | moca permission mode, rendered into the job config (v0.7.2 made `auto` moca's default) |
 | `MOCA_CODEMODE` | `off` | moca's experimental codemode surface (`on`/`off`, v0.9.0+): `on` replaces the eight-tool prompt with one `codemode` tool; rendered into the job config and, when `on`, written as `codemode.mode` into the generated `config.jsonc` |
@@ -498,7 +498,7 @@ matrix, paired verdicts, flip rate) and **excludes cells listed in
 
 ## Status & history
 
-Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.2 · OpenCode 2.5.1 · Pi 1.10.0 · Hermes Agent v1.0.7 · dataset `terminal-bench@2.0`, 27-cell comparison set.
+Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.5 · OpenCode 2.5.1 · Pi 1.10.0 · Hermes Agent v1.0.7 · dataset `terminal-bench@2.0`, 27-cell comparison set.
 
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).
