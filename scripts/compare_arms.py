@@ -13,11 +13,14 @@ Usage
 -----
   scripts/compare_arms.py moca-off=<job> moca-on=<job> \
       pi=<job> opencode=<job> hermes=<job> [--out=<file.md>] [--charts=<dir>] [--iters=N] [--seed=N]
+      [--delta-equiv=0.05] [--combined]
 
 `--out` writes the generated markdown section (tables + chart links) to a file;
 without it the section is printed. `--charts` writes the SVG files there
-(default docs/charts). Everything is stdlib and deterministic: same store, same
-output.
+(default docs/charts). `--combined` folds each label's pooled jobs into one
+arm over the union of TB2 and authored cells (D11; equal weight per cell) and
+prints the TB2-only / authored-only components beneath. Everything is stdlib
+and deterministic: same store, same output.
 """
 from __future__ import annotations
 
@@ -97,6 +100,39 @@ def mcnemar_exact(a_only: int, b_only: int) -> float:
     return min(1.0, 2 * tail)
 
 
+# --- verdicts (one definition for compare_arms and the site) -----------------
+
+DELTA_EQUIVALENCE = 0.05  # pre-registered: correctness |Δ| ≤ 5 pts counts as on par
+
+
+def verdict(delta: float, lo: float, hi: float, p: float, delta_equiv: float = DELTA_EQUIVALENCE) -> str:
+    """better/worse = significant difference on the house bar; on par = CI inside ±δ; else undetermined.
+
+    The house bar: a difference needs the 95 % CI clear of zero AND exact McNemar p < 0.10.
+    """
+    if (lo > 0 or hi < 0) and p < 0.10:
+        return "better" if delta > 0 else "worse"
+    if lo >= -delta_equiv and hi <= delta_equiv:
+        return "on par"
+    return "undetermined"
+
+
+def verdict_label(call: str, delta_equiv: float = DELTA_EQUIVALENCE) -> str:
+    if call == "on par":
+        return f"on par (±{delta_equiv * 100:g} pts)"
+    if call == "undetermined":
+        return "undetermined (underpowered)"
+    return call
+
+
+def ratio_verdict(ratio: float, lo: float, hi: float, margin: float = 0.20) -> str:
+    """Ratio call: CI clear of 1 and ≥ margin separation → better (ratio < 1) or worse (ratio > 1);
+    otherwise undetermined. Used for the speed and token axes (no equivalence band on ratios)."""
+    if (lo > 1.0 or hi < 1.0) and round(abs(ratio - 1.0), 9) >= margin:
+        return "better" if ratio < 1.0 else "worse"
+    return "undetermined"
+
+
 # --- loading -----------------------------------------------------------------
 
 def load_arms(pairs: list[tuple[str, str]]) -> tuple[list[dict], dict[str, str]]:
@@ -114,8 +150,11 @@ def load_arms(pairs: list[tuple[str, str]]) -> tuple[list[dict], dict[str, str]]
             agents = {r["agent"] for r in job["rows"]}
             if len(agents) != 1:
                 sys.exit(f"compare_arms: job {job_name} ran {sorted(agents)} — expected a single-agent job")
+            datasets = (job.get("config") or {}).get("datasets") or [{}]
+            instrument = "authored" if any("path" in (d or {}) for d in datasets) else "tb2"
             for row in job["rows"]:
                 row["_job"] = job_name
+                row["_instrument"] = instrument
                 rows.append(row)
         first = rows[0]
         if len({r["agent"] for r in rows}) != 1 or len({r.get("version") for r in rows}) != 1 \
@@ -128,6 +167,7 @@ def load_arms(pairs: list[tuple[str, str]]) -> tuple[list[dict], dict[str, str]]
                 "agent": first["agent"],
                 "version": first.get("version"),
                 "model": first.get("model"),
+                "instruments": sorted({r.get("_instrument") or "tb2" for r in rows}),
                 "rows": rows,
                 "job_dir": JOBS / job_names[0],
             }
@@ -150,6 +190,89 @@ def cells_of(arm: dict, task_side: dict[str, str]) -> dict[str, dict]:
     for cell in out.values():
         cell["rate"] = (sum(cell["rates"]) / len(cell["rates"])) if cell["rates"] else None
         cell["attempts"] = len(cell["rows"])
+    return out
+
+
+def cells_from_rows(rows: list[dict], task_side: dict[str, str]) -> dict[str, dict]:
+    """Cells keyed by `<instrument>:<task>` — the union cells of the overall score (D11)."""
+    out: dict[str, dict] = {}
+    for row in rows:
+        inst = row.get("_instrument") or "tb2"
+        key = f"{inst}:{row['task']}"
+        cell = out.setdefault(
+            key,
+            {"rows": [], "scoreable": row["task"] not in task_side, "rates": [], "no_verdict": 0,
+             "instrument": inst, "task": row["task"]},
+        )
+        cell["rows"].append(row)
+        v = br.verdict(row)
+        if v == "?":
+            cell["no_verdict"] += 1
+        else:
+            cell["rates"].append(1.0 if v == "P" else 0.0)
+    for cell in out.values():
+        cell["rate"] = (sum(cell["rates"]) / len(cell["rates"])) if cell["rates"] else None
+        cell["attempts"] = len(cell["rows"])
+    return out
+
+
+def merge_arm_cells(arms: list[dict], task_side: dict[str, str] | None = None, *, allow_mixed: bool = False) -> dict:
+    """Union of arms' cells under instrument-prefixed keys (D11, equal weight per cell).
+
+    Cells are keyed `tb2:<task>` / `authored:<task>` (instrument from the row's tag — a
+    pooled arm may carry both). A duplicate key across input arms is refused so a task
+    can never be counted twice; the merged arm feeds `arm_stats`/`pair_outcomes`
+    unchanged. Arms must always agree on the agent; the version/model must match too
+    unless `allow_mixed=True`, which is for a site pool that already spans versions (the
+    comparison pool ∪ the authored pool on the Overall page).
+    """
+    if not arms:
+        sys.exit("compare_arms: merge_arm_cells needs at least one arm")
+    base = arms[0]
+    for arm in arms[1:]:
+        if arm.get("agent") != base.get("agent"):
+            sys.exit("compare_arms: merge_arm_cells arms disagree on agent")
+        if not allow_mixed and any(arm.get(k) != base.get(k) for k in ("version", "model")):
+            sys.exit("compare_arms: merge_arm_cells arms disagree on agent/version/model")
+    seen: set[tuple[str, str]] = set()
+    for arm in arms:
+        keys = {(r.get("_instrument") or "tb2", r["task"]) for r in arm.get("rows") or []}
+        dup = seen & keys
+        if dup:
+            sys.exit(f"compare_arms: duplicate cell(s) after prefix: {sorted(f'{i}:{t}' for i, t in dup)}")
+        seen |= keys
+    rows = [r for arm in arms for r in arm.get("rows") or []]
+    cells = cells_from_rows(rows, task_side or {})
+    merged = {k: base[k] for k in ("label", "agent", "version", "model", "codemode", "color", "short") if k in base}
+    merged.update(
+        {
+            "job": "+".join(a.get("job", "") for a in arms if a.get("job")),
+            "rows": rows,
+            "cells": cells,
+        }
+    )
+    return merged
+
+
+def combine_instruments(arms: list[dict], task_side: dict[str, str]) -> list[dict]:
+    """CLI `--combined`: each label (pooled jobs may hold TB2 and authored legs) becomes one
+    merged arm over the union cells, with `components` per instrument."""
+    out = []
+    for arm in arms:
+        by_inst: dict[str, list[dict]] = {}
+        for row in arm.get("rows") or []:
+            by_inst.setdefault(row.get("_instrument") or "tb2", []).append(row)
+        subs = []
+        components = {}
+        for inst, rws in by_inst.items():
+            sub = dict(arm)
+            sub["rows"] = rws
+            subs.append(sub)
+            components[inst] = arm_stats({**arm, "rows": rws}, cells_from_rows(rws, task_side), task_side)
+        merged = merge_arm_cells(subs, task_side)
+        merged["stats"] = arm_stats(merged, merged["cells"], task_side)
+        merged["components"] = components
+        out.append(merged)
     return out
 
 
@@ -188,6 +311,11 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
 
     passed, tests = credit_totals(arm)
     solved_int = int(round(solved))
+    failed_rows = [r for c in cells.values() if c["scoreable"] for r in c["rows"] if br.verdict(r) == "F"]
+    tokens_on_failed = sum((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0) for r in failed_rows)
+    mixed_cells = sum(1 for t in scored_cells if cells[t]["rate"] is not None and 0 < cells[t]["rate"] < 1)
+    consistent_cells = sum(1 for t in scored_cells if cells[t]["rate"] == 1)
+    maybe_cells = sum(1 for t in scored_cells if cells[t]["rate"] is not None and cells[t]["rate"] > 0)
     return {
         "label": arm["label"],
         "job": arm["job"],
@@ -219,6 +347,13 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
         "cost_usd": sum(costs),
         "cost_per_solved": (sum(costs) / solved_int) if solved_int and sum(costs) > 0 else None,
         "trial_count": len(rows),
+        # reliability + failure-burn view (arm_stats contract, D11/prereg-core-v1)
+        "fresh_input_tokens": max(in_tok - cache_tok, 0),
+        "tokens_on_failed_trials": tokens_on_failed,
+        "mixed_cells": mixed_cells,
+        "consistent_cells": consistent_cells,
+        "maybe_cells": maybe_cells,
+        "flake_ratio": (mixed_cells / len(scored_cells)) if scored_cells else 0.0,
     }
 
 
@@ -486,7 +621,7 @@ def fmt_tok(x: float | None) -> str:
 
 def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], correctness: list[dict],
                     token_ratios: list[dict], speed_ratios: list[dict], cells_by_arm: dict[str, dict],
-                    charts: dict[str, Path]) -> str:
+                    charts: dict[str, Path], delta_equiv: float = DELTA_EQUIVALENCE) -> str:
     order = [s["label"] for s in stats]
     by_label = {s["label"]: s for s in stats}
     L: list[str] = []
@@ -523,7 +658,7 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
     L.append("| pair | Δ (pts) | 95 % CI (task bootstrap) | discordant (> / <) | McNemar p | reading |")
     L.append("|---|---|---|---|---|---|")
     for p in correctness:
-        call = "difference" if (p["lo"] > 0 or p["hi"] < 0) and p["p"] < 0.10 else "no difference detected at this power"
+        call = verdict_label(verdict(p["delta"], p["lo"], p["hi"], p["p"], delta_equiv), delta_equiv)
         L.append(
             f"| {p['a']} − {p['b']} | {p['delta'] * 100:+.1f} | {p['lo'] * 100:+.1f} … {p['hi'] * 100:+.1f} "
             f"| {p['a_only']} / {p['b_only']} | {p['p']:.3f} | {call} |"
@@ -544,10 +679,7 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
     L.append("| pair | median-time ratio | 95 % CI (task bootstrap) | reading |")
     L.append("|---|---|---|---|")
     for r in speed_ratios:
-        if (r["lo"] > 1.0 or r["hi"] < 1.0) and (r["ratio"] >= 1.20 or r["ratio"] <= 1 / 1.20):
-            call = "difference"
-        else:
-            call = "no difference detected at this power"
+        call = verdict_label(ratio_verdict(r["ratio"], r["lo"], r["hi"]))
         L.append(f"| {r['b']} ÷ {r['a']} | {r['ratio']:.2f}× | {r['lo']:.2f}–{r['hi']:.2f} | {call} |")
     L.append("")
 
@@ -575,7 +707,11 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
             continue
         sep = max(abs(allr["ratio"] - 1), abs(outr["ratio"] - 1) if outr else 0)
         cross = (allr["lo"] > 1 or allr["hi"] < 1) or (outr and (outr["lo"] > 1 or outr["hi"] < 1))
-        call = "difference" if sep >= 0.20 and cross else "no difference detected at this power"
+        if outr and sep >= 0.20 and cross:
+            pick = allr if abs(allr["ratio"] - 1) >= 0.20 and (allr["lo"] > 1 or allr["hi"] < 1) else outr
+            call = verdict_label(ratio_verdict(pick["ratio"], pick["lo"], pick["hi"]))
+        else:
+            call = verdict_label("undetermined")
         out_txt = f"{outr['ratio']:.2f}× [{outr['lo']:.2f}, {outr['hi']:.2f}]" if outr else "—"
         L.append(f"| {b} ÷ {a} | {allr['ratio']:.2f}× | {allr['lo']:.2f}–{allr['hi']:.2f} | {out_txt} | {call} |")
     L.append("")
@@ -588,6 +724,8 @@ def main() -> int:
     out_path: str | None = None
     charts_dir = REPO / "docs" / "charts"
     iters, seed = ITERS, SEED
+    delta_equiv = DELTA_EQUIVALENCE
+    combined = False
     args = sys.argv[1:]
     i = 0
     while i < len(args):
@@ -600,6 +738,10 @@ def main() -> int:
             iters = int(a.split("=", 1)[1])
         elif a.startswith("--seed="):
             seed = int(a.split("=", 1)[1])
+        elif a.startswith("--delta-equiv="):
+            delta_equiv = float(a.split("=", 1)[1])
+        elif a == "--combined":
+            combined = True
         elif "=" in a:
             label, job = a.split("=", 1)
             pairs.append((label, job))
@@ -613,8 +755,13 @@ def main() -> int:
     ITERS, SEED = iters, seed
     charts_dir.mkdir(parents=True, exist_ok=True)
 
-    cells_by_arm = {a["label"]: cells_of(a, task_side) for a in arms}
-    stats = [arm_stats(a, cells_by_arm[a["label"]], task_side) for a in arms]
+    if combined:
+        arms = combine_instruments(arms, task_side)
+        cells_by_arm = {a["label"]: a["cells"] for a in arms}
+        stats = [a["stats"] for a in arms]
+    else:
+        cells_by_arm = {a["label"]: cells_of(a, task_side) for a in arms}
+        stats = [arm_stats(a, cells_by_arm[a["label"]], task_side) for a in arms]
     shared, correctness, token_ratios, speed_ratios = pair_outcomes(arms, cells_by_arm, task_side)
 
     labels = [a["label"] for a in arms]
@@ -668,6 +815,7 @@ def main() -> int:
     md = render_markdown(
         arms, stats, shared, correctness, token_ratios, speed_ratios, cells_by_arm,
         {"correctness": correct_chart, "speed": speed_chart, "tokens": token_chart, "matrix": matrix_chart},
+        delta_equiv=delta_equiv,
     )
     if out_path:
         Path(out_path).write_text(md)

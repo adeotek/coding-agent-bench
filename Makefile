@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
-.PHONY: help setup doctor test probe dry-run smoke subset full sharded render audit report view net-view prune runlist audit-watch stability local-audit site
+.PHONY: help setup doctor test probe dry-run smoke subset core full all authored release regress sharded render audit report view net-view prune runlist audit-watch stability local-audit site
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -17,7 +17,11 @@ test: ## harness unit tests: moca run line + session mirror, report parsers, sit
 	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/moca_agent_config_test.py
 	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/hermes_adapter_test.py
 	python3 test/bench_moca_knobs_test.py
+	python3 test/bench_instruments_test.py
 	python3 test/compare_arms_test.py
+	python3 test/topup_cells_test.py
+	python3 test/screen_cells_test.py
+	python3 test/regress_test.py
 	python3 test/bench_cell_stability_test.py
 	python3 test/bench_local_tasks_test.py
 	python3 test/bench_report_steps_test.py
@@ -32,17 +36,32 @@ test: ## harness unit tests: moca run line + session mirror, report parsers, sit
 probe: ## live credential probes (one tiny request per agent)
 	./scripts/bench.sh probe
 
-dry-run: ## validate the rendered job config (ARGS=smoke|subset|full, default subset)
+dry-run: ## validate the rendered job config (ARGS=smoke|subset|core|full|all|authored, default subset)
 	./scripts/bench.sh dry-run $(or $(ARGS),subset)
 
 smoke: ## run the hello-world task across all agents (pipeline + auth check)
 	./scripts/bench.sh run smoke
 
-subset: ## run the Terminal-Bench 2.0 subset (N_TASKS=20 default)
+subset: ## run the legacy Terminal-Bench 2.0 subset (N_TASKS=20 default)
 	./scripts/bench.sh run subset
 
-full: ## run full Terminal-Bench 2.0 (expensive: time, tokens, disk)
+core: ## run the core-v1 instrument (12 cells × 3 attempts: moca release gate)
+	./scripts/bench.sh run core
+
+full: ## run the full-v1 comparison instrument (27 cells × 3 attempts)
 	./scripts/bench.sh run full
+
+authored: ## run the authored-v1 Go/.NET cells (local-only; included in the overall score)
+	./scripts/bench.sh run authored
+
+release: ## run core-v1 + authored-v1 (moca release gate inputs)
+	./scripts/bench.sh run core && ./scripts/bench.sh run authored
+
+all: ## run all 89 Terminal-Bench 2.0 tasks (expensive: images, hours)
+	./scripts/bench.sh run all
+
+regress: ## gate a core-v1 + authored-v1 release against the moca baseline (ARGS="<core-job> <authored-job>")
+	python3 scripts/regress.py $(ARGS)
 
 sharded: ## run a profile as N sequential shards (PROFILE=subset SHARDS=4; prunes images between)
 	./scripts/sharded_run.sh $(or $(PROFILE),subset) $(or $(SHARDS),4)

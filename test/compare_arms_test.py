@@ -78,6 +78,31 @@ def main() -> int:
         check("tokens per solved = total / solved trials",
               abs(stats["A"]["tokens_per_solved"] - (stats["A"]["input_tokens"] + stats["A"]["output_tokens"]) / 3) < 1e-9,
               str(stats["A"]["tokens_per_solved"]))
+        check("fresh input tokens = input − cache",
+              stats["A"]["fresh_input_tokens"] == stats["A"]["input_tokens"] - stats["A"]["cache_tokens"],
+              str(stats["A"]["fresh_input_tokens"]))
+        check("tokens on failed trials: B's five 0-reward trials × (500+100)",
+              stats["B"]["tokens_on_failed_trials"] == 5 * (500 + 100),
+              str(stats["B"]["tokens_on_failed_trials"]))
+
+        # reliability fields on a mixed arm: one cell 3/3, one cell 1/3
+        make_job_c = tmp / "arm-c"
+        for n in range(3):
+            trial(make_job_c, "task-one", n, 1.0, 1000, 100, 60.0, agent="arm-a")
+        for n, reward in enumerate((1.0, 0.0, 0.0)):
+            trial(make_job_c, "task-two", n, reward, 1000, 100, 60.0, agent="arm-a")
+        ca.JOBS = tmp
+        arms_c, task_side_c = ca.load_arms([("C", "arm-c")])
+        cells_c = ca.cells_of(arms_c[0], task_side_c)
+        sc = ca.arm_stats(arms_c[0], cells_c, task_side_c)
+        check("reliability: mixed_cells counts 0<rate<1 cells", sc["mixed_cells"] == 1, str(sc["mixed_cells"]))
+        check("reliability: consistent_cells counts rate==1 cells", sc["consistent_cells"] == 1, str(sc["consistent_cells"]))
+        check("reliability: maybe_cells counts rate>0 cells", sc["maybe_cells"] == 2, str(sc["maybe_cells"]))
+        check("reliability: flake_ratio = mixed / cells", abs(sc["flake_ratio"] - 0.5) < 1e-9, str(sc["flake_ratio"]))
+        check("tokens on failed trials: 2 failed rows × 1100",
+              sc["tokens_on_failed_trials"] == 2 * 1100, str(sc["tokens_on_failed_trials"]))
+        check("fresh input = 6 × (1000 − 500)", sc["fresh_input_tokens"] == 3000, str(sc["fresh_input_tokens"]))
+        ca.JOBS = tmp
 
         shared, correctness, tok_ratios, speed_ratios = ca.pair_outcomes(arms, cells, task_side)
         check("pair: shared cells exclude task-side", shared == ["task-one", "task-two"], str(shared))
@@ -98,6 +123,26 @@ def main() -> int:
     v = [0.1, 0.2, 0.3, 0.4, 0.5]
     check("bootstrap is deterministic for a fixed seed", ca.boot_ci(v) == ca.boot_ci(v), str((ca.boot_ci(v), ca.boot_ci(v))))
 
+    # verdict() — the single shared decision rule (D5/D6): CI clear of 0 AND p < 0.10;
+    # on par when the CI sits inside ±δ; otherwise undetermined.
+    check("verdict: CI inside ±5 pts is on par", ca.verdict(0.01, -0.04, 0.03, 0.5) == "on par")
+    check("verdict: wide CI is undetermined", ca.verdict(0.01, -0.02, 0.10, 0.5) == "undetermined")
+    check("verdict: CI clear of 0 and p<0.10 is better", ca.verdict(0.05, 0.01, 0.12, 0.05) == "better")
+    check("verdict: CI clear of 0 but p>=0.10 is undetermined", ca.verdict(0.05, 0.01, 0.12, 0.2) == "undetermined")
+    check("verdict: negative CI and p<0.10 is worse", ca.verdict(-0.05, -0.08, -0.01, 0.05) == "worse")
+    check("verdict: δ override shrinks the on-par band",
+          ca.verdict(-0.02, -0.03, -0.01, 0.4) == "on par"
+          and ca.verdict(-0.02, -0.03, -0.01, 0.4, delta_equiv=0.02) == "undetermined")
+    check("verdict label: on par prints the margin", ca.verdict_label("on par") == "on par (±5 pts)", ca.verdict_label("on par"))
+    check("verdict label: undetermined is marked underpowered",
+          ca.verdict_label("undetermined") == "undetermined (underpowered)", ca.verdict_label("undetermined"))
+    check("verdict label: δ override shown in the label",
+          ca.verdict_label("on par", 0.02) == "on par (±2 pts)", ca.verdict_label("on par", 0.02))
+    check("ratio verdict: 0.8x with CI clear of 1 is better", ca.ratio_verdict(0.8, 0.7, 0.9) == "better")
+    check("ratio verdict: 1.3x with CI clear of 1 is worse", ca.ratio_verdict(1.3, 1.1, 1.5) == "worse")
+    check("ratio verdict: <20% separation is undetermined", ca.ratio_verdict(1.15, 1.01, 1.3) == "undetermined")
+    check("ratio verdict: CI spanning 1 is undetermined", ca.ratio_verdict(0.85, 0.7, 1.05) == "undetermined")
+
     # a pooled arm: main job + top-up job, same agent/version/model
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -111,6 +156,49 @@ def main() -> int:
         check("pooled arm: job spec recorded", pooled[0]["job"] == "arm-a+arm-pool", pooled[0]["job"])
         pcells = ca.cells_of(pooled[0], {})
         check("pooled arm: attempts accumulate per cell", pcells["task-one"]["attempts"] == 4, str(pcells["task-one"]["attempts"]))
+
+    # instrument tagging + D11 merge: TB2 ∪ authored cells, equal weight per cell
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        tb2 = tmp / "arm-tb2"
+        auth = tmp / "arm-auth"
+        for n in range(3):
+            trial(tb2, "task-one", n, 1.0, 1000, 100, 60.0, agent="arm-a")
+            trial(tb2, "task-two", n, 0.0, 1000, 100, 60.0, agent="arm-a")
+            trial(auth, "auth-one", n, 1.0, 1000, 100, 60.0, agent="arm-a")
+            trial(auth, "auth-two", n, 1.0 if n == 0 else 0.0, 1000, 100, 60.0, agent="arm-a")
+        (tb2 / "config.json").write_text(json.dumps({"datasets": [{"name": "terminal-bench", "version": "2.0"}]}))
+        (auth / "config.json").write_text(json.dumps({"datasets": [{"path": "tasks/authored", "task_names": ["auth-one", "auth-two"]}]}))
+        ca.JOBS = tmp
+        arms_m, task_side_m = ca.load_arms([("A", "arm-tb2"), ("Auth", "arm-auth")])
+        check("load_arms tags rows by dataset identity",
+              arms_m[0]["rows"][0]["_instrument"] == "tb2" and arms_m[1]["rows"][0]["_instrument"] == "authored",
+              str([arms_m[0]["instruments"], arms_m[1]["instruments"]]))
+        merged = ca.merge_arm_cells([arms_m[0], arms_m[1]], task_side_m)
+        check("merge: cells keyed tb2:<task> / authored:<task>",
+              set(merged["cells"]) == {"tb2:task-one", "tb2:task-two", "authored:auth-one", "authored:auth-two"},
+              str(sorted(merged["cells"])))
+        ms = ca.arm_stats(merged, merged["cells"], task_side_m)
+        # cell rates: tb2 1.0, 0.0; authored 1.0, 1/3 → union mean = (1+0+1+1/3)/4 = 7/12
+        check("merge: score is the equal-weight union mean (7/12)", abs(ms["score"] - 7 / 12) < 1e-9, str(ms["score"]))
+        check("merge: rows are pooled", len(merged["rows"]) == 12, str(len(merged["rows"])))
+        try:
+            ca.merge_arm_cells([arms_m[0], arms_m[0]], task_side_m)
+            dup_refused = False
+        except SystemExit:
+            dup_refused = True
+        check("merge: a duplicate cell after prefix is refused", dup_refused)
+
+        pooled2, ts2 = ca.load_arms([("P", "arm-tb2+arm-auth")])
+        comb = ca.combine_instruments(pooled2, ts2)[0]
+        check("combine: pooled label splits into instruments",
+              set(comb["components"]) == {"tb2", "authored"},
+              str(sorted(comb["components"])))
+        check("combine: overall = union mean, components kept",
+              abs(comb["stats"]["score"] - 7 / 12) < 1e-9
+              and abs(comb["components"]["tb2"]["score"] - 0.5) < 1e-9
+              and abs(comb["components"]["authored"]["score"] - 2 / 3) < 1e-9,
+              str((comb["stats"]["score"], comb["components"]["tb2"]["score"], comb["components"]["authored"]["score"])))
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)

@@ -1,0 +1,10 @@
+# docs/authored-v1.txt — authored-v1 Go/.NET suite, frozen 2026-12-19. Change = new version file,
+# never a hand edit. The six synthetic cells live in tasks/authored/<name>/ and run as their own
+# local-only `authored` job (never merged into a terminal-bench job, never quoted as TB2 numbers).
+# 3 Go cells (golang:1.24-bookworm) + 3 .NET 11 cells (mcr.microsoft.com/dotnet/sdk:11.0).
+goos-suffix-trap
+lockfile-single-writer
+casefold-relative-path
+dotnet-pack-staticwebassets
+dotnet-culture-invariant-report
+dotnet-stale-test-gate
