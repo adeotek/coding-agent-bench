@@ -214,6 +214,23 @@ def main() -> int:
           abs(flip_auth - 1 / 12) < 1e-9 and abs(flip_auth - flip_tb2) < 1e-12,
           f"{flip_auth} vs {flip_tb2}")
 
+    # overall page: multiple authored versions pool with the comparison arm (agent match)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "jobs"
+        out = Path(tmp) / "site"
+        root.mkdir()
+        model = "opencode-go/deepseek-v4.1-flash"
+        make_job(root, "cab-subset-moca-off-20261217-110001-1", agent="moca", version="v0.9.2",
+                 model=model, tasks=["task-a"], trials=[("task-a", 1.0)] * 3)
+        make_job(root, "cab-authored-20261217-110002-2", agent="moca", version="v0.9.2",
+                 model=model, tasks=["auth-a"], trials=[("auth-a", 1.0)] * 3, local=True)
+        make_job(root, "cab-authored-20261217-110003-3", agent="moca", version="v0.9.3",
+                 model=model, tasks=["auth-b"], trials=[("auth-b", 1.0)] * 3, local=True)
+        bs.build(root, out)
+        ov = (out / "overall.html").read_text()
+        check("overall page pools multiple authored versions with the comparison pool",
+              "v0.9.2, v0.9.3" in ov and "auth-a" in ov and "auth-b" in ov, ov[:400])
+
     # history page: core-v1 + authored jobs measured per moca version
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "jobs"

@@ -342,8 +342,24 @@ def agent_pools(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
 
 # --- overall score (D11: TB2 ∪ authored, equal weight per cell) ---------------
 
-def _write_overall(base: dict, auth: dict | None, task_side: dict[str, str]) -> dict:
-    """One arm's overall line: merged TB2 ∪ authored cells when an authored run exists."""
+def _join_field(a: str | None, b: str | None) -> str:
+    parts: list[str] = []
+    for raw in (a, b):
+        for token in (raw or "").split(", "):
+            if token and token not in parts:
+                parts.append(token)
+    return ", ".join(sorted(parts))
+
+
+def _write_overall(base: dict, auth: dict | None, task_side: dict[str, str], *, allow_mixed: bool = False) -> dict:
+    """One arm's overall line: merged TB2 ∪ authored cells when an authored run exists.
+
+    `allow_mixed` is the Overall page's pooled view: the comparison pool and the
+    authored pool may span different version sets (e.g. authored-v1 measured on
+    v0.9.2, v0.9.3 and v0.9.5 while the comparison set ran v0.9.2); same agent still
+    required, and the merged display fields list the union.
+    """
+    orig_base = base
     out = dict(base)
     out["authored_arm"] = auth
     out["base_stats"] = base["stats"]
@@ -352,14 +368,20 @@ def _write_overall(base: dict, auth: dict | None, task_side: dict[str, str]) -> 
         out["overall"] = False
         out["components"] = None
         return out
-    merged = ca.merge_arm_cells([base, auth], task_side)
+    orig_auth = auth
+    if allow_mixed and (base.get("version") != orig_auth.get("version") or base.get("model") != orig_auth.get("model")):
+        base = dict(base)
+        auth = dict(orig_auth)
+        base["version"] = auth["version"] = _join_field(orig_base.get("version"), orig_auth.get("version"))
+        base["model"] = auth["model"] = _join_field(orig_base.get("model"), orig_auth.get("model"))
+    merged = ca.merge_arm_cells([base, auth], task_side, allow_mixed=allow_mixed)
     merged["stats"] = ca.arm_stats(merged, merged["cells"], task_side)
-    merged["components"] = {"tb2": base["stats"], "authored": auth["stats"]}
-    merged.update({"authored_arm": auth, "base_stats": base["stats"], "tb2_arm": base, "overall": True})
-    if "jobs" in base:
-        merged["jobs"] = base["jobs"]
-    if "versions" in base:
-        merged["versions"] = base["versions"]
+    merged["components"] = {"tb2": orig_base["stats"], "authored": orig_auth["stats"]}
+    merged.update({"authored_arm": orig_auth, "base_stats": orig_base["stats"], "tb2_arm": orig_base, "overall": True})
+    if "jobs" in orig_base:
+        merged["jobs"] = orig_base["jobs"]
+    if "versions" in orig_base:
+        merged["versions"] = orig_base["versions"]
     return merged
 
 
@@ -380,7 +402,7 @@ def attach_authored_pools(pools: list[dict], jobs: list[dict], task_side: dict[s
     auth_jobs = [j for j in jobs if j["kind"] == "authored"]
     auth_pools = agent_pools(auth_jobs, task_side) if auth_jobs else []
     by_agent = {a["agent"]: a for a in auth_pools}
-    return [_write_overall(p, by_agent.get(p["agent"]), task_side) for p in pools]
+    return [_write_overall(p, by_agent.get(p["agent"]), task_side, allow_mixed=True) for p in pools]
 
 
 def components_txt(a: dict) -> str:
@@ -645,7 +667,7 @@ code{color:#cbd5e1;background:rgba(148,163,184,.10);padding:0 4px;border-radius:
 .note{background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.28);border-radius:8px;padding:9px 12px;font-size:12.5px;color:#bae6fd;margin:12px 0}
 .foot{color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);margin-top:28px;padding:14px 0 30px}
 a{color:var(--blue)}
-@media (max-width:640px){.wrap{padding:0 10px}table{font-size:11.5px}th,td{padding:5px 6px}}
+@media (max-width:640px){.wrap{padding:0 10px}nav{flex-wrap:wrap;height:auto;gap:4px 10px;padding:6px 0}nav .brand{width:100%;margin-right:0}table{font-size:11.5px}th,td{padding:5px 6px}}
 """
 
 

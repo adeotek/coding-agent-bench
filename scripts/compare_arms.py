@@ -216,19 +216,23 @@ def cells_from_rows(rows: list[dict], task_side: dict[str, str]) -> dict[str, di
     return out
 
 
-def merge_arm_cells(arms: list[dict], task_side: dict[str, str] | None = None) -> dict:
+def merge_arm_cells(arms: list[dict], task_side: dict[str, str] | None = None, *, allow_mixed: bool = False) -> dict:
     """Union of arms' cells under instrument-prefixed keys (D11, equal weight per cell).
 
     Cells are keyed `tb2:<task>` / `authored:<task>` (instrument from the row's tag — a
     pooled arm may carry both). A duplicate key across input arms is refused so a task
     can never be counted twice; the merged arm feeds `arm_stats`/`pair_outcomes`
-    unchanged.
+    unchanged. Arms must always agree on the agent; the version/model must match too
+    unless `allow_mixed=True`, which is for a site pool that already spans versions (the
+    comparison pool ∪ the authored pool on the Overall page).
     """
     if not arms:
         sys.exit("compare_arms: merge_arm_cells needs at least one arm")
     base = arms[0]
     for arm in arms[1:]:
-        if any(arm.get(k) != base.get(k) for k in ("agent", "version", "model")):
+        if arm.get("agent") != base.get("agent"):
+            sys.exit("compare_arms: merge_arm_cells arms disagree on agent")
+        if not allow_mixed and any(arm.get(k) != base.get(k) for k in ("version", "model")):
             sys.exit("compare_arms: merge_arm_cells arms disagree on agent/version/model")
     seen: set[tuple[str, str]] = set()
     for arm in arms:
