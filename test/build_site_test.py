@@ -5,6 +5,7 @@ Pins what the published pages are allowed to say:
 
   * numbers come from result.json (score = mean of per-cell pass rates);
   * ollama-model jobs never reach a page (the bench archives them);
+  * screen shards are analysis inputs, never pooled into Summary/Overall;
   * a cell in docs/task-side.json is excluded from the score, not scored as 0;
   * Hermes is named on the summary even before its first run — as not measured;
   * the output is deterministic (same store, same bytes).
@@ -120,6 +121,10 @@ def main() -> int:
         # smoke job is listed but is not a comparison arm
         make_job(root, "cab-smoke-20261217-000004-4", agent="pi", version="1.10.0",
                  model="opencode-go/deepseek-v4.1-flash", tasks=["task-a"], trials=[("task-a", 1.0)])
+        # screen shard must never pool into Summary/Overall or get a run page
+        make_job(root, "cab-subset-s1of4-screen-opencode-20261221-000005-5", agent="opencode",
+                 version="2.5.1", model="opencode-go/deepseek-v4.1-flash", tasks=["task-a"],
+                 trials=[("task-a", 1.0), ("task-a", 1.0), ("task-a", 1.0)])
         # authored job for moca only (same agent/version/codemode as moca-off):
         # auth-one 3/3, auth-two 0/3 → authored 50.0 %; union with TB2 (66.7 %) = 58.3 %
         make_job(root, "cab-authored-20261217-000005-5", agent="moca", version="v0.9.2",
@@ -143,6 +148,10 @@ def main() -> int:
     check("task-side cell is excluded from the score",
           task_side_name is None or "66.7 %" in index)
     check("ollama job is absent from the summary", "moca-ollama" not in index and "qwen4" not in index)
+    check("screen shard is absent from summary/overall/runs",
+          "screen-opencode" not in index and "screen-opencode" not in overall
+          and "screen-opencode" not in runs
+          and not any("screen-opencode" in p for p in run_pages))
     check("hermes is named as not measured", "Hermes" in index and "not yet measured" in index)
     check("authored section has the required heading",
           "Authored Go/.NET cells (local-only) — included in the overall score, not a Terminal-Bench number" in index)

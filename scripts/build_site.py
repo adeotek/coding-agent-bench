@@ -173,6 +173,10 @@ def load_jobs(jobs_dir: Path) -> list[dict]:
             except json.JSONDecodeError:
                 manifest = None
         profile = job_profile(job_dir.name)
+        # Screen shards are analysis inputs for screen_cells.py, not comparison
+        # arms: their 13-cell slices must never pool into Summary/Overall.
+        if "-screen-" in job_dir.name:
+            continue
         # A local-dataset job is only shown when it is an authored-profile benchmark run
         # (its own `authored` jobs); local audits and repairs stay hidden.
         if is_local_job(config) and profile != "authored":
