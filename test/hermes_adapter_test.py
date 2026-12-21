@@ -75,6 +75,11 @@ def main() -> int:
     check("hermes config pins agent.reasoning_effort",
           pinned["agent"]["reasoning_effort"] == "low" and pinned["agent"]["max_turns"] == 250,
           str(pinned))
+    off = yaml.safe_load(h.with_reasoning_effort(base, "off"))
+    check("shared 'off' maps to Hermes's 'none' (disabled), not a silent default",
+          off["agent"]["reasoning_effort"] == "none", str(off))
+    check("effort value is normalized", 
+          yaml.safe_load(h.with_reasoning_effort(base, " Low "))["agent"]["reasoning_effort"] == "low")
     options = h.HermesOptions(reasoning_effort="low", max_turns=250)
     check("HermesOptions accepts the parity kwargs",
           options.reasoning_effort == "low" and options.max_turns == 250, str(options))

@@ -27,6 +27,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 
+# The shared reasoning-effort vocabulary of the parity contract (moca's
+# modelEffort list; Pi's --thinking takes the same seven). Hermes has no
+# `off` — its adapter translates it — and OpenCode passes the value through.
+ZEN_EFFORTS = ("off", "minimal", "low", "medium", "high", "xhigh", "max")
+
 
 def env(name: str, default: str | None = None) -> str | None:
     value = os.environ.get(name)
@@ -52,7 +57,13 @@ def agents(profile: str) -> list[dict]:
     # Parity contract (docs/prereg-full-v2.md): all four arms share the model,
     # reasoning effort and the 250 step/turn cap where their adapter exposes
     # one; no optional packages/plugins/MCP/codemode are provisioned.
-    zen_effort = env("ZEN_EFFORT", "low")
+    zen_effort = env("ZEN_EFFORT", "low").strip().lower()
+    if zen_effort not in ZEN_EFFORTS:
+        # Fail at render time, not inside 492 trials: an unlisted value would
+        # pass the moca kwargs (plain str) and blow up at session start.
+        sys.exit(
+            f"render_config: ZEN_EFFORT={zen_effort!r} must be one of {', '.join(ZEN_EFFORTS)}"
+        )
     max_steps = env_int("MOCA_MAX_STEPS", 250)
     pi_default_tools = ["read", "bash", "edit", "write", "grep", "find", "ls"]
     moca_kwargs: dict = {

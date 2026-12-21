@@ -232,7 +232,7 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 | Variable | Default | Purpose |
 |---|---|---|
 | `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca, OpenCode, Pi and Hermes |
-| `ZEN_EFFORT` | `low` | reasoning effort pinned for all four arms in the parity contract (moca `modelEffort`, OpenCode `build.reasoningEffort`, Pi `--thinking`, Hermes `agent.reasoning_effort`) |
+| `ZEN_EFFORT` | `low` | reasoning effort pinned for all four arms in the parity contract (moca `modelEffort`, OpenCode `build.reasoningEffort`, Pi `--thinking`, Hermes `agent.reasoning_effort`); one of `off,minimal,low,medium,high,xhigh,max` — validated at render; moca pins below v0.7.11 predate the key and drop it, Hermes spells `off` as `none` |
 | `MOCA_VERSION` | `v0.9.5` | pinned moca release package (the accepted baseline) |
 | `MOCA_MAX_STEPS` | `250` | shared step/turn cap of the parity contract: moca `context.maxSteps` (moca's own default is 40), OpenCode `build.steps`, Pi `max_turns`, Hermes `agent.max_turns` (cap semantics differ; declared residual) |
 | `MOCA_MODE` | `yolo` | moca permission mode, rendered into the job config (v0.7.2 made `auto` moca's default) |

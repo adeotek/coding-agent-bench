@@ -101,6 +101,17 @@ def main() -> int:
     cfg, _ = build_with(TASK_NAMES="fix-git", MOCA_CODEMODE="on")
     check("MOCA_CODEMODE=on is rendered", moca_kwargs(cfg).get("codemode") == "on", str(moca_kwargs(cfg)))
 
+    cfg, _ = build_with(TASK_NAMES="fix-git", ZEN_EFFORT="MEDIUM")
+    check("ZEN_EFFORT is normalized to lowercase",
+          moca_kwargs(cfg).get("effort") == "medium"
+          and (by_import(cfg, "agents.pi:Pi").get("kwargs") or {}).get("reasoning_effort") == "medium", str(cfg["agents"]))
+    try:
+        build_with(TASK_NAMES="fix-git", ZEN_EFFORT="hgih")
+    except SystemExit as exc:
+        check("unknown ZEN_EFFORT fails at render", "ZEN_EFFORT" in str(exc), str(exc))
+    else:
+        check("unknown ZEN_EFFORT fails at render", False, "no SystemExit raised")
+
     cfg, _ = build_with(TASK_NAMES="fix-git")
     names = [a.get("name") or a.get("import_path") for a in cfg["agents"]]
     check("four arms: moca, opencode, pi, hermes", len(names) == 4 and

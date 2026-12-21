@@ -64,10 +64,17 @@ class HermesOptions(_UpstreamHermesOptions):
     )
 
 
+# moca/Pi spell "thinking disabled" as `off`; Hermes's vocabulary has no
+# `off` and would silently fall back to its default (medium), so translate.
+_EFFORT_ALIASES = {"off": "none"}
+
+
 def with_reasoning_effort(config_yaml: str, reasoning_effort: str | None) -> str:
     """Add ``agent.reasoning_effort`` to the generated Hermes config YAML."""
     if not reasoning_effort:
         return config_yaml
+    value = reasoning_effort.strip().lower()
+    value = _EFFORT_ALIASES.get(value, value)
     data = yaml.safe_load(config_yaml)
     if not isinstance(data, dict):
         raise ValueError("Hermes config YAML did not parse to a mapping")
@@ -75,7 +82,7 @@ def with_reasoning_effort(config_yaml: str, reasoning_effort: str | None) -> str
     if not isinstance(agent, dict):
         agent = {}
         data["agent"] = agent
-    agent["reasoning_effort"] = reasoning_effort
+    agent["reasoning_effort"] = value
     return yaml.safe_dump(data, sort_keys=False)
 
 

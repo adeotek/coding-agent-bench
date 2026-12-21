@@ -59,6 +59,10 @@ _CODEMODE_MODES = ("", "off", "on")
 # The v0.4.0 permission-mode overhaul replaced the legacy --yolo flag with
 # `--mode yolo`; version bisects must speak both dialects.
 _MODE_FLAG_SINCE = (0, 4)
+# `modelEffort` arrived in v0.7.11; moca's config decode is strict
+# (DisallowUnknownFields), so writing the key for an older pinned release
+# fails the run at config load instead of ignoring it.
+_EFFORT_KEY_SINCE = (0, 7, 11)
 _OUTPUT_FILENAME = "moca.txt"
 _SESSION_FILENAME = "moca-session.jsonl"
 # Name of the agent-phase env var holding the provider API key; the generated
@@ -69,16 +73,27 @@ _API_KEY_ENV = "OPENCODE_API_KEY"
 log = logging.getLogger(__name__)
 
 
+def _version_tuple(version: str | None) -> tuple[int, int, int] | None:
+    """``v0.7.11`` → ``(0, 7, 11)``; None when the string is unparsable."""
+    raw = (version or _DEFAULT_VERSION).lstrip("v")
+    try:
+        parts = [int(part.split("-")[0]) for part in raw.split(".")]
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if len(parts) < 2:
+        return None
+    while len(parts) < 3:
+        parts.append(0)
+    return parts[0], parts[1], parts[2]
+
+
 def permission_flags(version: str | None, mode: str) -> str:
     """Permission flags for a pinned moca version: ``--mode <m>`` on
     v0.4.0+, the legacy ``--yolo`` on v0.3.x (its only permission flag)."""
     if not mode:
         return ""
-    raw = (version or _DEFAULT_VERSION).lstrip("v")
-    try:
-        major, minor = (int(part.split("-")[0]) for part in raw.split(".")[:2])
-    except (AttributeError, TypeError, ValueError):
-        major, minor = _MODE_FLAG_SINCE  # unparsable → assume current CLI
+    parsed = _version_tuple(version)
+    major, minor = parsed[:2] if parsed else _MODE_FLAG_SINCE  # unparsable → assume current CLI
     if (major, minor) >= _MODE_FLAG_SINCE:
         return f"--mode {shlex.quote(mode)} "
     if mode != "yolo":
@@ -86,6 +101,16 @@ def permission_flags(version: str | None, mode: str) -> str:
             f"moca {version}: only --yolo exists below v0.4.0 (asked for mode {mode!r})"
         )
     return "--yolo "
+
+
+def effort_supported(version: str | None) -> bool:
+    """Whether the pinned release knows ``modelEffort`` (v0.7.11+).
+
+    The config decode is strict, so an older pin must not be handed the key.
+    An unparsable version is assumed current, like ``permission_flags``.
+    """
+    parsed = _version_tuple(version)
+    return parsed is None or parsed >= _EFFORT_KEY_SINCE
 
 
 class MocaOptions(InstalledAgentOptions):
@@ -140,7 +165,8 @@ def agent_config(
     the API key is referenced through ``env:OPENCODE_API_KEY`` and never
     embedded; ``codemode`` is written only when ``on`` because v0.8.x pins
     reject a config key they predate; ``effort`` writes ``modelEffort`` only
-    when non-empty.
+    when non-empty (``run()`` gates it on the pinned release, since pins
+    below v0.7.11 predate the key and strict-decode the config).
     """
     if not model_name or "/" not in model_name:
         raise ValueError(
@@ -257,11 +283,21 @@ class Moca(BaseInstalledAgent):
 
         # Minimal config; the key is referenced, never embedded. maxSteps
         # bounds the run's tool batches (moca exits 3 when it runs out).
+        # Effort is dropped for pins that predate `modelEffort` (v0.7.11):
+        # strict config decode rejects the unknown key.
+        effort = self.options.effort
+        if effort and not effort_supported(self._version):
+            log.warning(
+                "moca %s predates modelEffort (v0.7.11); dropping effort=%r",
+                self._version or _DEFAULT_VERSION,
+                effort,
+            )
+            effort = ""
         config = agent_config(
             self.model_name,
             max_steps=self.options.max_steps,
             codemode=self.options.codemode,
-            effort=self.options.effort,
+            effort=effort,
         )
         env = dict(self.model_connection.env)
         await self.exec_as_agent(
