@@ -40,7 +40,7 @@ docs/tb2-full-v2.txt         full-v2 frozen instrument: full-v1 + 14 screened ca
 docs/screen-2026-12-20.md    generated 51-cell screen report (moca + opencode, k=3) behind full-v2
 docs/prereg-core-v1.md       pre-registration of core-v1 and the release-regression thresholds
 docs/prereg-full-v1.md       pre-registration of full-v1 (arms, top-up rule, delta = 5 pts)
-docs/prereg-full-v2.md       pre-registration of full-v2 (task list frozen; parity arm configuration pending)
+docs/prereg-full-v2.md       pre-registration of full-v2 (task list + parity arm configuration, frozen 2026-12-21)
 docs/authored-v1.txt         authored-v1 Go/.NET suite: 6 cells (3 Go, 3 .NET 11), frozen 2026-12-19
 docs/prereg-authored-v1.md   pre-registration of authored-v1 (cells, k=3, top-up, composite arrangement)
 docs/authored-tasks.json     provenance + audit records for the authored cells (failure class only)
@@ -135,7 +135,7 @@ Two frozen Terminal-Bench lists drive the sized instruments (`docs/prereg-core-v
 | `audit` | `TASK_FILE` | — | Harbor oracle/nop pair (zero tokens) |
 
 - **core** is the cheap, frozen release instrument: run it with `AGENTS=moca` on every moca release to gate against `docs/moca-baseline.json` (see Release gate below) and fill the History page. It cannot resolve swings below ~20 pts at k=3; "no regression detected at core-v1 resolution" is its honest flat answer.
-- **full** is the milestone comparison arm set: all four agents, top-up rule from `docs/prereg-full-v2.md`. `full-v2` was frozen 2026-12-21 from the 51-cell screen (`docs/screen-2026-12-20.md`, 14 candidates ≥ 8 gate): full-v1 plus the 14 screened cells. `full-v1` stays the stock-config baseline; full-v2's parity arm configuration is pre-registered in `docs/prereg-full-v2.md` before its first paid trial. `all` is the 89-cell registry for screening and audits.
+- **full** is the milestone comparison arm set: all four agents, top-up rule from `docs/prereg-full-v2.md`. `full-v2` was frozen 2026-12-21 from the 51-cell screen (`docs/screen-2026-12-20.md`, 14 candidates ≥ 8 gate): full-v1 plus the 14 screened cells. `full-v1` stays the frozen stock-config baseline. `full-v2` runs the **parity contract** (same model, `ZEN_EFFORT=low`, permissive execution, a 250 step/turn cap wherever the adapter exposes one, all built-in code tools exposed, no optional packages/MCP/skills provisioned; native skills/web/MCP/prompt differences are declared residuals in `docs/prereg-full-v2.md` and `docs/plans/2026-12-21-agent-parity.md`). The contract is applied by `render_config.py` to every newly rendered arm config; stock results already in `results/jobs/` were rendered before it and stay labeled stock. `all` is the 89-cell registry for screening and audits.
 - **authored** runs the Go/.NET suite (below) as its own local dataset job, never mixed into a `terminal-bench` job — once per core, once per full.
 - Runs take **hours**, not minutes at `N_CONCURRENT=2`; API cost is real. All comparison profiles default to **`N_ATTEMPTS=3`** because one attempt is one draw from a cell's own rate — set `N_ATTEMPTS=1` only for a wiring check, and expect `bench_report.py matrix` to refuse the job.
 - Prefer a **fixed task list** for comparability across runs: `TASK_FILE=docs/tb2-core-v1.txt make dry-run ARGS=core` (TASK_FILE overrides any profile's list, and is how top-ups and screens are run).
@@ -232,8 +232,9 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 | Variable | Default | Purpose |
 |---|---|---|
 | `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca, OpenCode, Pi and Hermes |
+| `ZEN_EFFORT` | `low` | reasoning effort pinned for all four arms in the parity contract (moca `modelEffort`, OpenCode `build.reasoningEffort`, Pi `--thinking`, Hermes `agent.reasoning_effort`) |
 | `MOCA_VERSION` | `v0.9.5` | pinned moca release package (the accepted baseline) |
-| `MOCA_MAX_STEPS` | `250` | moca `context.maxSteps` (moca's own default is 40; limits are reported) |
+| `MOCA_MAX_STEPS` | `250` | shared step/turn cap of the parity contract: moca `context.maxSteps` (moca's own default is 40), OpenCode `build.steps`, Pi `max_turns`, Hermes `agent.max_turns` (cap semantics differ; declared residual) |
 | `MOCA_MODE` | `yolo` | moca permission mode, rendered into the job config (v0.7.2 made `auto` moca's default) |
 | `MOCA_CODEMODE` | `off` | moca's experimental codemode surface (`on`/`off`, v0.9.0+): `on` replaces the eight-tool prompt with one `codemode` tool; rendered into the job config and, when `on`, written as `codemode.mode` into the generated `config.jsonc` |
 | `JOB_LABEL` | — | optional slug inserted into the job name (`cab-<profile>-<label>-<stamp>-<pid>`) so single-agent arms are distinguishable in the store |
@@ -261,7 +262,7 @@ Anything the wrapper doesn't expose can be passed straight through to Harbor:
 - **Harbor**: pinned by `HARBOR_VERSION`. `make setup` installs exactly that version with `--python $HARBOR_PYTHON`, and `scripts/bench.sh run|dry-run` **hard-fail** when the installed version differs — `HARBOR_ALLOW_VERSION_MISMATCH=1` is the deliberate one-off override.
 - **moca**: pinned by `MOCA_VERSION` (release tarball, sha256-verified against the release's `checksums.txt`).
 - **Dataset**: `TB_VERSION=2.0` (use `TASK_NAMES` for exact task sets; Harbor caches task copies). The comparison set is checked in as `docs/tb2-comparison-27.txt` — `TASK_FILE=docs/tb2-comparison-27.txt` (it lives in the repo so it can't be lost to a scratch-dir sweep).
-- **Agents**: all four are pinned — moca `MOCA_VERSION` (release tarball, sha256-verified), OpenCode `OPENCODE_VERSION` (npm `@opencode/cli`), Pi `PI_VERSION` (npm `@earendil-works/pi-coding-agent`) and Hermes `HERMES_VERSION` (`NousResearch/hermes-agent` tag). `MOCA_MAX_STEPS` and `MOCA_MODE` record moca's step budget and permission stance. All agents accept `--ak version=…`; values must be valid for that tool's source.
+- **Agents**: all four are pinned — moca `MOCA_VERSION` (release tarball, sha256-verified), OpenCode `OPENCODE_VERSION` (npm `@opencode/cli`), Pi `PI_VERSION` (npm `@earendil-works/pi-coding-agent`, driven by the `agents/pi.py` subclass that writes `defaultTools` for the parity contract), and Hermes `HERMES_VERSION` (`NousResearch/hermes-agent` tag, driven by `agents/hermes.py`, which also injects `agent.reasoning_effort`). `ZEN_EFFORT`, `MOCA_MAX_STEPS`, `MOCA_MODE` and `MOCA_CODEMODE` record the shared effort/cap, moca's step budget and the permission/codemode stances. All agents accept `--ak version=…`; values must be valid for that tool's source.
 - The rendered effective config is saved to `results/effective-<profile>.json` (refreshed for inspection) and copied into each job directory, so every run records exactly what ran. A `run` renders to a per-run `results/effective-<profile>-<timestamp>-<pid>.json` and hands *that* path to Harbor, so two concurrent runs cannot pick up each other's config between render and exec (the canonical name is only a convenience copy).
 
 ## Extending

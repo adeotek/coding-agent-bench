@@ -1,9 +1,8 @@
 # Pre-registration — full-v2 comparison instrument (2026-12-21)
 
-Status: **task list frozen; arm configuration is not yet frozen** (see Configuration below). No
-full-v2 paid trial may start until the Configuration section is filled in and committed. Once the
-first full-v2 trial starts, nothing above the `Outcome` section changes; a change means a new
-version file (`docs/tb2-full-v3.txt`, `docs/prereg-full-v3.md`).
+Status: task list, arm configuration and decision rules frozen 2026-12-21. No full-v2 paid trial
+has run. Once the first full-v2 trial starts, nothing above the `Outcome` section changes; a
+change means a new version file (`docs/tb2-full-v3.txt`, `docs/prereg-full-v3.md`).
 
 ## Purpose
 
@@ -35,15 +34,52 @@ published as the frozen stock-config baseline; they are not rewritten by full-v2
 - **Unit:** score = mean of the per-cell pass rates over the scoreable cells; a no-verdict trial
   leaves its cell's denominator and never scores 0.
 
-## Configuration (to be frozen before the first paid trial)
+## Configuration (frozen 2026-12-21, before the first paid trial)
 
-The 2026-12-20 screen measured **stock** configurations. `full-v1` remains the stock-config
-baseline. For `full-v2`, the user directed **feature parity** across the four arms (moca baseline
-features/constraints), after a feature comparison. The parity contract — per-arm tool surface,
-skills/instruction surface, permissions, effort, step/turn budget, and any declared residuals —
-must be written into this section (with exact env/kwargs/files and a runtime audit) and committed
-before any full-v2 trial is launched. Until then, this document freezes only the task list, the
-decision rule and the reporting rules.
+`full-v1` stays the frozen **stock** baseline. `full-v2` is the **parity** comparison: the four
+arms share the contract below and every native difference is a declared residual. The user
+approved the recommended contract on 2026-12-21 (plan:
+`docs/plans/2026-12-21-agent-parity.md`); implementation is `scripts/render_config.py` plus the
+adapter changes listed here.
+
+- **Common contract**
+  - model `opencode-go/deepseek-v4.1-flash` (`ZEN_MODEL`), same key path (`OPENCODE_API_KEY`), one
+    Docker sandbox, each task's own verifier, base k = 3;
+  - reasoning effort **low** (`ZEN_EFFORT=low`), pinned in every arm;
+  - full permissions, no approval prompts: moca `--mode yolo`, OpenCode `--auto`, Hermes `--yolo`,
+    Pi with no permission extension (OS permissions);
+  - step/turn cap **250** (`MOCA_MAX_STEPS=250`) wherever the adapter exposes one;
+  - all built-in code tools exposed; **no** optional packages/plugins/extensions, **no** MCP
+    servers, **no** skills/AGENTS pack provisioned, `codemode` off on all arms;
+  - web and MCP are **outside the parity claim** (native extras); skills are **outside the parity
+    claim** (native catalogs are not normalized).
+- **Per-arm rendering**
+  - moca v0.9.5: `agents.moca:Moca`; `effort=low` writes `modelEffort`, `max_steps=250` writes
+    `context.maxSteps`, `mode=yolo`, `codemode=off` (config.jsonc key omitted);
+  - OpenCode 2.5.1: `agents.opencode_v2:OpenCodeV2`; `opencode_config` overlay
+    `{"agent":{"build":{"reasoningEffort":"low","steps":250}}}` (deep-merged into
+    `opencode.json`); `--thinking --auto --standalone --format=json`;
+  - Pi 1.10.0: `agents.pi:Pi` (subclass of Harbor's Pi adapter); `default_tools` =
+    `["read","bash","edit","write","grep","find","ls"]` written to `~/.pi/agent/settings.json`
+    at install; `reasoning_effort=low` (`--thinking low`); `max_turns=250` (Harbor's max-turns
+    extension); no packages, no `@gotgenes/pi-permission-system`;
+  - Hermes Agent v1.0.7: `agents.hermes:Hermes`; `reasoning_effort=low` appended as
+    `agent.reasoning_effort` in `/tmp/hermes/config.yaml`; `max_turns=250` via Harbor's existing
+    `agent.max_turns`; `--yolo --provider custom:runtime`, no MCP/skills supplied.
+- **Declared residuals (never claimed as equalized)**
+  - system prompts and agent loops/compaction differ by product;
+  - native skill catalogs differ (moca's 6 built-ins + seeded `rtk`/`graphify` when their CLIs
+    exist; Hermes's bundled skill catalog; OpenCode/Pi none provisioned);
+  - `web`/MCP availability differs (moca built-in `web`+lazy `mcp`; OpenCode/Hermes web tools;
+    Pi no built-in web tool, no MCP configured anywhere);
+  - cap semantics differ: moca `maxSteps` tool-batch budget, OpenCode `steps` agentic iterations
+    with a forced text-only response, Pi `max_turns` completed model turns via an extension that
+    appends a budget sentence to its system prompt, Hermes `max_turns` tool-calling iterations;
+  - native extras (e.g. Hermes memory/delegation, OpenCode subagent/LSP paths) remain as shipped;
+  - stock `full-v1` results are reported separately and are not pooled with full-v2.
+- **Pre-run verification:** `make test`; `make dry-run ARGS=full` (validates Harbor kwargs/imports/
+  credentials, 492 trials configured, zero spend). A runtime audit of each arm's effective tool
+  list/effort/cap/skills surface is required with the first paid trial.
 
 ## Decision rule (shared with the bench's `verdict()`)
 

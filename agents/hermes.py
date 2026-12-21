@@ -38,7 +38,12 @@ from __future__ import annotations
 import json
 from typing import override
 
+import yaml
+from pydantic import Field
+
+from harbor.agents.capabilities import AgentCapabilities
 from harbor.agents.installed.hermes import Hermes as _UpstreamHermes
+from harbor.agents.installed.hermes import HermesOptions as _UpstreamHermesOptions
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 from harbor.models.trial.result import AgentInfo, ModelInfo
@@ -46,6 +51,30 @@ from harbor.models.trial.result import AgentInfo, ModelInfo
 # One data root for install, version check and run (upstream's run() already
 # points HERMES_HOME here; the stock install left it at ~/.hermes instead).
 _HERMES_HOME = "/tmp/hermes"
+
+
+class HermesOptions(_UpstreamHermesOptions):
+    """Harbor Hermes options plus the parity reasoning-effort pin."""
+
+    reasoning_effort: str | None = Field(
+        default=None,
+        description="agent.reasoning_effort written into config.yaml; None leaves Hermes's default.",
+    )
+
+
+def with_reasoning_effort(config_yaml: str, reasoning_effort: str | None) -> str:
+    """Add ``agent.reasoning_effort`` to the generated Hermes config YAML."""
+    if not reasoning_effort:
+        return config_yaml
+    data = yaml.safe_load(config_yaml)
+    if not isinstance(data, dict):
+        raise ValueError("Hermes config YAML did not parse to a mapping")
+    agent = data.get("agent")
+    if not isinstance(agent, dict):
+        agent = {}
+        data["agent"] = agent
+    agent["reasoning_effort"] = reasoning_effort
+    return yaml.safe_dump(data, sort_keys=False)
 
 
 def session_totals(jsonl_text: str) -> dict | None:
@@ -88,6 +117,25 @@ def session_totals(jsonl_text: str) -> dict | None:
 
 class Hermes(_UpstreamHermes):
     """Hermes Agent driven through Harbor's Hermes agent, install path fixed."""
+
+    # Upstream's Hermes adapter has no reasoning-effort knob; our subclass
+    # writes agent.reasoning_effort into config.yaml, so declare the capability
+    # (Harbor's parse_options refuses reasoning_effort unless advertised).
+    capabilities = AgentCapabilities(
+        base_url=True,
+        atif=True,
+        resume=True,
+        skills=True,
+        mcp_servers=True,
+        reasoning_effort=True,
+    )
+    options_model = HermesOptions
+    options: HermesOptions
+
+    def _build_config_yaml(self, model: str, max_turns: int | None = None, *, connection=None) -> str:
+        """Delegate to Harbor's config builder, then pin agent.reasoning_effort."""
+        config_yaml = super()._build_config_yaml(model, max_turns, connection=connection)
+        return with_reasoning_effort(config_yaml, getattr(self.options, "reasoning_effort", None))
 
     @staticmethod
     @override

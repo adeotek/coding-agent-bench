@@ -49,9 +49,16 @@ def agents(profile: str) -> list[dict]:
     if profile == "audit":
         return [{"name": "oracle"}, {"name": "nop"}]
     zen = env("ZEN_MODEL", "opencode-go/deepseek-v4.1-flash")
+    # Parity contract (docs/prereg-full-v2.md): all four arms share the model,
+    # reasoning effort and the 250 step/turn cap where their adapter exposes
+    # one; no optional packages/plugins/MCP/codemode are provisioned.
+    zen_effort = env("ZEN_EFFORT", "low")
+    max_steps = env_int("MOCA_MAX_STEPS", 250)
+    pi_default_tools = ["read", "bash", "edit", "write", "grep", "find", "ls"]
     moca_kwargs: dict = {
         "version": env("MOCA_VERSION", "v0.9.5"),
-        "max_steps": env_int("MOCA_MAX_STEPS", 250),
+        "max_steps": max_steps,
+        "effort": zen_effort,
         # Rendered, not inherited: v0.7.2 changed moca's default
         # permission mode to `auto`, so the protocol's yolo stance
         # has to be visible in the recorded job config.
@@ -78,15 +85,36 @@ def agents(profile: str) -> list[dict]:
                 # install + the run command and inherits everything else.
                 "import_path": "agents.opencode_v2:OpenCodeV2",
                 "model_name": zen,
-                "kwargs": {"version": env("OPENCODE_VERSION", "2.5.1")},
+                "kwargs": {
+                    "version": env("OPENCODE_VERSION", "2.5.1"),
+                    # OpenCode's build agent: pin the same effort and step cap
+                    # via its config overlay (Harbor deep-merges it into
+                    # opencode.json). `steps` is OpenCode's agentic-iteration cap.
+                    "opencode_config": {
+                        "agent": {
+                            "build": {
+                                "reasoningEffort": zen_effort,
+                                "steps": max_steps,
+                            }
+                        }
+                    },
+                },
             },
         ),
         (
             "pi",
             {
-                "name": "pi",
+                # Subclass of Harbor's Pi adapter: adds defaultTools (Pi ships
+                # grep/find/ls built-in but off by default) plus the parity
+                # reasoning effort and turn cap. No packages/extensions.
+                "import_path": "agents.pi:Pi",
                 "model_name": zen,
-                "kwargs": {"version": env("PI_VERSION", "1.10.0")},
+                "kwargs": {
+                    "version": env("PI_VERSION", "1.10.0"),
+                    "reasoning_effort": zen_effort,
+                    "max_turns": max_steps,
+                    "default_tools": pi_default_tools,
+                },
             },
         ),
         (
@@ -110,7 +138,11 @@ def agents(profile: str) -> list[dict]:
                 "base_url": env("HERMES_BASE_URL", "https://opencode.ai/zen/go/v1"),
                 "model_api_key_name": "OPENCODE_API_KEY",
                 "model_api_format": "openai_chat_completions",
-                "kwargs": {"version": env("HERMES_VERSION", "v1.0.7")},
+                "kwargs": {
+                    "version": env("HERMES_VERSION", "v1.0.7"),
+                    "reasoning_effort": zen_effort,
+                    "max_turns": max_steps,
+                },
             },
         ),
     ]

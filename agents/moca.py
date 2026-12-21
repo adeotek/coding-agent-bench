@@ -10,9 +10,10 @@ This integration (``BaseInstalledAgent``):
   release's ``checksums.txt``),
 * writes a minimal ``~/.config/moca/config.jsonc`` naming the model,
   referencing the API key by environment-variable indirection
-  (``env:OPENCODE_API_KEY``) — the key itself is never written to disk — and
-  setting ``context.maxSteps`` (the tool-batch budget before moca takes its
-  tool-less wrap-up turn and exits 3 as "incomplete"),
+  (``env:OPENCODE_API_KEY``) — the key itself is never written to disk —
+  optionally pinning ``modelEffort``, and setting ``context.maxSteps`` (the
+  tool-batch budget before moca takes its tool-less wrap-up turn and exits 3
+  as "incomplete"),
 * runs ``moca --mode yolo -p <instruction>`` (the v0.4.0 permission-mode
   overhaul replaced the ``--yolo`` flag; older pinned versions are driven with
   ``--yolo`` — see ``permission_flags``), teeing output into the trial logs
@@ -114,6 +115,16 @@ class MocaOptions(InstalledAgentOptions):
             "config key so older pinned releases keep parsing."
         ),
     )
+    effort: str = Field(
+        default="",
+        description=(
+            "modelEffort written into the generated config (off|minimal|low|"
+            "medium|high|xhigh|max); empty omits the key."
+        ),
+    )
+
+
+_EFFORTS = ("off", "minimal", "low", "medium", "high", "xhigh", "max")
 
 
 def agent_config(
@@ -121,13 +132,15 @@ def agent_config(
     *,
     max_steps: int = _DEFAULT_MAX_STEPS,
     codemode: str = "off",
+    effort: str = "",
 ) -> dict:
     """The ``~/.config/moca/config.jsonc`` written for one run.
 
     Pure so the config contract is testable without Harbor (``make test``):
     the API key is referenced through ``env:OPENCODE_API_KEY`` and never
     embedded; ``codemode`` is written only when ``on`` because v0.8.x pins
-    reject a config key they predate.
+    reject a config key they predate; ``effort`` writes ``modelEffort`` only
+    when non-empty.
     """
     if not model_name or "/" not in model_name:
         raise ValueError(
@@ -142,6 +155,11 @@ def agent_config(
         raise ValueError(f"codemode must be one of {_CODEMODE_MODES[1:]} (got {codemode!r})")
     if mode == "on":
         config["codemode"] = {"mode": "on"}
+    effort_value = (effort or "").strip().lower()
+    if effort_value:
+        if effort_value not in _EFFORTS:
+            raise ValueError(f"effort must be one of {_EFFORTS} (got {effort!r})")
+        config["modelEffort"] = effort_value
     return config
 
 
@@ -243,6 +261,7 @@ class Moca(BaseInstalledAgent):
             self.model_name,
             max_steps=self.options.max_steps,
             codemode=self.options.codemode,
+            effort=self.options.effort,
         )
         env = dict(self.model_connection.env)
         await self.exec_as_agent(

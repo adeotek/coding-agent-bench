@@ -45,6 +45,12 @@ def main() -> int:
           zen["providers"] == {"opencode-go": {"apiKey": "env:OPENCODE_API_KEY"}}, str(zen["providers"]))
     check("zen: maxSteps written", zen["context"] == {"maxSteps": 250}, str(zen.get("context")))
     check("zen: codemode off writes no codemode block", "codemode" not in zen, str(zen))
+    check("zen: empty effort writes no modelEffort", "modelEffort" not in zen, str(zen))
+
+    low = agent_config("opencode-go/deepseek-v4.1-flash", effort="low")
+    check("effort: modelEffort written", low.get("modelEffort") == "low", str(low))
+    check("effort: does not disturb maxSteps",
+          low.get("context") == {"maxSteps": 250}, str(low.get("context")))
 
     on = agent_config("opencode-go/deepseek-v4.1-flash", codemode="on")
     check("codemode on: block written", on.get("codemode") == {"mode": "on"}, str(on.get("codemode")))
@@ -57,6 +63,8 @@ def main() -> int:
     expect_error("missing provider/model is refused", lambda: agent_config("deepseek-v4.1-flash"))
     expect_error("unknown codemode value is refused",
                  lambda: agent_config("opencode-go/x", codemode="always"))
+    expect_error("unknown effort value is refused",
+                 lambda: agent_config("opencode-go/x", effort="ultra"))
 
     print()
     if FAILS:
