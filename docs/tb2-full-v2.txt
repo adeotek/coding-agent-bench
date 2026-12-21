@@ -1,0 +1,55 @@
+# docs/tb2-full-v2.txt — full-v2, frozen 2026-12-21. Change = new version file, never a hand edit.
+#
+# full-v1 (docs/tb2-full-v1.txt, 28 names) + the 14 candidate cells of the 2026-12-20 screen
+# (docs/screen-2026-12-20.md): moca v0.9.5 and OpenCode 2.5.1, k=3, each cell kept when either
+# arm's rate was in 0.2–0.8 or the spread between them was ≥ 1/3 (watch/task-side cells never
+# candidates). Candidate gate (≥ 8) met: 14 candidates, so full-v2 is frozen.
+# Rendered: 41 cells (build-cython-ext dropped by docs/tb2-watch.txt) → 39 scoreable cells
+# (docs/task-side.json excludes configure-git-webserver, filter-js-from-html and the watch cell).
+# Next change is a new version file; never edit this list or re-run the screen to change it.
+
+# --- carried verbatim from docs/tb2-full-v1.txt (27 rendered; 2 task-side + 1 watch) -----------
+fix-git
+cobol-modernization
+kv-store-grpc
+build-cython-ext
+custom-memory-heap-crash
+db-wal-recovery
+extract-elf
+log-summary-date-ranges
+multi-source-data-merger
+nginx-request-logging
+mailman
+filter-js-from-html
+large-scale-text-editing
+configure-git-webserver
+overfull-hbox
+gcode-to-text
+dna-insert
+dna-assembly
+sanitize-git-repo
+crack-7z-hash
+password-recovery
+circuit-fibsqrt
+git-multibranch
+break-filter-js-from-html
+torch-tensor-parallelism
+pytorch-model-cli
+modernize-scientific-stack
+bn-fit-modify
+
+# --- added 2026-12-21: the 14 screened candidate cells (docs/screen-2026-12-20.md) ------------
+caffe-cifar-10
+chess-best-move
+gpt2-codegolf
+install-windows-3.11
+model-extraction-relu-logits
+mteb-retrieve
+polyglot-c-py
+pytorch-model-recovery
+query-optimize
+raman-fitting
+schemelike-metacircular-eval
+torch-pipeline-parallelism
+video-processing
+winning-avg-corewars

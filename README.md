@@ -35,9 +35,12 @@ docs/tb2-watch.txt           the 11 cells that are not healthy (derived; make ru
 docs/tb2-subset-24.txt       the comparison set: the fixed 12 + 12 cells moca cannot pass cheaply
 docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 round (subset-24 + 4 never-run cells)
 docs/tb2-core-v1.txt         core-v1 frozen instrument: 12 cells (5 anchors + 7 signal), frozen 2026-12-19
-docs/tb2-full-v1.txt         full-v1 frozen instrument: content-identical to tb2-comparison-27
+docs/tb2-full-v1.txt         full-v1 frozen instrument: content-identical to tb2-comparison-27 (stock baseline)
+docs/tb2-full-v2.txt         full-v2 frozen instrument: full-v1 + 14 screened candidate cells (41 rendered → 39 scoreable)
+docs/screen-2026-12-20.md    generated 51-cell screen report (moca + opencode, k=3) behind full-v2
 docs/prereg-core-v1.md       pre-registration of core-v1 and the release-regression thresholds
 docs/prereg-full-v1.md       pre-registration of full-v1 (arms, top-up rule, delta = 5 pts)
+docs/prereg-full-v2.md       pre-registration of full-v2 (task list frozen; parity arm configuration pending)
 docs/authored-v1.txt         authored-v1 Go/.NET suite: 6 cells (3 Go, 3 .NET 11), frozen 2026-12-19
 docs/prereg-authored-v1.md   pre-registration of authored-v1 (cells, k=3, top-up, composite arrangement)
 docs/authored-tasks.json     provenance + audit records for the authored cells (failure class only)
@@ -120,26 +123,26 @@ This pulls a small task image, installs each agent CLI inside the container, run
 
 ### 2. Two instruments — core and full (plus all)
 
-Two frozen Terminal-Bench lists drive the sized instruments (`docs/prereg-core-v1.md`, `docs/prereg-full-v1.md`), plus the local authored suite:
+Two frozen Terminal-Bench lists drive the sized instruments (`docs/prereg-core-v1.md`, `docs/prereg-full-v2.md`), plus the local authored suite:
 
 | profile | list | cells | what it is for |
 |---|---|---|---|
 | `core` | `docs/tb2-core-v1.txt` | 12 (5 anchors + 7 signal) | moca release gate + version timeline (`AGENTS=moca`, ~1.4 h, ~$0.45) |
-| `full` | `docs/tb2-full-v1.txt` | 27 rendered → 25 scoreable | four-arm comparison milestone (all arms) |
+| `full` | `docs/tb2-full-v2.txt` | 41 rendered → 39 scoreable | four-arm comparison milestone (all arms) |
 | `all` | Terminal-Bench 2.0 | 89 | screening / audits (expensive: hours, GBs of images) |
 | `authored` | `docs/authored-v1.txt` | 6 (3 Go, 3 .NET 11) | local-only Go/.NET suite, run for core and full |
 | `subset` | Terminal-Bench 2.0 | `N_TASKS` (20) | legacy fixed-size subset |
 | `audit` | `TASK_FILE` | — | Harbor oracle/nop pair (zero tokens) |
 
 - **core** is the cheap, frozen release instrument: run it with `AGENTS=moca` on every moca release to gate against `docs/moca-baseline.json` (see Release gate below) and fill the History page. It cannot resolve swings below ~20 pts at k=3; "no regression detected at core-v1 resolution" is its honest flat answer.
-- **full** is the milestone comparison arm set: all four agents, top-up rule from `docs/prereg-full-v1.md`; `full-v2` will swap the list when the 51-cell screen (`docs/tb2-screen-candidates.txt`) yields ≥ 8 candidate cells. `all` is the 89-cell registry for screening and audits.
+- **full** is the milestone comparison arm set: all four agents, top-up rule from `docs/prereg-full-v2.md`. `full-v2` was frozen 2026-12-21 from the 51-cell screen (`docs/screen-2026-12-20.md`, 14 candidates ≥ 8 gate): full-v1 plus the 14 screened cells. `full-v1` stays the stock-config baseline; full-v2's parity arm configuration is pre-registered in `docs/prereg-full-v2.md` before its first paid trial. `all` is the 89-cell registry for screening and audits.
 - **authored** runs the Go/.NET suite (below) as its own local dataset job, never mixed into a `terminal-bench` job — once per core, once per full.
 - Runs take **hours**, not minutes at `N_CONCURRENT=2`; API cost is real. All comparison profiles default to **`N_ATTEMPTS=3`** because one attempt is one draw from a cell's own rate — set `N_ATTEMPTS=1` only for a wiring check, and expect `bench_report.py matrix` to refuse the job.
 - Prefer a **fixed task list** for comparability across runs: `TASK_FILE=docs/tb2-core-v1.txt make dry-run ARGS=core` (TASK_FILE overrides any profile's list, and is how top-ups and screens are run).
 
 ```bash
 make core           # core-v1 instrument (12 cells × 3 attempts; moca release gate)
-make full           # full-v1 comparison instrument (27 cells × 3 attempts)
+make full           # full-v2 comparison instrument (41 rendered cells × 3 attempts)
 make authored       # authored-v1 Go/.NET cells (local-only; 6 × 3 attempts)
 make release        # core then authored — the two release-gate inputs (D12)
 make all            # all 89 Terminal-Bench 2.0 tasks (expensive)
@@ -171,7 +174,7 @@ Every cell passes the local oracle/nop audit (`oracle = 1.0`, `nop = 0.0`) befor
 
 ### Overall score
 
-An arm's **overall** score (D11) is the mean of the per-cell pass rates over the **union** of its scoreable Terminal-Bench cells and its authored-v1 cells, at **equal weight per cell** (`tb2:<task>` / `authored:<task>`). The authored share is 6/(N+6) by construction — 33.3 % in core (12+6), 18.2 % in full-v1 (27+6), ≈13.6 % in a 38-cell full-v2 — fixed by the frozen lists, never re-weighted after seeing outcomes. Both components (`TB2 x %` and `authored y %`) are always shown next to the overall; the TB2-only figure stays the one comparable to published Terminal-Bench numbers, and the overall is a descriptive bench score — not a Terminal-Bench claim. The pairwise correctness verdict + CI + McNemar are computed on the same weighted union. An arm with no authored job for its version shows `authored run missing`, never a TB2-only number as the overall.
+An arm's **overall** score (D11) is the mean of the per-cell pass rates over the **union** of its scoreable Terminal-Bench cells and its authored-v1 cells, at **equal weight per cell** (`tb2:<task>` / `authored:<task>`). The authored share is 6/(N+6) by construction — 33.3 % in core (12+6), 18.2 % in full-v1 (27+6), 13.3 % in the 39-cell full-v2 (39+6) — fixed by the frozen lists, never re-weighted after seeing outcomes. Both components (`TB2 x %` and `authored y %`) are always shown next to the overall; the TB2-only figure stays the one comparable to published Terminal-Bench numbers, and the overall is a descriptive bench score — not a Terminal-Bench claim. The pairwise correctness verdict + CI + McNemar are computed on the same weighted union. An arm with no authored job for its version shows `authored run missing`, never a TB2-only number as the overall.
 
 ### Verdicts
 

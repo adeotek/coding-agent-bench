@@ -6,7 +6,7 @@ Profiles
 smoke   the hello-world task, all agents (pipeline + auth check)
 subset  terminal-bench@2.0, first N_TASKS tasks (legacy comparison)
 core    the frozen core-v1 list — docs/tb2-core-v1.txt (12 cells × 3 attempts)
-full    the frozen full-v1 list — docs/tb2-full-v1.txt (27 cells × 3 attempts)
+full    the frozen full-v2 list — docs/tb2-full-v2.txt (41 rendered cells × 3 attempts)
 all     terminal-bench@2.0, all 89 tasks (screening / audits)
 authored  the frozen authored-v1 Go/.NET suite — tasks/authored, docs/authored-v1.txt
           (6 cells × 3 attempts, local-only: never terminal-bench numbers)
@@ -156,7 +156,7 @@ DEFAULT_ATTEMPTS = {"smoke": 1, "audit": 1, "subset": 3, "core": 3, "full": 3, "
 
 # The two frozen instruments (docs/prereg-core-v1.md, docs/prereg-full-v1.md).
 # A change to either list means a new version file, never a hand edit.
-PROFILE_TASK_LISTS = {"core": "docs/tb2-core-v1.txt", "full": "docs/tb2-full-v1.txt"}
+PROFILE_TASK_LISTS = {"core": "docs/tb2-core-v1.txt", "full": "docs/tb2-full-v2.txt"}
 
 # The authored-v1 Go/.NET suite (docs/prereg-authored-v1.md): a local tasks
 # dataset, run as its own `authored` jobs — never merged into a TB2 job (D12),

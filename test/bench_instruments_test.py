@@ -3,7 +3,7 @@
 
 Pins what scripts/render_config.py renders for the frozen instruments:
   * core  -> docs/tb2-core-v1.txt: 12 cells, k=3, no watch/task-side cell, all 8 categories;
-  * full  -> docs/tb2-full-v1.txt: 27 rendered cells (build-cython-ext dropped), k=3;
+  * full  -> docs/tb2-full-v2.txt: 41 rendered cells (build-cython-ext dropped), k=3;
   * all   -> terminal-bench@2.0 with no task_names (89 tasks), k=3;
   * subset stays legacy; TASK_FILE overrides every profile; bad input exits before a job.
 """
@@ -77,7 +77,8 @@ def main_exits(argv: list[str]) -> str | None:
 
 def main() -> int:
     core_names = task_names(REPO / "docs" / "tb2-core-v1.txt")
-    full_names = task_names(REPO / "docs" / "tb2-full-v1.txt")
+    full_names = task_names(REPO / "docs" / "tb2-full-v2.txt")
+    v1_names = task_names(REPO / "docs" / "tb2-full-v1.txt")
 
     cfg, err, exc = build_with("core")
     check("core profile renders", exc is None and cfg is not None, str(exc))
@@ -104,10 +105,13 @@ def main() -> int:
         ds = cfg["datasets"][0]
         names = ds.get("task_names") or []
         check("full job is cab-full-…", cfg["job_name"].startswith("cab-full-"), cfg["job_name"])
-        check("full renders 27 cells", len(names) == 27, str(len(names)))
+        check("full renders 41 cells", len(names) == 41, str(len(names)))
         check("full drops build-cython-ext (watch list)", "build-cython-ext" not in names and "build-cython-ext" in full_names)
         check("full attempts default to 3", cfg["n_attempts"] == 3, str(cfg["n_attempts"]))
-        check("full source list matches docs/tb2-full-v1.txt", full_names == task_names(REPO / "docs" / "tb2-comparison-27.txt"))
+        check("full source list matches docs/tb2-full-v2.txt", full_names == task_names(REPO / "docs" / "tb2-full-v2.txt"))
+        check("full-v2 is full-v1 plus the 14 screened candidates",
+              full_names[:len(v1_names)] == v1_names and len(full_names) == len(v1_names) + 14,
+              f"{len(full_names)} vs {len(v1_names)}+14")
     check("full stderr names the dropped watch cell", "build-cython-ext" in err, err[:200])
 
     cfg, _, exc = build_with("all")
