@@ -186,8 +186,9 @@ def shard_slice(names: list[str], shard: tuple[int, int]) -> list[str]:
 # repeating; a smoke is a wiring check. Both stay at one.
 DEFAULT_ATTEMPTS = {"smoke": 1, "audit": 1, "subset": 3, "core": 3, "full": 3, "all": 3, "authored": 3}
 
-# The two frozen instruments (docs/prereg-core-v1.md, docs/prereg-full-v1.md).
-# A change to either list means a new version file, never a hand edit.
+# The two frozen instruments (docs/prereg-core-v1.md, docs/prereg-full-v2.md;
+# full-v1 stays the frozen stock baseline). A change to either list means a
+# new version file, never a hand edit.
 PROFILE_TASK_LISTS = {"core": "docs/tb2-core-v1.txt", "full": "docs/tb2-full-v2.txt"}
 
 # The authored-v1 Go/.NET suite (docs/prereg-authored-v1.md): a local tasks

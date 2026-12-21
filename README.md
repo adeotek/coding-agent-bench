@@ -502,7 +502,7 @@ matrix, paired verdicts, flip rate) and **excludes cells listed in
 
 ## Status & history
 
-Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.5 · OpenCode 2.5.1 · Pi 1.10.0 · Hermes Agent v1.0.7 · dataset `terminal-bench@2.0`, 27-cell comparison set.
+Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.5 · OpenCode 2.5.1 · Pi 1.10.0 · Hermes Agent v1.0.7 · dataset `terminal-bench@2.0`, full-v2 comparison set (41 rendered → 39 scoreable cells).
 
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).

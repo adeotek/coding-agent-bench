@@ -8,6 +8,10 @@ Run under the Harbor tool interpreter (needs harbor imports):
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
 
 import agents.pi as p
 
@@ -28,8 +32,25 @@ def main() -> int:
     cmd = p.settings_command(tools)
     check("settings_command writes ~/.pi/agent/settings.json",
           ".pi/agent/settings.json" in cmd and "mkdir -p" in cmd, cmd)
+    check("settings_command also covers Harbor's isolated config dir",
+          "/tmp/harbor-pi-agent/settings.json" in cmd, cmd)
     check("settings_command embeds the JSON payload",
           json.dumps({"defaultTools": tools}, separators=(",", ":")) in cmd, cmd)
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        isolated = tmp / "isolated"
+        shell_cmd = p.settings_command(tools, isolated_dir=str(isolated))
+        env = dict(os.environ, HOME=str(tmp / "home"))
+        proc = subprocess.run(["sh", "-c", shell_cmd], env=env, capture_output=True, text=True)
+        home_file = tmp / "home" / ".pi" / "agent" / "settings.json"
+        isolated_file = isolated / "settings.json"
+        check("settings_command succeeds and writes both files",
+              proc.returncode == 0 and home_file.is_file() and isolated_file.is_file(),
+              proc.stderr)
+        check("both settings files carry defaultTools",
+              home_file.is_file() and isolated_file.is_file()
+              and json.loads(home_file.read_text()) == {"defaultTools": tools}
+              and json.loads(isolated_file.read_text()) == {"defaultTools": tools})
 
     options = p.PiOptions(default_tools=tools, reasoning_effort="low", max_turns=250)
     check("PiOptions accepts parity kwargs",

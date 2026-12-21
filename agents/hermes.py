@@ -16,10 +16,12 @@ Its install command does not survive real releases as shipped:
   install; run `hermes pm repair`" — the reason the install check fails even
   with the right flag.
 
-This subclass overrides exactly ``install()`` and ``get_version_command()``:
+This subclass fixes the install path (``install()`` / ``get_version_command()``):
 it installs with ``--hermes-home /tmp/hermes`` (the data root ``run()``
-already uses) and closes with ``hermes --version``. Everything else is
-inherited from ``harbor.agents.installed.hermes.Hermes`` and required no
+already uses) and closes with ``hermes --version``. For the parity contract it
+also adds ``HermesOptions.reasoning_effort``, declares the capability and
+injects ``agent.reasoning_effort`` into the generated config YAML. Everything
+else is inherited from ``harbor.agents.installed.hermes.Hermes`` and required no
 change — verified against a real v1.0.7 smoke run:
 
 * credential resolution: the custom provider profile at ``base_url``

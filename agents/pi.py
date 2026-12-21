@@ -6,11 +6,10 @@ parity contract also needs Pi's built-in `grep`/`find`/`ls` tools enabled
 (Pi's stock default is only `read`, `bash`, `edit`, `write`) and no optional
 packages. Pi reads that from ``<agent-dir>/settings.json``; the base adapter
 has no knob for it, so this subclass adds ``default_tools`` and writes the
-user settings file after install. With no custom base URL / MCP servers,
-``run()`` uses Pi's default agent dir (``~/.pi/agent``), so the file applies;
-this is the configuration the bench uses. If an isolated
-``PI_CODING_AGENT_DIR`` is ever set by the base adapter, this settings file
-would not be read — fail loudly rather than silently losing parity.
+settings file after install. Harbor's base adapter uses Pi's default agent dir
+(``~/.pi/agent``) unless it enables an isolated ``PI_CODING_AGENT_DIR`` for a
+custom endpoint or MCP servers; writing both locations keeps the parity
+settings effective in either mode.
 """
 from __future__ import annotations
 
@@ -20,6 +19,7 @@ from typing import override
 
 from pydantic import Field
 
+from harbor.agents.installed.pi import _REMOTE_PI_CONFIG_DIR
 from harbor.agents.installed.pi import Pi as _UpstreamPi
 from harbor.agents.installed.pi import PiOptions as _UpstreamPiOptions
 from harbor.environments.base import BaseEnvironment
@@ -39,12 +39,21 @@ def settings_dict(default_tools: list[str]) -> dict:
     return {"defaultTools": list(default_tools)}
 
 
-def settings_command(default_tools: list[str]) -> str:
-    """Shell command writing the settings file in the agent's home dir."""
+def settings_command(default_tools: list[str], isolated_dir: str | None = None) -> str:
+    """Shell command writing the settings file where Pi reads it.
+
+    Harbor 0.25.0's Pi adapter leaves the agent dir at ``~/.pi/agent`` for a
+    plain run but switches to an isolated ``PI_CODING_AGENT_DIR`` when it
+    builds a custom endpoint or MCP config; write both so the parity tools
+    are never silently dropped.
+    """
     payload = json.dumps(settings_dict(default_tools), separators=(",", ":"))
+    quoted = shlex.quote(payload)
+    isolated = shlex.quote(isolated_dir or _REMOTE_PI_CONFIG_DIR.as_posix())
     return (
-        'mkdir -p "$HOME/.pi/agent" && '
-        f"printf '%s' {shlex.quote(payload)} > \"$HOME/.pi/agent/settings.json\""
+        f'mkdir -p "$HOME/.pi/agent" {isolated} && '
+        f"printf '%s' {quoted} > \"$HOME/.pi/agent/settings.json\" && "
+        f"printf '%s' {quoted} > {isolated}/settings.json"
     )
 
 

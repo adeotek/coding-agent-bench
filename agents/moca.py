@@ -49,7 +49,7 @@ from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
 _GITHUB_REPO = "adeotek/moca"
-_DEFAULT_VERSION = "v0.9.2"
+_DEFAULT_VERSION = "v0.9.5"
 _DEFAULT_MAX_STEPS = 250
 # `codemode` (v0.9.0+, experimental) swaps the eight-tool surface for one
 # `codemode` tool the model drives with a JavaScript program. Off by default

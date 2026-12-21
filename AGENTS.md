@@ -157,7 +157,7 @@ make -n <target>             # show what a target would run, without running it
   per-arm rates, spread, in-27 flag and candidate flag = (some rate inside `--band`, default 0.2–0.8, OR
   spread ≥ 1/3) and never a watch-list (`docs/tb2-watch.txt`) or task-side (`docs/task-side.json`) cell.
   Screen command is `TASK_FILE=docs/tb2-screen-candidates.txt AGENTS=moca,opencode ./scripts/sharded_run.sh
-  subset 4` — run 2026-12-20 (moca v0.9.5 + opencode 2.5.1, 306 trials, run rc=0); `docs/screen-2026-12-20.md` records 14 candidates ≥ 8 gate → `docs/tb2-full-v2.txt` frozen (41 rendered / 39 scoreable) and `docs/prereg-full-v2.md` opens the task list while arm parity configuration stays pending (do not launch a paid full-v2 trial before that section is frozen). Screen jobs (`-screen-` in the name) are excluded from the site — partial shard slices must never pool into Summary/Overall (`build_site_test.py` pins it).
+  subset 4` — run 2026-12-20 (moca v0.9.5 + opencode 2.5.1, 306 trials, run rc=0); `docs/screen-2026-12-20.md` records 14 candidates ≥ 8 gate → `docs/tb2-full-v2.txt` frozen (41 rendered / 39 scoreable) and `docs/prereg-full-v2.md` holds the frozen task list and parity arm configuration (no paid full-v2 trial has run yet). Screen jobs (`-screen-` in the name) are excluded from the site — partial shard slices must never pool into Summary/Overall (`build_site_test.py` pins it).
 - **Dated rounds (`docs/bench-2026-*.md` + `docs/prereg-2026-*.md`)** — a round wider than the fixed
   comparison (a new knob, a new model) gets its own pre-registered document and its own dated write-up,
   regenerated from the job store — the current one is `docs/bench-2026-12-17-codemode-comparison.md`
