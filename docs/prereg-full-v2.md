@@ -27,7 +27,16 @@ published as the frozen stock-config baseline; they are not rewritten by full-v2
 - **Attempts:** base k = 3 per cell per arm. Top-up rule as in full-v1 (§Adaptive top-up).
 - **Arms:** the four agents — moca (codemode off), OpenCode, Pi, Hermes Agent — all on
   `opencode-go/deepseek-v4.1-flash`, one Docker sandbox, each task's own verifier; versions pinned
-  as in `README.md` at run time (moca v0.9.5 baseline pin).
+  as in `README.md` at run time (moca v0.9.5 baseline pin; `ZEN_EFFORT=low`, 250 cap, permissive
+  modes, `MOCA_CODEMODE=off`).
+- **Run shape (pre-registered before the first paid trial):** the 41 rendered cells are split into
+  four contiguous shards per arm (`SHARD=k/4`, 11/11/11/8 cells) so the 96 GB host's free space can
+  hold one shard's images; shards 3 and 4 keep the 21.5 GB `mteb-retrieve` and 14.7 GB
+  `pytorch-model-recovery` images in separate jobs. Each arm's base round is therefore four
+  single-agent jobs `cab-full-s<k>of4-full-v2-<arm>-<stamp>-<pid>` (each with
+  `manifest.shard.parent_task_list_sha256` = the frozen task list), pooled per arm as
+  `full-v2-<arm>=<s1>+<s2>+<s3>+<s4>` in `compare_arms.py`. This is run shape only: the task list,
+  k, contract and decision rules above are unchanged.
 - **Adaptive top-up:** after the base round, a cell is topped up to total k = 10 when **any** arm's
   cell rate is mixed (0 < rate < 1), or two arms sit on opposite sides of 0.5, or the cell had a
   no-verdict trial. Top-up attempts are pooled into the arm (`label=<arm>=<base>+<topup>`).
