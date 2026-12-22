@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>cab-full-s4of4-full-v2-hermes-20261222-164715-1454103 · coding-agent-bench</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><div class="wrap"><nav><span class="brand">coding-agent-bench</span><a href="../index.html">Summary</a><a href="../overall.html">Overall</a><a href="../history.html">History</a><a href="../runs.html" class="active">Runs</a><a class="gh" href="https://github.com/adeotek/coding-agent-bench">GitHub</a></nav></div></header>
+<main class="wrap">
+<h1>cab-full-s4of4-full-v2-hermes-20261222-164715-1454103</h1>
+<div class="sub"><span class="chip info">full</span> <span class="chip">2026-12-22 14:47 UTC</span> <span class="chip">2.8 h wall</span> <span class="chip">Harbor 0.25.0</span> <span class="chip">8 tasks</span> <span class="chip">3 attempts</span></div>
+<p class="muted"><a href="../runs.html">← all runs</a> · <a href="../index.html">summary</a> · <a href="../overall.html">overall</a></p>
+<h2>Summary</h2>
+<div class="tw"><table><thead><tr><th>agent</th><th>version</th><th>model</th><th class="num">cells</th><th class="num">solved</th><th class="num">score (95 % task-bootstrap CI)</th><th class="num">no verdict</th><th class="num">median agent time</th><th>tokens in / out</th><th class="num">cost</th><th class="num">$ / solved</th><th>exceptions</th></tr></thead><tbody><tr><td><strong>Hermes</strong></td><td>v1.0.7</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">8</td><td class="num">16/24</td><td class="num"><strong>66.7 %</strong> <span class="muted">(37.5–91.7 %)</span></td><td class="num">0</td><td class="num">5.0 min</td><td>25.35 M / 621 k</td><td class="num">$0.0000</td><td class="num">—</td><td>—</td></tr></tbody></table></div>
+<h2>Charts</h2>
+<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 254" width="880" height="254" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
+<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Per-task solve rate</text>
+<text x="8" y="40" font-size="11.5" fill="#94a3b8">solved / scored attempts per cell · grey = excluded task-side cell</text>
+<line x1="230.0" y1="48" x2="230.0" y2="234" stroke="#223047" stroke-width="1"/>
+<text x="230.0" y="246" font-size="10.5" fill="#94a3b8" text-anchor="middle">0%</text>
+<line x1="368.5" y1="48" x2="368.5" y2="234" stroke="#223047" stroke-width="1"/>
+<text x="368.5" y="246" font-size="10.5" fill="#94a3b8" text-anchor="middle">25%</text>
+<line x1="507.0" y1="48" x2="507.0" y2="234" stroke="#223047" stroke-width="1"/>
+<text x="507.0" y="246" font-size="10.5" fill="#94a3b8" text-anchor="middle">50%</text>
+<line x1="645.5" y1="48" x2="645.5" y2="234" stroke="#223047" stroke-width="1"/>
+<text x="645.5" y="246" font-size="10.5" fill="#94a3b8" text-anchor="middle">75%</text>
+<line x1="784.0" y1="48" x2="784.0" y2="234" stroke="#223047" stroke-width="1"/>
+<text x="784.0" y="246" font-size="10.5" fill="#94a3b8" text-anchor="middle">100%</text>
+<text x="222" y="63" font-size="11.5" fill="#cbd5e1" text-anchor="end">polyglot-c-py</text>
+<text x="236.0" y="63" font-size="11" fill="#94a3b8">0/3</text>
+<text x="222" y="85" font-size="11.5" fill="#cbd5e1" text-anchor="end">pytorch-model-recovery</text>
+<rect x="230" y="77" width="554.0" height="10" fill="#fb923c" rx="2"/>
+<text x="790.0" y="85" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="107" font-size="11.5" fill="#cbd5e1" text-anchor="end">query-optimize</text>
+<text x="236.0" y="107" font-size="11" fill="#94a3b8">0/3</text>
+<text x="222" y="129" font-size="11.5" fill="#cbd5e1" text-anchor="end">raman-fitting</text>
+<rect x="230" y="121" width="369.3" height="10" fill="#fb923c" rx="2"/>
+<text x="605.3" y="129" font-size="11" fill="#94a3b8">2/3</text>
+<text x="222" y="151" font-size="11.5" fill="#cbd5e1" text-anchor="end">schemelike-metacircular-eval</text>
+<rect x="230" y="143" width="554.0" height="10" fill="#fb923c" rx="2"/>
+<text x="790.0" y="151" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="173" font-size="11.5" fill="#cbd5e1" text-anchor="end">torch-pipeline-parallelism</text>
+<rect x="230" y="165" width="369.3" height="10" fill="#fb923c" rx="2"/>
+<text x="605.3" y="173" font-size="11" fill="#94a3b8">2/3</text>
+<text x="222" y="195" font-size="11.5" fill="#cbd5e1" text-anchor="end">video-processing</text>
+<rect x="230" y="187" width="554.0" height="10" fill="#fb923c" rx="2"/>
+<text x="790.0" y="195" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="217" font-size="11.5" fill="#cbd5e1" text-anchor="end">winning-avg-corewars</text>
+<rect x="230" y="209" width="554.0" height="10" fill="#fb923c" rx="2"/>
+<text x="790.0" y="217" font-size="11" fill="#94a3b8">3/3</text>
+</svg></div>
+<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 254" width="880" height="254" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
+<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Tokens per task (all attempts)</text>
+<text x="8" y="40" font-size="11.5" fill="#94a3b8">input (incl. cache) + output, summed over the cell&#x27;s trials</text>
+<line x1="230.0" y1="48" x2="230.0" y2="234" stroke="#223047" stroke-width="1"/>
+<text x="230.0" y="246" font-size="10.5" fill="#94a3b8" text-anchor="middle">0</text>
+<line x1="368.5" y1="48" x2="368.5" y2="234" stroke="#223047" stroke-width="1"/>
+<text x="368.5" y="246" font-size="10.5" fill="#94a3b8" text-anchor="middle">2000</text>
+<line x1="507.0" y1="48" x2="507.0" y2="234" stroke="#223047" stroke-width="1"/>
+<text x="507.0" y="246" font-size="10.5" fill="#94a3b8" text-anchor="middle">4000</text>
+<line x1="645.5" y1="48" x2="645.5" y2="234" stroke="#223047" stroke-width="1"/>
+<text x="645.5" y="246" font-size="10.5" fill="#94a3b8" text-anchor="middle">6000</text>
+<line x1="784.0" y1="48" x2="784.0" y2="234" stroke="#223047" stroke-width="1"/>
+<text x="784.0" y="246" font-size="10.5" fill="#94a3b8" text-anchor="middle">8000</text>
+<text x="222" y="63" font-size="11.5" fill="#cbd5e1" text-anchor="end">polyglot-c-py</text>
+<rect x="230" y="55" width="19.0" height="10" fill="#fb923c" rx="2"/>
+<text x="255.0" y="63" font-size="11" fill="#94a3b8">274 k</text>
+<text x="222" y="85" font-size="11.5" fill="#cbd5e1" text-anchor="end">pytorch-model-recovery</text>
+<rect x="230" y="77" width="18.2" height="10" fill="#fb923c" rx="2"/>
+<text x="254.2" y="85" font-size="11" fill="#94a3b8">263 k</text>
+<text x="222" y="107" font-size="11.5" fill="#cbd5e1" text-anchor="end">query-optimize</text>
+<rect x="230" y="99" width="17.1" height="10" fill="#fb923c" rx="2"/>
+<text x="253.1" y="107" font-size="11" fill="#94a3b8">247 k</text>
+<text x="222" y="129" font-size="11.5" fill="#cbd5e1" text-anchor="end">raman-fitting</text>
+<rect x="230" y="121" width="234.0" height="10" fill="#fb923c" rx="2"/>
+<text x="470.0" y="129" font-size="11" fill="#94a3b8">3.38 M</text>
+<text x="222" y="151" font-size="11.5" fill="#cbd5e1" text-anchor="end">schemelike-metacircular-eval</text>
+<rect x="230" y="143" width="479.9" height="10" fill="#fb923c" rx="2"/>
+<text x="715.9" y="151" font-size="11" fill="#94a3b8">6.93 M</text>
+<text x="222" y="173" font-size="11.5" fill="#cbd5e1" text-anchor="end">torch-pipeline-parallelism</text>
+<rect x="230" y="165" width="23.9" height="10" fill="#fb923c" rx="2"/>
+<text x="259.9" y="173" font-size="11" fill="#94a3b8">345 k</text>
+<text x="222" y="195" font-size="11.5" fill="#cbd5e1" text-anchor="end">video-processing</text>
+<rect x="230" y="187" width="465.7" height="10" fill="#fb923c" rx="2"/>
+<text x="701.7" y="195" font-size="11" fill="#94a3b8">6.73 M</text>
+<text x="222" y="217" font-size="11.5" fill="#cbd5e1" text-anchor="end">winning-avg-corewars</text>
+<rect x="230" y="209" width="540.6" height="10" fill="#fb923c" rx="2"/>
+<text x="776.6" y="217" font-size="11" fill="#94a3b8">7.81 M</text>
+</svg></div>
+<h2>Per task</h2>
+<div class="tw"><table><thead><tr><th>task</th><th class="num">trials</th><th class="num">solved</th><th>rate (95 % Wilson)</th><th class="num">median agent time</th><th class="num">tokens</th><th>exceptions</th><th>verdict</th></tr></thead><tbody><tr><td><code>polyglot-c-py</code></td><td class="num">3</td><td class="num">0/3</td><td>0.0 % <span class="muted">(0–56 %)</span></td><td class="num">1.2 min</td><td class="num">274 k</td><td>—</td><td><span class="chip fail">fail</span></td></tr><tr><td><code>pytorch-model-recovery</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">1.2 min</td><td class="num">263 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>query-optimize</code></td><td class="num">3</td><td class="num">0/3</td><td>0.0 % <span class="muted">(0–56 %)</span></td><td class="num">3.1 min</td><td class="num">247 k</td><td>—</td><td><span class="chip fail">fail</span></td></tr><tr><td><code>raman-fitting</code></td><td class="num">3</td><td class="num">2/3</td><td>66.7 % <span class="muted">(21–94 %)</span></td><td class="num">7.4 min</td><td class="num">3.38 M</td><td>—</td><td>—</td></tr><tr><td><code>schemelike-metacircular-eval</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">9.8 min</td><td class="num">6.93 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>torch-pipeline-parallelism</code></td><td class="num">3</td><td class="num">2/3</td><td>66.7 % <span class="muted">(21–94 %)</span></td><td class="num">1.2 min</td><td class="num">345 k</td><td>—</td><td>—</td></tr><tr><td><code>video-processing</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">21.3 min</td><td class="num">6.73 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>winning-avg-corewars</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">11.3 min</td><td class="num">7.81 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr></tbody></table></div>
+<h2>Run record</h2>
+<div class="tw"><table><thead><tr><th>field</th><th>value</th></tr></thead><tbody><tr><td><strong>harbor</strong></td><td><code>0.25.0</code></td></tr><tr><td><strong>dataset</strong></td><td><code>terminal-bench 2.0</code></td></tr><tr><td><strong>task list sha256</strong></td><td><code>7e0d3ce3e8e31e8f4bf68a99bfcb5253681f069a89989e3cdf346889aa5899f2</code></td></tr><tr><td><strong>repo commit</strong></td><td><code>b50f7f7 (feat/full-v2-screen, dirty=True)</code></td></tr><tr><td><strong>started</strong></td><td><code>2026-12-22T14:47:16+00:00</code></td></tr><tr><td><strong>finished</strong></td><td><code>2026-12-22T17:35:29+00:00</code></td></tr><tr><td><strong>shard</strong></td><td><code>{&#x27;index&#x27;: 4, &#x27;count&#x27;: 4, &#x27;parent_tasks&#x27;: &#x27;docs/tb2-full-v2.txt&#x27;, &#x27;parent_n_tasks&#x27;: 42, &#x27;parent_task_list_sha256&#x27;: &#x27;32958eced0e4d45a39badac7fdd923b5f9f4f93cb92c86d1d1e5acdb413d4b5c&#x27;}</code></td></tr></tbody></table></div>
+<p class="sub"><strong>knobs:</strong> <code>AGENTS=hermes · HARBOR_PYTHON=3.14 · HARBOR_VERSION=0.25.0 · HERMES_VERSION=v1.0.7 · JOB_LABEL=full-v2-hermes · MOCA_CODEMODE=off · MOCA_MAX_STEPS=250 · MOCA_MODE=yolo · MOCA_VERSION=v0.9.5 · N_ATTEMPTS=3 · N_CONCURRENT=2 · OPENCODE_VERSION=2.5.1 · PI_VERSION=1.10.0 · SHARD=4/4 · TASK_FILE=docs/tb2-full-v2.txt · ZEN_EFFORT=low · ZEN_MODEL=opencode-go/deepseek-v4.1-flash</code></p>
+<p class="sub"><strong>agents:</strong> <code>[{&quot;id&quot;: &quot;agents.hermes:Hermes&quot;, &quot;model&quot;: &quot;opencode-go/deepseek-v4.1-flash&quot;, &quot;version&quot;: &quot;v1.0.7&quot;, &quot;kwargs&quot;: {&quot;version&quot;: &quot;v1.0.7&quot;, &quot;reasoning_effort&quot;: &quot;low&quot;, &quot;max_turns&quot;: 250}}]</code></p>
+<div class="foot">Generated by <code>scripts/build_site.py</code> from <code>results/jobs/</code> — every number is re-derived from each trial's <code>result.json</code>; the prose is not a source. Terminal-Bench 2.0 tasks, one Docker sandbox, each task's own verifier. Cells in <code>docs/task-side.json</code> are excluded from every score; a trial with no verdict leaves its cell's denominator, it never scores 0.</div>
+</main>
+</body>
+</html>

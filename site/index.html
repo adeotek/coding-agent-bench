@@ -11,143 +11,129 @@
 <header><div class="wrap"><nav><span class="brand">coding-agent-bench</span><a href="index.html" class="active">Summary</a><a href="overall.html">Overall</a><a href="history.html">History</a><a href="runs.html">Runs</a><a class="gh" href="https://github.com/adeotek/coding-agent-bench">GitHub</a></nav></div></header>
 <main class="wrap">
 <h1>moca vs OpenCode, Pi &amp; Hermes Agent</h1>
-<div class="sub">Latest release of each agent in <code>results/jobs/</code> · moca v0.9.2 · moca v0.9.2 · OpenCode 2.5.1 · Pi 1.10.0 · Hermes v1.0.7 · 25 scoreable cells (task-side cells excluded) · Terminal-Bench 2.0, same model <code>opencode-go/deepseek-v4.1-flash</code> for the zen arms, one Docker sandbox, each task's own verifier.</div>
-<div class="cards"><div class="card"><div class="name"><span class="dot" style="background:#60a5fa"></span>moca (codemode off) <span class="muted">v0.9.2</span></div><div class="big">84.9 %</div><div class="small">95 % CI 73.1–94.6 %<br>baseline arm<br>TB2 81.3 % · authored 100.0 %<br>overall = TB2 ∪ authored cells, equal weight per cell</div></div><div class="card"><div class="name"><span class="dot" style="background:#bfdbfe"></span>moca (codemode on) <span class="muted">v0.9.2</span></div><div class="big"><span style="font-size:15px">authored run missing</span></div><div class="small">95 % CI 70.7–96.0 % (TB2 only)<br>baseline arm<br>authored run missing — run <code>make authored</code><br>scores below are TB2-only</div></div><div class="card"><div class="name"><span class="dot" style="background:#4ade80"></span>OpenCode <span class="muted">2.5.1</span></div><div class="big"><span style="font-size:15px">authored run missing</span></div><div class="small">95 % CI 73.3–93.3 % (TB2 only)<br>baseline arm<br>authored run missing — run <code>make authored</code><br>scores below are TB2-only</div></div><div class="card"><div class="name"><span class="dot" style="background:#c084fc"></span>Pi <span class="muted">1.10.0</span></div><div class="big"><span style="font-size:15px">authored run missing</span></div><div class="small">95 % CI 64.0–92.0 % (TB2 only)<br>baseline arm<br>authored run missing — run <code>make authored</code><br>scores below are TB2-only</div></div><div class="card"><div class="name"><span class="dot" style="background:#fb923c"></span>Hermes <span class="muted">v1.0.7</span></div><div class="big"><span style="font-size:15px">authored run missing</span></div><div class="small">95 % CI 73.3–97.3 % (TB2 only)<br>baseline arm<br>authored run missing — run <code>make authored</code><br>scores below are TB2-only</div></div></div>
+<div class="sub">Latest release of each agent in <code>results/jobs/</code> · moca v0.9.5 · OpenCode 2.5.1 · Pi 1.10.0 · Hermes v1.0.7 · 39 scoreable cells (task-side cells excluded) · Terminal-Bench 2.0, same model <code>opencode-go/deepseek-v4.1-flash</code> for the zen arms, one Docker sandbox, each task's own verifier.</div>
+<div class="cards"><div class="card"><div class="name"><span class="dot" style="background:#60a5fa"></span>moca (codemode off) <span class="muted">v0.9.5</span></div><div class="big">80.7 %</div><div class="small">95 % CI 71.1–89.6 %<br>baseline arm<br>TB2 77.8 % · authored 100.0 %<br>overall = TB2 ∪ authored cells, equal weight per cell</div></div><div class="card"><div class="name"><span class="dot" style="background:#4ade80"></span>OpenCode <span class="muted">2.5.1</span></div><div class="big"><span style="font-size:15px">authored run missing</span></div><div class="small">95 % CI 71.7–88.5 % (TB2 only)<br>baseline arm<br>authored run missing — run <code>make authored</code><br>scores below are TB2-only</div></div><div class="card"><div class="name"><span class="dot" style="background:#c084fc"></span>Pi <span class="muted">1.10.0</span></div><div class="big"><span style="font-size:15px">authored run missing</span></div><div class="small">95 % CI 61.1–82.9 % (TB2 only)<br>baseline arm<br>authored run missing — run <code>make authored</code><br>scores below are TB2-only</div></div><div class="card"><div class="name"><span class="dot" style="background:#fb923c"></span>Hermes <span class="muted">v1.0.7</span></div><div class="big"><span style="font-size:15px">authored run missing</span></div><div class="small">95 % CI 66.2–87.6 % (TB2 only)<br>baseline arm<br>authored run missing — run <code>make authored</code><br>scores below are TB2-only</div></div></div>
 <div class="note">Authored coverage is incomplete — rows without a <code>components</code> entry are TB2-only; run the matching <code>authored</code> job (<code>make authored</code>) to complete the overall score.</div>
-<div class="note"><strong>No arm separates from <strong>moca (codemode off)</strong> on correctness at this power:</strong> moca (codemode on) vs moca (codemode off): +4.0 pts (-1.3–9.4 %), McNemar p = 0.500; OpenCode vs moca (codemode off): +2.7 pts (-8.7–13.3 %), McNemar p = 1.000; Pi vs moca (codemode off): -2.7 pts (-10.7–5.3 %), McNemar p = 1.000; Hermes vs moca (codemode off): +5.3 pts (-2.7–16.0 %), McNemar p = 0.500. A difference needs the CI clear of zero and McNemar p &lt; 0.10; read the table as one instrument, not a ranking.</div>
+<div class="note"><strong>No arm separates from <strong>moca (codemode off)</strong> on correctness at this power:</strong> OpenCode vs moca (codemode off): +3.0 pts (-5.1–11.2 %), McNemar p = 0.688; Pi vs moca (codemode off): -5.1 pts (-14.1–3.4 %), McNemar p = 1.000; Hermes vs moca (codemode off): +0.0 pts (-9.4–8.5 %), McNemar p = 0.688. A difference needs the CI clear of zero and McNemar p &lt; 0.10; read the table as one instrument, not a ranking.</div>
 <h2>Arms</h2>
-<div class="tw"><table><thead><tr><th>arm</th><th>version</th><th>model</th><th class="num">runs</th><th class="num">solved</th><th class="num">score (95 % task-bootstrap CI)</th><th>components (TB2 · authored)</th><th>vs moca</th><th class="num">median agent time</th><th class="num">tokens / solved</th><th class="num">$ / solved</th><th>exceptions</th></tr></thead><tbody><tr><td><strong>moca (codemode off)</strong></td><td>v0.9.2</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">1</td><td class="num">79/93</td><td class="num"><strong>84.9 %</strong> <span class="muted">(73.1–94.6 %)</span></td><td>TB2 81.3 % · authored 100.0 %</td><td><span class="chip info">baseline</span></td><td class="num">1.2 min</td><td class="num">299 k</td><td class="num">$0.0117</td><td>AgentTimeoutError ×2</td></tr><tr><td><strong>moca (codemode on)</strong></td><td>v0.9.2</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">1</td><td class="num">64/75</td><td class="num"><strong>85.3 %</strong> <span class="muted">(70.7–96.0 %)</span></td><td>—</td><td>+4.0 pts <span class="muted">(-1.3–9.4 %)</span></td><td class="num">1.8 min</td><td class="num">424 k</td><td class="num">$0.0155</td><td>AgentTimeoutError ×3</td></tr><tr><td><strong>OpenCode</strong></td><td>2.5.1</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">2</td><td class="num">77/90</td><td class="num"><strong>84.0 %</strong> <span class="muted">(73.3–93.3 %)</span></td><td>—</td><td>+2.7 pts <span class="muted">(-8.7–13.3 %)</span></td><td class="num">1.8 min</td><td class="num">333 k</td><td class="num">—</td><td>AgentSetupTimeoutError ×15, AgentTimeoutError ×2, ApiRateLimitError ×1, NonZeroAgentExitCodeError ×3, VerifierTimeoutError ×3</td></tr><tr><td><strong>Pi</strong></td><td>1.10.0</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">1</td><td class="num">59/75</td><td class="num"><strong>78.7 %</strong> <span class="muted">(64.0–92.0 %)</span></td><td>—</td><td>-2.7 pts <span class="muted">(-10.7–5.3 %)</span></td><td class="num">1.6 min</td><td class="num">312 k</td><td class="num">$0.0135</td><td>AgentTimeoutError ×2</td></tr><tr><td><strong>Hermes</strong></td><td>v1.0.7</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">1</td><td class="num">65/75</td><td class="num"><strong>86.7 %</strong> <span class="muted">(73.3–97.3 %)</span></td><td>—</td><td>+5.3 pts <span class="muted">(-2.7–16.0 %)</span></td><td class="num">1.8 min</td><td class="num">408 k</td><td class="num">—</td><td>—</td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>arm</th><th>version</th><th>model</th><th class="num">runs</th><th class="num">solved</th><th class="num">score (95 % task-bootstrap CI)</th><th>components (TB2 · authored)</th><th>vs moca</th><th class="num">median agent time</th><th class="num">tokens / solved</th><th class="num">$ / solved</th><th>exceptions</th></tr></thead><tbody><tr><td><strong>moca (codemode off)</strong></td><td>v0.9.5</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">4</td><td class="num">109/135</td><td class="num"><strong>80.7 %</strong> <span class="muted">(71.1–89.6 %)</span></td><td>TB2 77.8 % · authored 100.0 %</td><td><span class="chip info">baseline</span></td><td class="num">1.6 min</td><td class="num">891 k</td><td class="num">$0.0224</td><td>AgentTimeoutError ×6</td></tr><tr><td><strong>OpenCode</strong></td><td>2.5.1</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">6</td><td class="num">174/207</td><td class="num"><strong>80.8 %</strong> <span class="muted">(71.7–88.5 %)</span></td><td>—</td><td>+3.0 pts <span class="muted">(-5.1–11.2 %)</span></td><td class="num">1.8 min</td><td class="num">694 k</td><td class="num">—</td><td>AgentSetupTimeoutError ×15, AgentTimeoutError ×7, ApiRateLimitError ×1, NonZeroAgentExitCodeError ×7, VerifierTimeoutError ×3</td></tr><tr><td><strong>Pi</strong></td><td>1.10.0</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">5</td><td class="num">145/192</td><td class="num"><strong>72.6 %</strong> <span class="muted">(61.1–82.9 %)</span></td><td>—</td><td>-5.1 pts <span class="muted">(-14.1–3.4 %)</span></td><td class="num">1.6 min</td><td class="num">636 k</td><td class="num">$0.0196</td><td>AgentTimeoutError ×3, NonZeroAgentExitCodeError ×3</td></tr><tr><td><strong>Hermes</strong></td><td>v1.0.7</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">5</td><td class="num">155/192</td><td class="num"><strong>77.8 %</strong> <span class="muted">(66.2–87.6 %)</span></td><td>—</td><td>+0.0 pts <span class="muted">(-9.4–8.5 %)</span></td><td class="num">2.0 min</td><td class="num">654 k</td><td class="num">—</td><td>AgentTimeoutError ×6</td></tr></tbody></table></div>
 
 <h2>Scoring</h2>
 <div class="note"><strong>Bench score — 100 points divided across the measured axes:</strong> <strong>correctness 50 pts</strong> = 50 × the pre-registered solve rate (mean of per-cell pass rates); <strong>speed 25 pts</strong> = 25 × (fastest median agent time ÷ arm median agent time); <strong>token efficiency 25 pts</strong> = 25 × (leanest tokens per solved ÷ arm tokens per solved). Speed and token points are relative to the best arm on this page; cost ($/solved) is shown but not scored (same model price for the arms, and not every harness reports it). The index is descriptive — the pre-registered correctness verdict (95 % CI + exact McNemar) stays in the pairwise table.</div>
-<div class="tw"><table><thead><tr><th>arm</th><th class="num">correctness (50 pts)</th><th class="num">speed (25 pts)</th><th class="num">token efficiency (25 pts)</th><th class="num">bench score (/100)</th><th class="num">$ / solved</th></tr></thead><tbody><tr><td><strong>moca (codemode off)</strong></td><td class="num">42.5 / 50 <span class="muted">(84.9 %)</span></td><td class="num">25.0 / 25 <span class="muted">(1.2 min)</span></td><td class="num">25.0 / 25 <span class="muted">(299 k / solved)</span></td><td class="num"><strong>92.5</strong></td><td class="num">$0.0117</td></tr><tr><td><strong>moca (codemode on)</strong></td><td class="num">42.7 / 50 <span class="muted">(85.3 %)</span></td><td class="num">15.6 / 25 <span class="muted">(1.8 min)</span></td><td class="num">17.6 / 25 <span class="muted">(424 k / solved)</span></td><td class="num"><strong>75.9</strong></td><td class="num">$0.0155</td></tr><tr><td><strong>OpenCode</strong></td><td class="num">42.0 / 50 <span class="muted">(84.0 %)</span></td><td class="num">16.1 / 25 <span class="muted">(1.8 min)</span></td><td class="num">22.5 / 25 <span class="muted">(333 k / solved)</span></td><td class="num"><strong>80.6</strong></td><td class="num">—</td></tr><tr><td><strong>Pi</strong></td><td class="num">39.3 / 50 <span class="muted">(78.7 %)</span></td><td class="num">17.8 / 25 <span class="muted">(1.6 min)</span></td><td class="num">23.9 / 25 <span class="muted">(312 k / solved)</span></td><td class="num"><strong>81.1</strong></td><td class="num">$0.0135</td></tr><tr><td><strong>Hermes</strong></td><td class="num">43.3 / 50 <span class="muted">(86.7 %)</span></td><td class="num">16.1 / 25 <span class="muted">(1.8 min)</span></td><td class="num">18.3 / 25 <span class="muted">(408 k / solved)</span></td><td class="num"><strong>77.7</strong></td><td class="num">—</td></tr></tbody></table></div>
-<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 240" width="880" height="240" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
+<div class="tw"><table><thead><tr><th>arm</th><th class="num">correctness (50 pts)</th><th class="num">speed (25 pts)</th><th class="num">token efficiency (25 pts)</th><th class="num">bench score (/100)</th><th class="num">$ / solved</th></tr></thead><tbody><tr><td><strong>moca (codemode off)</strong></td><td class="num">40.4 / 50 <span class="muted">(80.7 %)</span></td><td class="num">25.0 / 25 <span class="muted">(1.6 min)</span></td><td class="num">17.8 / 25 <span class="muted">(891 k / solved)</span></td><td class="num"><strong>83.2</strong></td><td class="num">$0.0224</td></tr><tr><td><strong>OpenCode</strong></td><td class="num">40.4 / 50 <span class="muted">(80.8 %)</span></td><td class="num">22.0 / 25 <span class="muted">(1.8 min)</span></td><td class="num">22.9 / 25 <span class="muted">(694 k / solved)</span></td><td class="num"><strong>85.3</strong></td><td class="num">—</td></tr><tr><td><strong>Pi</strong></td><td class="num">36.3 / 50 <span class="muted">(72.6 %)</span></td><td class="num">24.9 / 25 <span class="muted">(1.6 min)</span></td><td class="num">25.0 / 25 <span class="muted">(636 k / solved)</span></td><td class="num"><strong>86.3</strong></td><td class="num">$0.0196</td></tr><tr><td><strong>Hermes</strong></td><td class="num">38.9 / 50 <span class="muted">(77.8 %)</span></td><td class="num">20.3 / 25 <span class="muted">(2.0 min)</span></td><td class="num">24.3 / 25 <span class="muted">(654 k / solved)</span></td><td class="num"><strong>83.5</strong></td><td class="num">—</td></tr></tbody></table></div>
+<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 210" width="880" height="210" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
 <text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Bench score by arm — 100 points divided</text>
 <text x="8" y="40" font-size="11.5" fill="#94a3b8">correctness 50 (mean cell rate) · speed 25 (fastest median ÷ arm median) · token efficiency 25 (leanest tokens/solved ÷ arm)</text>
-<line x1="200.0" y1="48" x2="200.0" y2="208" stroke="#223047" stroke-width="1"/>
-<text x="200.0" y="222" font-size="10.5" fill="#94a3b8" text-anchor="middle">0</text>
-<line x1="346.0" y1="48" x2="346.0" y2="208" stroke="#223047" stroke-width="1"/>
-<text x="346.0" y="222" font-size="10.5" fill="#94a3b8" text-anchor="middle">25</text>
-<line x1="492.0" y1="48" x2="492.0" y2="208" stroke="#223047" stroke-width="1"/>
-<text x="492.0" y="222" font-size="10.5" fill="#94a3b8" text-anchor="middle">50</text>
-<line x1="638.0" y1="48" x2="638.0" y2="208" stroke="#223047" stroke-width="1"/>
-<text x="638.0" y="222" font-size="10.5" fill="#94a3b8" text-anchor="middle">75</text>
-<line x1="784.0" y1="48" x2="784.0" y2="208" stroke="#223047" stroke-width="1"/>
-<text x="784.0" y="222" font-size="10.5" fill="#94a3b8" text-anchor="middle">100</text>
+<line x1="200.0" y1="48" x2="200.0" y2="178" stroke="#223047" stroke-width="1"/>
+<text x="200.0" y="192" font-size="10.5" fill="#94a3b8" text-anchor="middle">0</text>
+<line x1="346.0" y1="48" x2="346.0" y2="178" stroke="#223047" stroke-width="1"/>
+<text x="346.0" y="192" font-size="10.5" fill="#94a3b8" text-anchor="middle">25</text>
+<line x1="492.0" y1="48" x2="492.0" y2="178" stroke="#223047" stroke-width="1"/>
+<text x="492.0" y="192" font-size="10.5" fill="#94a3b8" text-anchor="middle">50</text>
+<line x1="638.0" y1="48" x2="638.0" y2="178" stroke="#223047" stroke-width="1"/>
+<text x="638.0" y="192" font-size="10.5" fill="#94a3b8" text-anchor="middle">75</text>
+<line x1="784.0" y1="48" x2="784.0" y2="178" stroke="#223047" stroke-width="1"/>
+<text x="784.0" y="192" font-size="10.5" fill="#94a3b8" text-anchor="middle">100</text>
 <text x="192" y="71" font-size="11.5" fill="#cbd5e1" text-anchor="end">moca off</text>
-<rect x="200.0" y="55" width="248.0" height="18" fill="#60a5fa" rx="2"/>
-<rect x="448.0" y="55" width="146.0" height="18" fill="#2dd4bf" rx="2"/>
-<rect x="594.0" y="55" width="146.0" height="18" fill="#c084fc" rx="2"/>
-<text x="874" y="71" font-size="11" fill="#e2e8f0" text-anchor="end">92.5 / 100</text>
-<text x="192" y="101" font-size="11.5" fill="#cbd5e1" text-anchor="end">moca on</text>
-<rect x="200.0" y="85" width="249.2" height="18" fill="#60a5fa" rx="2"/>
-<rect x="449.2" y="85" width="91.3" height="18" fill="#2dd4bf" rx="2"/>
-<rect x="540.5" y="85" width="102.9" height="18" fill="#c084fc" rx="2"/>
-<text x="874" y="101" font-size="11" fill="#e2e8f0" text-anchor="end">75.9 / 100</text>
-<text x="192" y="131" font-size="11.5" fill="#cbd5e1" text-anchor="end">OpenCode</text>
-<rect x="200.0" y="115" width="245.3" height="18" fill="#60a5fa" rx="2"/>
-<rect x="445.3" y="115" width="94.1" height="18" fill="#2dd4bf" rx="2"/>
-<rect x="539.4" y="115" width="131.2" height="18" fill="#c084fc" rx="2"/>
-<text x="874" y="131" font-size="11" fill="#e2e8f0" text-anchor="end">80.6 / 100</text>
-<text x="192" y="161" font-size="11.5" fill="#cbd5e1" text-anchor="end">Pi</text>
-<rect x="200.0" y="145" width="229.7" height="18" fill="#60a5fa" rx="2"/>
-<rect x="429.7" y="145" width="104.0" height="18" fill="#2dd4bf" rx="2"/>
-<rect x="533.7" y="145" width="139.8" height="18" fill="#c084fc" rx="2"/>
-<text x="874" y="161" font-size="11" fill="#e2e8f0" text-anchor="end">81.1 / 100</text>
-<text x="192" y="191" font-size="11.5" fill="#cbd5e1" text-anchor="end">Hermes</text>
-<rect x="200.0" y="175" width="253.1" height="18" fill="#60a5fa" rx="2"/>
-<rect x="453.1" y="175" width="93.8" height="18" fill="#2dd4bf" rx="2"/>
-<rect x="546.9" y="175" width="106.8" height="18" fill="#c084fc" rx="2"/>
-<text x="874" y="191" font-size="11" fill="#e2e8f0" text-anchor="end">77.7 / 100</text>
-<rect x="200" y="226" width="10" height="10" fill="#60a5fa" rx="2"/>
-<text x="214" y="235" font-size="10.5" fill="#94a3b8">correctness</text>
-<rect x="302.2" y="226" width="10" height="10" fill="#2dd4bf" rx="2"/>
-<text x="316.2" y="235" font-size="10.5" fill="#94a3b8">speed</text>
-<rect x="367.2" y="226" width="10" height="10" fill="#c084fc" rx="2"/>
-<text x="381.2" y="235" font-size="10.5" fill="#94a3b8">token efficiency</text>
+<rect x="200.0" y="55" width="235.8" height="18" fill="#60a5fa" rx="2"/>
+<rect x="435.8" y="55" width="146.0" height="18" fill="#2dd4bf" rx="2"/>
+<rect x="581.8" y="55" width="104.2" height="18" fill="#c084fc" rx="2"/>
+<text x="874" y="71" font-size="11" fill="#e2e8f0" text-anchor="end">83.2 / 100</text>
+<text x="192" y="101" font-size="11.5" fill="#cbd5e1" text-anchor="end">OpenCode</text>
+<rect x="200.0" y="85" width="235.8" height="18" fill="#60a5fa" rx="2"/>
+<rect x="435.8" y="85" width="128.3" height="18" fill="#2dd4bf" rx="2"/>
+<rect x="564.1" y="85" width="133.9" height="18" fill="#c084fc" rx="2"/>
+<text x="874" y="101" font-size="11" fill="#e2e8f0" text-anchor="end">85.3 / 100</text>
+<text x="192" y="131" font-size="11.5" fill="#cbd5e1" text-anchor="end">Pi</text>
+<rect x="200.0" y="115" width="212.1" height="18" fill="#60a5fa" rx="2"/>
+<rect x="412.1" y="115" width="145.7" height="18" fill="#2dd4bf" rx="2"/>
+<rect x="557.8" y="115" width="146.0" height="18" fill="#c084fc" rx="2"/>
+<text x="874" y="131" font-size="11" fill="#e2e8f0" text-anchor="end">86.3 / 100</text>
+<text x="192" y="161" font-size="11.5" fill="#cbd5e1" text-anchor="end">Hermes</text>
+<rect x="200.0" y="145" width="227.1" height="18" fill="#60a5fa" rx="2"/>
+<rect x="427.1" y="145" width="118.4" height="18" fill="#2dd4bf" rx="2"/>
+<rect x="545.5" y="145" width="142.1" height="18" fill="#c084fc" rx="2"/>
+<text x="874" y="161" font-size="11" fill="#e2e8f0" text-anchor="end">83.5 / 100</text>
+<rect x="200" y="196" width="10" height="10" fill="#60a5fa" rx="2"/>
+<text x="214" y="205" font-size="10.5" fill="#94a3b8">correctness</text>
+<rect x="302.2" y="196" width="10" height="10" fill="#2dd4bf" rx="2"/>
+<text x="316.2" y="205" font-size="10.5" fill="#94a3b8">speed</text>
+<rect x="367.2" y="196" width="10" height="10" fill="#c084fc" rx="2"/>
+<text x="381.2" y="205" font-size="10.5" fill="#94a3b8">token efficiency</text>
 </svg></div>
 <h2>Scoring by task category</h2>
 <div class="sub">Correctness split by the category recorded in each task's <code>task.toml</code> (<code>docs/tb2-meta.json</code>): mean of the per-cell pass rates in the group, with solved/scored attempts. Small groups are noisy — read them as a map of where the arms differ, not as verdicts.</div>
-<div class="tw"><table><thead><tr><th>task category</th><th><span style="color:#60a5fa">moca off</span></th><th><span style="color:#bfdbfe">moca on</span></th><th><span style="color:#4ade80">OpenCode</span></th><th><span style="color:#c084fc">Pi</span></th><th><span style="color:#fb923c">Hermes</span></th></tr></thead><tbody><tr><td><strong>software-engineering</strong> <span class="muted">(5 cells)</span></td><td>100.0 % <span class="muted">(15/15)</span></td><td>100.0 % <span class="muted">(15/15)</span></td><td>93.3 % <span class="muted">(17/18)</span></td><td>86.7 % <span class="muted">(13/15)</span></td><td>100.0 % <span class="muted">(15/15)</span></td></tr><tr><td><strong>file-operations</strong> <span class="muted">(4 cells)</span></td><td>50.0 % <span class="muted">(6/12)</span></td><td>66.7 % <span class="muted">(8/12)</span></td><td>66.7 % <span class="muted">(10/14)</span></td><td>50.0 % <span class="muted">(6/12)</span></td><td>91.7 % <span class="muted">(11/12)</span></td></tr><tr><td><strong>scientific-computing</strong> <span class="muted">(4 cells)</span></td><td>58.3 % <span class="muted">(7/12)</span></td><td>50.0 % <span class="muted">(6/12)</span></td><td>75.0 % <span class="muted">(11/14)</span></td><td>50.0 % <span class="muted">(6/12)</span></td><td>50.0 % <span class="muted">(6/12)</span></td></tr><tr><td><strong>security</strong> <span class="muted">(4 cells)</span></td><td>91.7 % <span class="muted">(11/12)</span></td><td>100.0 % <span class="muted">(12/12)</span></td><td>81.2 % <span class="muted">(11/14)</span></td><td>83.3 % <span class="muted">(10/12)</span></td><td>100.0 % <span class="muted">(12/12)</span></td></tr><tr><td><strong>system-administration</strong> <span class="muted">(3 cells)</span></td><td>100.0 % <span class="muted">(9/9)</span></td><td>100.0 % <span class="muted">(9/9)</span></td><td>100.0 % <span class="muted">(11/11)</span></td><td>100.0 % <span class="muted">(9/9)</span></td><td>100.0 % <span class="muted">(9/9)</span></td></tr><tr><td><strong>data-processing</strong> <span class="muted">(2 cells)</span></td><td>100.0 % <span class="muted">(6/6)</span></td><td>100.0 % <span class="muted">(6/6)</span></td><td>100.0 % <span class="muted">(9/9)</span></td><td>100.0 % <span class="muted">(6/6)</span></td><td>100.0 % <span class="muted">(6/6)</span></td></tr><tr><td><strong>debugging</strong> <span class="muted">(2 cells)</span></td><td>100.0 % <span class="muted">(6/6)</span></td><td>100.0 % <span class="muted">(6/6)</span></td><td>83.3 % <span class="muted">(5/6)</span></td><td>100.0 % <span class="muted">(6/6)</span></td><td>83.3 % <span class="muted">(5/6)</span></td></tr><tr><td><strong>model-training</strong> <span class="muted">(1 cell)</span></td><td>33.3 % <span class="muted">(1/3)</span></td><td>66.7 % <span class="muted">(2/3)</span></td><td>75.0 % <span class="muted">(3/4)</span></td><td>100.0 % <span class="muted">(3/3)</span></td><td>33.3 % <span class="muted">(1/3)</span></td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>task category</th><th><span style="color:#60a5fa">moca off</span></th><th><span style="color:#4ade80">OpenCode</span></th><th><span style="color:#c084fc">Pi</span></th><th><span style="color:#fb923c">Hermes</span></th></tr></thead><tbody><tr><td><strong>software-engineering</strong> <span class="muted">(10 cells)</span></td><td>96.7 % <span class="muted">(29/30)</span></td><td>85.0 % <span class="muted">(43/48)</span></td><td>81.7 % <span class="muted">(38/45)</span></td><td>81.7 % <span class="muted">(39/45)</span></td></tr><tr><td><strong>scientific-computing</strong> <span class="muted">(5 cells)</span></td><td>46.7 % <span class="muted">(7/15)</span></td><td>66.7 % <span class="muted">(21/29)</span></td><td>40.0 % <span class="muted">(12/27)</span></td><td>60.0 % <span class="muted">(16/27)</span></td></tr><tr><td><strong>file-operations</strong> <span class="muted">(4 cells)</span></td><td>50.0 % <span class="muted">(6/12)</span></td><td>71.9 % <span class="muted">(19/26)</span></td><td>54.2 % <span class="muted">(13/24)</span></td><td>75.0 % <span class="muted">(18/24)</span></td></tr><tr><td><strong>security</strong> <span class="muted">(4 cells)</span></td><td>91.7 % <span class="muted">(11/12)</span></td><td>89.3 % <span class="muted">(23/26)</span></td><td>87.5 % <span class="muted">(21/24)</span></td><td>95.8 % <span class="muted">(23/24)</span></td></tr><tr><td><strong>system-administration</strong> <span class="muted">(4 cells)</span></td><td>83.3 % <span class="muted">(10/12)</span></td><td>100.0 % <span class="muted">(23/23)</span></td><td>91.7 % <span class="muted">(20/21)</span></td><td>100.0 % <span class="muted">(21/21)</span></td></tr><tr><td><strong>data-processing</strong> <span class="muted">(2 cells)</span></td><td>100.0 % <span class="muted">(6/6)</span></td><td>100.0 % <span class="muted">(15/15)</span></td><td>100.0 % <span class="muted">(12/12)</span></td><td>100.0 % <span class="muted">(12/12)</span></td></tr><tr><td><strong>data-science</strong> <span class="muted">(2 cells)</span></td><td>50.0 % <span class="muted">(3/6)</span></td><td>66.7 % <span class="muted">(4/6)</span></td><td>50.0 % <span class="muted">(3/6)</span></td><td>0.0 % <span class="muted">(0/6)</span></td></tr><tr><td><strong>debugging</strong> <span class="muted">(2 cells)</span></td><td>100.0 % <span class="muted">(6/6)</span></td><td>91.7 % <span class="muted">(11/12)</span></td><td>100.0 % <span class="muted">(12/12)</span></td><td>91.7 % <span class="muted">(11/12)</span></td></tr><tr><td><strong>model-training</strong> <span class="muted">(2 cells)</span></td><td>66.7 % <span class="muted">(4/6)</span></td><td>85.7 % <span class="muted">(8/10)</span></td><td>41.7 % <span class="muted">(5/9)</span></td><td>75.0 % <span class="muted">(6/9)</span></td></tr><tr><td><strong>games</strong> <span class="muted">(1 cell)</span></td><td>100.0 % <span class="muted">(3/3)</span></td><td>100.0 % <span class="muted">(3/3)</span></td><td>66.7 % <span class="muted">(2/3)</span></td><td>100.0 % <span class="muted">(3/3)</span></td></tr><tr><td><strong>machine-learning</strong> <span class="muted">(1 cell)</span></td><td>33.3 % <span class="muted">(1/3)</span></td><td>33.3 % <span class="muted">(1/3)</span></td><td>33.3 % <span class="muted">(1/3)</span></td><td>0.0 % <span class="muted">(0/3)</span></td></tr><tr><td><strong>mathematics</strong> <span class="muted">(1 cell)</span></td><td>100.0 % <span class="muted">(3/3)</span></td><td>66.7 % <span class="muted">(2/3)</span></td><td>100.0 % <span class="muted">(3/3)</span></td><td>100.0 % <span class="muted">(3/3)</span></td></tr><tr><td><strong>video-processing</strong> <span class="muted">(1 cell)</span></td><td>66.7 % <span class="muted">(2/3)</span></td><td>33.3 % <span class="muted">(1/3)</span></td><td>100.0 % <span class="muted">(3/3)</span></td><td>100.0 % <span class="muted">(3/3)</span></td></tr></tbody></table></div>
 <h2>Authored Go/.NET cells (local-only) — included in the overall score, not a Terminal-Bench number</h2>
 <div class="sub">authored-v1: the six synthetic Go/.NET coding-debugging cells, run as their own <code>authored</code> jobs (k = 3). Included in the overall score at equal weight per cell (D11); never quoted as a Terminal-Bench number.</div>
 <div class="tw"><table><thead><tr><th>authored cell</th><th><span style="color:#60a5fa">moca off</span></th></tr></thead><tbody><tr><td><code>casefold-relative-path</code></td><td>3/3 <span class="chip pass">100 %</span></td></tr><tr><td><code>dotnet-culture-invariant-report</code></td><td>3/3 <span class="chip pass">100 %</span></td></tr><tr><td><code>dotnet-pack-staticwebassets</code></td><td>3/3 <span class="chip pass">100 %</span></td></tr><tr><td><code>dotnet-stale-test-gate</code></td><td>3/3 <span class="chip pass">100 %</span></td></tr><tr><td><code>goos-suffix-trap</code></td><td>3/3 <span class="chip pass">100 %</span></td></tr><tr><td><code>lockfile-single-writer</code></td><td>3/3 <span class="chip pass">100 %</span></td></tr><tr><td><strong>Authored score</strong></td><td><strong>100.0 %</strong> <span class="muted">(100.0–100.0 %)</span> <span class="muted">· 18/18</span></td></tr></tbody></table></div>
 <h2>Charts</h2>
-<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 208" width="880" height="208" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
+<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 182" width="880" height="182" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
 <text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Solve rate by arm</text>
-<text x="8" y="40" font-size="11.5" fill="#94a3b8">mean of per-cell pass rates over 31 scoreable cells · whiskers: 95 % task-bootstrap CI</text>
-<line x1="200.0" y1="48" x2="200.0" y2="188" stroke="#223047" stroke-width="1"/>
-<text x="200.0" y="200" font-size="10.5" fill="#94a3b8" text-anchor="middle">0%</text>
-<line x1="346.0" y1="48" x2="346.0" y2="188" stroke="#223047" stroke-width="1"/>
-<text x="346.0" y="200" font-size="10.5" fill="#94a3b8" text-anchor="middle">25%</text>
-<line x1="492.0" y1="48" x2="492.0" y2="188" stroke="#223047" stroke-width="1"/>
-<text x="492.0" y="200" font-size="10.5" fill="#94a3b8" text-anchor="middle">50%</text>
-<line x1="638.0" y1="48" x2="638.0" y2="188" stroke="#223047" stroke-width="1"/>
-<text x="638.0" y="200" font-size="10.5" fill="#94a3b8" text-anchor="middle">75%</text>
-<line x1="784.0" y1="48" x2="784.0" y2="188" stroke="#223047" stroke-width="1"/>
-<text x="784.0" y="200" font-size="10.5" fill="#94a3b8" text-anchor="middle">100%</text>
+<text x="8" y="40" font-size="11.5" fill="#94a3b8">mean of per-cell pass rates over 45 scoreable cells · whiskers: 95 % task-bootstrap CI</text>
+<line x1="200.0" y1="48" x2="200.0" y2="162" stroke="#223047" stroke-width="1"/>
+<text x="200.0" y="174" font-size="10.5" fill="#94a3b8" text-anchor="middle">0%</text>
+<line x1="346.0" y1="48" x2="346.0" y2="162" stroke="#223047" stroke-width="1"/>
+<text x="346.0" y="174" font-size="10.5" fill="#94a3b8" text-anchor="middle">25%</text>
+<line x1="492.0" y1="48" x2="492.0" y2="162" stroke="#223047" stroke-width="1"/>
+<text x="492.0" y="174" font-size="10.5" fill="#94a3b8" text-anchor="middle">50%</text>
+<line x1="638.0" y1="48" x2="638.0" y2="162" stroke="#223047" stroke-width="1"/>
+<text x="638.0" y="174" font-size="10.5" fill="#94a3b8" text-anchor="middle">75%</text>
+<line x1="784.0" y1="48" x2="784.0" y2="162" stroke="#223047" stroke-width="1"/>
+<text x="784.0" y="174" font-size="10.5" fill="#94a3b8" text-anchor="middle">100%</text>
 <text x="192" y="67" font-size="11.5" fill="#cbd5e1" text-anchor="end">moca off</text>
-<rect x="200" y="55" width="496.1" height="14" fill="#60a5fa" rx="2"/>
-<line x1="627.0" y1="62.0" x2="752.6" y2="62.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<line x1="627.0" y1="55.0" x2="627.0" y2="69.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<line x1="752.6" y1="55.0" x2="752.6" y2="69.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<text x="702.1" y="67" font-size="11" fill="#94a3b8">84.9 %</text>
-<text x="192" y="93" font-size="11.5" fill="#cbd5e1" text-anchor="end">moca on</text>
-<rect x="200" y="81" width="498.3" height="14" fill="#bfdbfe" rx="2"/>
-<line x1="612.7" y1="88.0" x2="760.6" y2="88.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<line x1="612.7" y1="81.0" x2="612.7" y2="95.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<line x1="760.6" y1="81.0" x2="760.6" y2="95.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<text x="704.3" y="93" font-size="11" fill="#94a3b8">85.3 %</text>
-<text x="192" y="119" font-size="11.5" fill="#cbd5e1" text-anchor="end">OpenCode</text>
-<rect x="200" y="107" width="490.6" height="14" fill="#4ade80" rx="2"/>
-<line x1="628.3" y1="114.0" x2="745.1" y2="114.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<line x1="628.3" y1="107.0" x2="628.3" y2="121.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<line x1="745.1" y1="107.0" x2="745.1" y2="121.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<text x="696.6" y="119" font-size="11" fill="#94a3b8">84.0 %</text>
-<text x="192" y="145" font-size="11.5" fill="#cbd5e1" text-anchor="end">Pi</text>
-<rect x="200" y="133" width="459.4" height="14" fill="#c084fc" rx="2"/>
-<line x1="573.8" y1="140.0" x2="737.3" y2="140.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<line x1="573.8" y1="133.0" x2="573.8" y2="147.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<line x1="737.3" y1="133.0" x2="737.3" y2="147.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<text x="665.4" y="145" font-size="11" fill="#94a3b8">78.7 %</text>
-<text x="192" y="171" font-size="11.5" fill="#cbd5e1" text-anchor="end">Hermes</text>
-<rect x="200" y="159" width="506.1" height="14" fill="#fb923c" rx="2"/>
-<line x1="628.3" y1="166.0" x2="768.4" y2="166.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<line x1="628.3" y1="159.0" x2="628.3" y2="173.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<line x1="768.4" y1="159.0" x2="768.4" y2="173.0" stroke="#e2e8f0" stroke-width="1.5"/>
-<text x="712.1" y="171" font-size="11" fill="#94a3b8">86.7 %</text>
+<rect x="200" y="55" width="471.5" height="14" fill="#60a5fa" rx="2"/>
+<line x1="615.3" y1="62.0" x2="723.4" y2="62.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<line x1="615.3" y1="55.0" x2="615.3" y2="69.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<line x1="723.4" y1="55.0" x2="723.4" y2="69.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="677.5" y="67" font-size="11" fill="#94a3b8">80.7 %</text>
+<text x="192" y="93" font-size="11.5" fill="#cbd5e1" text-anchor="end">OpenCode</text>
+<rect x="200" y="81" width="471.6" height="14" fill="#4ade80" rx="2"/>
+<line x1="618.6" y1="88.0" x2="716.6" y2="88.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<line x1="618.6" y1="81.0" x2="618.6" y2="95.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<line x1="716.6" y1="81.0" x2="716.6" y2="95.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="677.6" y="93" font-size="11" fill="#94a3b8">80.8 %</text>
+<text x="192" y="119" font-size="11.5" fill="#cbd5e1" text-anchor="end">Pi</text>
+<rect x="200" y="107" width="424.3" height="14" fill="#c084fc" rx="2"/>
+<line x1="556.9" y1="114.0" x2="684.2" y2="114.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<line x1="556.9" y1="107.0" x2="556.9" y2="121.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<line x1="684.2" y1="107.0" x2="684.2" y2="121.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="630.3" y="119" font-size="11" fill="#94a3b8">72.6 %</text>
+<text x="192" y="145" font-size="11.5" fill="#cbd5e1" text-anchor="end">Hermes</text>
+<rect x="200" y="133" width="454.2" height="14" fill="#fb923c" rx="2"/>
+<line x1="586.8" y1="140.0" x2="711.6" y2="140.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<line x1="586.8" y1="133.0" x2="586.8" y2="147.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<line x1="711.6" y1="133.0" x2="711.6" y2="147.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="660.2" y="145" font-size="11" fill="#94a3b8">77.8 %</text>
 </svg></div>
-<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 208" width="880" height="208" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
+<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 182" width="880" height="182" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
 <text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Tokens per solved task</text>
 <text x="8" y="40" font-size="11.5" fill="#94a3b8">input (incl. cache) + output tokens ÷ solved trials, thousands — lower is leaner</text>
-<line x1="200.0" y1="48" x2="200.0" y2="188" stroke="#223047" stroke-width="1"/>
-<text x="200.0" y="200" font-size="10.5" fill="#94a3b8" text-anchor="middle">0</text>
-<line x1="346.0" y1="48" x2="346.0" y2="188" stroke="#223047" stroke-width="1"/>
-<text x="346.0" y="200" font-size="10.5" fill="#94a3b8" text-anchor="middle">125</text>
-<line x1="492.0" y1="48" x2="492.0" y2="188" stroke="#223047" stroke-width="1"/>
-<text x="492.0" y="200" font-size="10.5" fill="#94a3b8" text-anchor="middle">250</text>
-<line x1="638.0" y1="48" x2="638.0" y2="188" stroke="#223047" stroke-width="1"/>
-<text x="638.0" y="200" font-size="10.5" fill="#94a3b8" text-anchor="middle">375</text>
-<line x1="784.0" y1="48" x2="784.0" y2="188" stroke="#223047" stroke-width="1"/>
-<text x="784.0" y="200" font-size="10.5" fill="#94a3b8" text-anchor="middle">500</text>
+<line x1="200.0" y1="48" x2="200.0" y2="162" stroke="#223047" stroke-width="1"/>
+<text x="200.0" y="174" font-size="10.5" fill="#94a3b8" text-anchor="middle">0</text>
+<line x1="346.0" y1="48" x2="346.0" y2="162" stroke="#223047" stroke-width="1"/>
+<text x="346.0" y="174" font-size="10.5" fill="#94a3b8" text-anchor="middle">250</text>
+<line x1="492.0" y1="48" x2="492.0" y2="162" stroke="#223047" stroke-width="1"/>
+<text x="492.0" y="174" font-size="10.5" fill="#94a3b8" text-anchor="middle">500</text>
+<line x1="638.0" y1="48" x2="638.0" y2="162" stroke="#223047" stroke-width="1"/>
+<text x="638.0" y="174" font-size="10.5" fill="#94a3b8" text-anchor="middle">750</text>
+<line x1="784.0" y1="48" x2="784.0" y2="162" stroke="#223047" stroke-width="1"/>
+<text x="784.0" y="174" font-size="10.5" fill="#94a3b8" text-anchor="middle">1000</text>
 <text x="192" y="67" font-size="11.5" fill="#cbd5e1" text-anchor="end">moca off</text>
-<rect x="200" y="55" width="349.0" height="14" fill="#60a5fa" rx="2"/>
-<text x="555.0" y="67" font-size="11" fill="#94a3b8">299 k / solved</text>
-<text x="192" y="93" font-size="11.5" fill="#cbd5e1" text-anchor="end">moca on</text>
-<rect x="200" y="81" width="495.2" height="14" fill="#bfdbfe" rx="2"/>
-<text x="701.2" y="93" font-size="11" fill="#94a3b8">424 k / solved</text>
-<text x="192" y="119" font-size="11.5" fill="#cbd5e1" text-anchor="end">OpenCode</text>
-<rect x="200" y="107" width="388.5" height="14" fill="#4ade80" rx="2"/>
-<text x="594.5" y="119" font-size="11" fill="#94a3b8">333 k / solved</text>
-<text x="192" y="145" font-size="11.5" fill="#cbd5e1" text-anchor="end">Pi</text>
-<rect x="200" y="133" width="364.6" height="14" fill="#c084fc" rx="2"/>
-<text x="570.6" y="145" font-size="11" fill="#94a3b8">312 k / solved</text>
-<text x="192" y="171" font-size="11.5" fill="#cbd5e1" text-anchor="end">Hermes</text>
-<rect x="200" y="159" width="476.9" height="14" fill="#fb923c" rx="2"/>
-<text x="682.9" y="171" font-size="11" fill="#94a3b8">408 k / solved</text>
+<rect x="200" y="55" width="520.4" height="14" fill="#60a5fa" rx="2"/>
+<text x="726.4" y="67" font-size="11" fill="#94a3b8">891 k / solved</text>
+<text x="192" y="93" font-size="11.5" fill="#cbd5e1" text-anchor="end">OpenCode</text>
+<rect x="200" y="81" width="405.1" height="14" fill="#4ade80" rx="2"/>
+<text x="611.1" y="93" font-size="11" fill="#94a3b8">694 k / solved</text>
+<text x="192" y="119" font-size="11.5" fill="#cbd5e1" text-anchor="end">Pi</text>
+<rect x="200" y="107" width="371.6" height="14" fill="#c084fc" rx="2"/>
+<text x="577.6" y="119" font-size="11" fill="#94a3b8">636 k / solved</text>
+<text x="192" y="145" font-size="11.5" fill="#cbd5e1" text-anchor="end">Hermes</text>
+<rect x="200" y="133" width="381.8" height="14" fill="#fb923c" rx="2"/>
+<text x="587.8" y="145" font-size="11" fill="#94a3b8">654 k / solved</text>
 </svg></div>
 <h2>Pairwise vs moca (codemode off)</h2>
-<div class="tw"><table><thead><tr><th>arm</th><th class="num">score</th><th class="num">Δ score vs moca (codemode off)</th><th>95 % CI (task bootstrap)</th><th class="num">discordant cells (arm / moca)</th><th class="num">McNemar p</th><th class="num">tokens ratio</th><th class="num">median-time ratio</th><th>correctness verdict</th></tr></thead><tbody><tr><td><strong>moca (codemode on)</strong></td><td class="num">85.3 %</td><td class="num">+4.0 pts</td><td>-1.3–9.4 %</td><td class="num">2 / 0</td><td class="num">0.500</td><td class="num">1.19× <span class="muted">(0.95–1.42)</span></td><td class="num">1.08× <span class="muted">(0.95–1.31)</span></td><td><span class="chip muted">undetermined (underpowered)</span></td></tr><tr><td><strong>OpenCode</strong></td><td class="num">84.0 %</td><td class="num">+2.7 pts</td><td>-8.7–13.3 %</td><td class="num">3 / 2</td><td class="num">1.000</td><td class="num">1.12× <span class="muted">(0.73–1.84)</span></td><td class="num">1.03× <span class="muted">(0.69–1.56)</span></td><td><span class="chip muted">undetermined (underpowered)</span></td></tr><tr><td><strong>Pi</strong></td><td class="num">78.7 %</td><td class="num">-2.7 pts</td><td>-10.7–5.3 %</td><td class="num">1 / 1</td><td class="num">1.000</td><td class="num">0.81× <span class="muted">(0.47–1.28)</span></td><td class="num">1.00× <span class="muted">(0.69–1.41)</span></td><td><span class="chip muted">undetermined (underpowered)</span></td></tr><tr><td><strong>Hermes</strong></td><td class="num">86.7 %</td><td class="num">+5.3 pts</td><td>-2.7–16.0 %</td><td class="num">2 / 0</td><td class="num">0.500</td><td class="num">1.16× <span class="muted">(0.82–1.73)</span></td><td class="num">0.87× <span class="muted">(0.70–1.11)</span></td><td><span class="chip muted">undetermined (underpowered)</span></td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>arm</th><th class="num">score</th><th class="num">Δ score vs moca (codemode off)</th><th>95 % CI (task bootstrap)</th><th class="num">discordant cells (arm / moca)</th><th class="num">McNemar p</th><th class="num">tokens ratio</th><th class="num">median-time ratio</th><th>correctness verdict</th></tr></thead><tbody><tr><td><strong>OpenCode</strong></td><td class="num">80.8 %</td><td class="num">+3.0 pts</td><td>-5.1–11.2 %</td><td class="num">4 / 2</td><td class="num">0.688</td><td class="num">1.25× <span class="muted">(0.92–1.79)</span></td><td class="num">1.09× <span class="muted">(0.88–1.28)</span></td><td><span class="chip muted">undetermined (underpowered)</span></td></tr><tr><td><strong>Pi</strong></td><td class="num">72.6 %</td><td class="num">-5.1 pts</td><td>-14.1–3.4 %</td><td class="num">2 / 3</td><td class="num">1.000</td><td class="num">0.96× <span class="muted">(0.71–1.31)</span></td><td class="num">1.03× <span class="muted">(0.77–1.37)</span></td><td><span class="chip muted">undetermined (underpowered)</span></td></tr><tr><td><strong>Hermes</strong></td><td class="num">77.8 %</td><td class="num">+0.0 pts</td><td>-9.4–8.5 %</td><td class="num">4 / 2</td><td class="num">0.688</td><td class="num">1.05× <span class="muted">(0.77–1.46)</span></td><td class="num">1.29× <span class="muted">(1.03–1.64)</span></td><td><span class="chip muted">undetermined (underpowered)</span></td></tr></tbody></table></div>
 <div class="sub">Pairing is by task on TB2 cells. The delta is the mean per-cell pass-rate difference, the CI resamples cells (never trials), and McNemar runs on the cells that crossed the 0.5 line. A delta whose CI includes zero is not a finding.</div>
 <p class="muted">Every run, per-task detail and the all-runs view: <a href="runs.html">Runs</a> · <a href="overall.html">Overall</a>.</p>
 <div class="foot">Generated by <code>scripts/build_site.py</code> from <code>results/jobs/</code> — every number is re-derived from each trial's <code>result.json</code>; the prose is not a source. Terminal-Bench 2.0 tasks, one Docker sandbox, each task's own verifier. Cells in <code>docs/task-side.json</code> are excluded from every score; a trial with no verdict leaves its cell's denominator, it never scores 0.</div>

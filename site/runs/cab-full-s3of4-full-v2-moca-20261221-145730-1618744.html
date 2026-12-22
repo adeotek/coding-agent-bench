@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>cab-full-s3of4-full-v2-moca-20261221-145730-1618744 · coding-agent-bench</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><div class="wrap"><nav><span class="brand">coding-agent-bench</span><a href="../index.html">Summary</a><a href="../overall.html">Overall</a><a href="../history.html">History</a><a href="../runs.html" class="active">Runs</a><a class="gh" href="https://github.com/adeotek/coding-agent-bench">GitHub</a></nav></div></header>
+<main class="wrap">
+<h1>cab-full-s3of4-full-v2-moca-20261221-145730-1618744</h1>
+<div class="sub"><span class="chip info">full</span> <span class="chip">2026-12-21 12:57 UTC</span> <span class="chip">1.9 h wall</span> <span class="chip">Harbor 0.25.0</span> <span class="chip">11 tasks</span> <span class="chip">3 attempts</span></div>
+<p class="muted"><a href="../runs.html">← all runs</a> · <a href="../index.html">summary</a> · <a href="../overall.html">overall</a></p>
+<h2>Summary</h2>
+<div class="tw"><table><thead><tr><th>agent</th><th>version</th><th>model</th><th class="num">cells</th><th class="num">solved</th><th class="num">score (95 % task-bootstrap CI)</th><th class="num">no verdict</th><th class="num">median agent time</th><th>tokens in / out</th><th class="num">cost</th><th class="num">$ / solved</th><th>exceptions</th></tr></thead><tbody><tr><td><strong>moca (codemode off)</strong></td><td>v0.9.5</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">11</td><td class="num">26/33</td><td class="num"><strong>78.8 %</strong> <span class="muted">(60.6–93.9 %)</span></td><td class="num">0</td><td class="num">2.1 min</td><td>34.78 M / 742 k</td><td class="num">$0.7549</td><td class="num">$0.0290</td><td>AgentTimeoutError ×3</td></tr></tbody></table></div>
+<h2>Charts</h2>
+<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 320" width="880" height="320" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
+<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Per-task solve rate</text>
+<text x="8" y="40" font-size="11.5" fill="#94a3b8">solved / scored attempts per cell · grey = excluded task-side cell</text>
+<line x1="230.0" y1="48" x2="230.0" y2="300" stroke="#223047" stroke-width="1"/>
+<text x="230.0" y="312" font-size="10.5" fill="#94a3b8" text-anchor="middle">0%</text>
+<line x1="368.5" y1="48" x2="368.5" y2="300" stroke="#223047" stroke-width="1"/>
+<text x="368.5" y="312" font-size="10.5" fill="#94a3b8" text-anchor="middle">25%</text>
+<line x1="507.0" y1="48" x2="507.0" y2="300" stroke="#223047" stroke-width="1"/>
+<text x="507.0" y="312" font-size="10.5" fill="#94a3b8" text-anchor="middle">50%</text>
+<line x1="645.5" y1="48" x2="645.5" y2="300" stroke="#223047" stroke-width="1"/>
+<text x="645.5" y="312" font-size="10.5" fill="#94a3b8" text-anchor="middle">75%</text>
+<line x1="784.0" y1="48" x2="784.0" y2="300" stroke="#223047" stroke-width="1"/>
+<text x="784.0" y="312" font-size="10.5" fill="#94a3b8" text-anchor="middle">100%</text>
+<text x="222" y="63" font-size="11.5" fill="#cbd5e1" text-anchor="end">bn-fit-modify</text>
+<rect x="230" y="55" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="63" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="85" font-size="11.5" fill="#cbd5e1" text-anchor="end">break-filter-js-from-html</text>
+<rect x="230" y="77" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="85" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="107" font-size="11.5" fill="#cbd5e1" text-anchor="end">caffe-cifar-10</text>
+<rect x="230" y="99" width="184.7" height="10" fill="#60a5fa" rx="2"/>
+<text x="420.7" y="107" font-size="11" fill="#94a3b8">1/3</text>
+<text x="222" y="129" font-size="11.5" fill="#cbd5e1" text-anchor="end">chess-best-move</text>
+<rect x="230" y="121" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="129" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="151" font-size="11.5" fill="#cbd5e1" text-anchor="end">gpt2-codegolf</text>
+<rect x="230" y="143" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="151" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="173" font-size="11.5" fill="#cbd5e1" text-anchor="end">install-windows-3.11</text>
+<rect x="230" y="165" width="369.3" height="10" fill="#60a5fa" rx="2"/>
+<text x="605.3" y="173" font-size="11" fill="#94a3b8">2/3</text>
+<text x="222" y="195" font-size="11.5" fill="#cbd5e1" text-anchor="end">model-extraction-relu-logits</text>
+<rect x="230" y="187" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="195" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="217" font-size="11.5" fill="#cbd5e1" text-anchor="end">modernize-scientific-stack</text>
+<rect x="230" y="209" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="217" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="239" font-size="11.5" fill="#cbd5e1" text-anchor="end">mteb-retrieve</text>
+<rect x="230" y="231" width="184.7" height="10" fill="#60a5fa" rx="2"/>
+<text x="420.7" y="239" font-size="11" fill="#94a3b8">1/3</text>
+<text x="222" y="261" font-size="11.5" fill="#cbd5e1" text-anchor="end">pytorch-model-cli</text>
+<rect x="230" y="253" width="184.7" height="10" fill="#60a5fa" rx="2"/>
+<text x="420.7" y="261" font-size="11" fill="#94a3b8">1/3</text>
+<text x="222" y="283" font-size="11.5" fill="#cbd5e1" text-anchor="end">torch-tensor-parallelism</text>
+<rect x="230" y="275" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="283" font-size="11" fill="#94a3b8">3/3</text>
+</svg></div>
+<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 320" width="880" height="320" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
+<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Tokens per task (all attempts)</text>
+<text x="8" y="40" font-size="11.5" fill="#94a3b8">input (incl. cache) + output, summed over the cell&#x27;s trials</text>
+<line x1="230.0" y1="48" x2="230.0" y2="300" stroke="#223047" stroke-width="1"/>
+<text x="230.0" y="312" font-size="10.5" fill="#94a3b8" text-anchor="middle">0</text>
+<line x1="368.5" y1="48" x2="368.5" y2="300" stroke="#223047" stroke-width="1"/>
+<text x="368.5" y="312" font-size="10.5" fill="#94a3b8" text-anchor="middle">5000</text>
+<line x1="507.0" y1="48" x2="507.0" y2="300" stroke="#223047" stroke-width="1"/>
+<text x="507.0" y="312" font-size="10.5" fill="#94a3b8" text-anchor="middle">10000</text>
+<line x1="645.5" y1="48" x2="645.5" y2="300" stroke="#223047" stroke-width="1"/>
+<text x="645.5" y="312" font-size="10.5" fill="#94a3b8" text-anchor="middle">15000</text>
+<line x1="784.0" y1="48" x2="784.0" y2="300" stroke="#223047" stroke-width="1"/>
+<text x="784.0" y="312" font-size="10.5" fill="#94a3b8" text-anchor="middle">20000</text>
+<text x="222" y="63" font-size="11.5" fill="#cbd5e1" text-anchor="end">bn-fit-modify</text>
+<rect x="230" y="55" width="5.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="241.0" y="63" font-size="11" fill="#94a3b8">180 k</text>
+<text x="222" y="85" font-size="11.5" fill="#cbd5e1" text-anchor="end">break-filter-js-from-html</text>
+<rect x="230" y="77" width="4.6" height="10" fill="#60a5fa" rx="2"/>
+<text x="240.6" y="85" font-size="11" fill="#94a3b8">167 k</text>
+<text x="222" y="107" font-size="11.5" fill="#cbd5e1" text-anchor="end">caffe-cifar-10</text>
+<rect x="230" y="99" width="64.2" height="10" fill="#60a5fa" rx="2"/>
+<text x="300.2" y="107" font-size="11" fill="#94a3b8">2.32 M</text>
+<text x="222" y="129" font-size="11.5" fill="#cbd5e1" text-anchor="end">chess-best-move</text>
+<rect x="230" y="121" width="43.4" height="10" fill="#60a5fa" rx="2"/>
+<text x="279.4" y="129" font-size="11" fill="#94a3b8">1.57 M</text>
+<text x="222" y="151" font-size="11.5" fill="#cbd5e1" text-anchor="end">gpt2-codegolf</text>
+<rect x="230" y="143" width="317.5" height="10" fill="#60a5fa" rx="2"/>
+<text x="553.5" y="151" font-size="11" fill="#94a3b8">11.46 M</text>
+<text x="222" y="173" font-size="11.5" fill="#cbd5e1" text-anchor="end">install-windows-3.11</text>
+<rect x="230" y="165" width="493.8" height="10" fill="#60a5fa" rx="2"/>
+<text x="729.8" y="173" font-size="11" fill="#94a3b8">17.83 M</text>
+<text x="222" y="195" font-size="11.5" fill="#cbd5e1" text-anchor="end">model-extraction-relu-logits</text>
+<rect x="230" y="187" width="24.7" height="10" fill="#60a5fa" rx="2"/>
+<text x="260.7" y="195" font-size="11" fill="#94a3b8">893 k</text>
+<text x="222" y="217" font-size="11.5" fill="#cbd5e1" text-anchor="end">modernize-scientific-stack</text>
+<rect x="230" y="209" width="2.7" height="10" fill="#60a5fa" rx="2"/>
+<text x="238.7" y="217" font-size="11" fill="#94a3b8">96 k</text>
+<text x="222" y="239" font-size="11.5" fill="#cbd5e1" text-anchor="end">mteb-retrieve</text>
+<rect x="230" y="231" width="4.1" height="10" fill="#60a5fa" rx="2"/>
+<text x="240.1" y="239" font-size="11" fill="#94a3b8">149 k</text>
+<text x="222" y="261" font-size="11.5" fill="#cbd5e1" text-anchor="end">pytorch-model-cli</text>
+<rect x="230" y="253" width="11.3" height="10" fill="#60a5fa" rx="2"/>
+<text x="247.3" y="261" font-size="11" fill="#94a3b8">409 k</text>
+<text x="222" y="283" font-size="11.5" fill="#cbd5e1" text-anchor="end">torch-tensor-parallelism</text>
+<rect x="230" y="275" width="12.6" height="10" fill="#60a5fa" rx="2"/>
+<text x="248.6" y="283" font-size="11" fill="#94a3b8">455 k</text>
+</svg></div>
+<h2>Per task</h2>
+<div class="tw"><table><thead><tr><th>task</th><th class="num">trials</th><th class="num">solved</th><th>rate (95 % Wilson)</th><th class="num">median agent time</th><th class="num">tokens</th><th>exceptions</th><th>verdict</th></tr></thead><tbody><tr><td><code>bn-fit-modify</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">1.0 min</td><td class="num">180 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>break-filter-js-from-html</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.6 min</td><td class="num">167 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>caffe-cifar-10</code></td><td class="num">3</td><td class="num">1/3</td><td>33.3 % <span class="muted">(6–79 %)</span></td><td class="num">20.0 min</td><td class="num">2.32 M</td><td>AgentTimeoutError</td><td>—</td></tr><tr><td><code>chess-best-move</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">3.8 min</td><td class="num">1.57 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>gpt2-codegolf</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">10.8 min</td><td class="num">11.46 M</td><td>AgentTimeoutError</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>install-windows-3.11</code></td><td class="num">3</td><td class="num">2/3</td><td>66.7 % <span class="muted">(21–94 %)</span></td><td class="num">10.1 min</td><td class="num">17.83 M</td><td>—</td><td>—</td></tr><tr><td><code>model-extraction-relu-logits</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">5.1 min</td><td class="num">893 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>modernize-scientific-stack</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.3 min</td><td class="num">96 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>mteb-retrieve</code></td><td class="num">3</td><td class="num">1/3</td><td>33.3 % <span class="muted">(6–79 %)</span></td><td class="num">1.2 min</td><td class="num">149 k</td><td>—</td><td>—</td></tr><tr><td><code>pytorch-model-cli</code></td><td class="num">3</td><td class="num">1/3</td><td>33.3 % <span class="muted">(6–79 %)</span></td><td class="num">2.0 min</td><td class="num">409 k</td><td>—</td><td>—</td></tr><tr><td><code>torch-tensor-parallelism</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">1.6 min</td><td class="num">455 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr></tbody></table></div>
+<h2>Run record</h2>
+<div class="tw"><table><thead><tr><th>field</th><th>value</th></tr></thead><tbody><tr><td><strong>harbor</strong></td><td><code>0.25.0</code></td></tr><tr><td><strong>dataset</strong></td><td><code>terminal-bench 2.0</code></td></tr><tr><td><strong>task list sha256</strong></td><td><code>773cc88b35af4f733424f273582fc14b747a880768bb9ca19f36f9e89e61db8b</code></td></tr><tr><td><strong>repo commit</strong></td><td><code>b50f7f7 (feat/full-v2-screen, dirty=True)</code></td></tr><tr><td><strong>started</strong></td><td><code>2026-12-21T12:57:30+00:00</code></td></tr><tr><td><strong>finished</strong></td><td><code>2026-12-21T14:48:53+00:00</code></td></tr><tr><td><strong>shard</strong></td><td><code>{&#x27;index&#x27;: 3, &#x27;count&#x27;: 4, &#x27;parent_tasks&#x27;: &#x27;docs/tb2-full-v2.txt&#x27;, &#x27;parent_n_tasks&#x27;: 42, &#x27;parent_task_list_sha256&#x27;: &#x27;32958eced0e4d45a39badac7fdd923b5f9f4f93cb92c86d1d1e5acdb413d4b5c&#x27;}</code></td></tr></tbody></table></div>
+<p class="sub"><strong>knobs:</strong> <code>AGENTS=moca · HARBOR_PYTHON=3.14 · HARBOR_VERSION=0.25.0 · HERMES_VERSION=v1.0.7 · JOB_LABEL=full-v2-moca · MOCA_CODEMODE=off · MOCA_MAX_STEPS=250 · MOCA_MODE=yolo · MOCA_VERSION=v0.9.5 · N_ATTEMPTS=3 · N_CONCURRENT=2 · OPENCODE_VERSION=2.5.1 · PI_VERSION=1.10.0 · SHARD=3/4 · TASK_FILE=docs/tb2-full-v2.txt · ZEN_EFFORT=low · ZEN_MODEL=opencode-go/deepseek-v4.1-flash</code></p>
+<p class="sub"><strong>agents:</strong> <code>[{&quot;id&quot;: &quot;agents.moca:Moca&quot;, &quot;model&quot;: &quot;opencode-go/deepseek-v4.1-flash&quot;, &quot;version&quot;: &quot;v0.9.5&quot;, &quot;kwargs&quot;: {&quot;version&quot;: &quot;v0.9.5&quot;, &quot;max_steps&quot;: 250, &quot;effort&quot;: &quot;low&quot;, &quot;mode&quot;: &quot;yolo&quot;, &quot;codemode&quot;: &quot;off&quot;}}]</code></p>
+<div class="foot">Generated by <code>scripts/build_site.py</code> from <code>results/jobs/</code> — every number is re-derived from each trial's <code>result.json</code>; the prose is not a source. Terminal-Bench 2.0 tasks, one Docker sandbox, each task's own verifier. Cells in <code>docs/task-side.json</code> are excluded from every score; a trial with no verdict leaves its cell's denominator, it never scores 0.</div>
+</main>
+</body>
+</html>
