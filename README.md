@@ -22,7 +22,7 @@ scripts/render_config.py renders the effective Harbor JobConfig JSON per profile
 scripts/bench_report.py re-derives the report tables from results/jobs (runs|summary|matrix|steps|compare|json)
 scripts/compare_arms.py paired multi-arm comparison from results/jobs: tables + SVG charts (make arms)
 scripts/regress.py      core-v1 + authored-v1 release gate against docs/moca-baseline.json
-scripts/topup_cells.py  adaptive top-up selector for a full/authored base job (second leg to k=10)
+scripts/topup_cells.py  adaptive top-up selector for a full/authored base job or pooled shards (second leg to k=10)
 scripts/screen_cells.py candidate cells from a screen job (band/spread; watch/task-side excluded)
 scripts/build_site.py   builds the static site in site/ from results/jobs (make site; run after every run)
 scripts/probe-auth.sh   live 1-token credential probes (local binaries, scratch state)
@@ -37,6 +37,7 @@ docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 round (subset-24 
 docs/tb2-core-v1.txt         core-v1 frozen instrument: 12 cells (5 anchors + 7 signal), frozen 2026-12-19
 docs/tb2-full-v1.txt         full-v1 frozen instrument: content-identical to tb2-comparison-27 (stock baseline)
 docs/tb2-full-v2.txt         full-v2 frozen instrument: full-v1 + 14 screened candidate cells (41 rendered → 39 scoreable)
+docs/topup-full-v2.txt        full-v2 adaptive top-up cells selected from the base round (22 cells; prepared, not launched)
 docs/screen-2026-12-20.md    generated 51-cell screen report (moca + opencode, k=3) behind full-v2
 docs/prereg-core-v1.md       pre-registration of core-v1 and the release-regression thresholds
 docs/prereg-full-v1.md       pre-registration of full-v1 (arms, top-up rule, delta = 5 pts)
@@ -50,6 +51,7 @@ docs/tb2-meta.json           task category + difficulty per cell (from each task
 docs/task-side.json          cells with a demonstrated verifier defect — excluded from every score
 docs/task-repairs.json       evidence for the repaired cells under tasks/repairs
 docs/bench-2026-12-17-codemode-comparison.md  the five-arm round write-up (2026-12-17)
+docs/bench-2026-12-22-full-v2.md  full-v2 parity base round write-up (2026-12-22)
 archive/                superseded docs, scripts and the pre-round notes (see archive/README.md)
 Makefile                thin wrappers around bench.sh (make help)
 results/                job results + rendered configs (gitignored; results/archive/ holds the slimmed old rounds)
@@ -436,7 +438,7 @@ make audit                                            # oracle/nop: is every tas
 make sharded PROFILE=subset SHARDS=4                  # same set, N sequential jobs, images pruned between
 SHARD=2/5 TASK_FILE=docs/tb2-all.txt make dry-run ARGS=full   # what one shard would run
 make regress ARGS="<core-job> <authored-job>"         # release gate vs docs/moca-baseline.json
-python3 scripts/topup_cells.py <full-job>             # adaptive top-up list for a full/authored round
+python3 scripts/topup_cells.py <full-job> ...          # adaptive top-up list (pass all pooled base shards; --shards N for the sharded commands)
 python3 scripts/screen_cells.py --label=moca=<job> --label=opencode=<job>  # screen candidates
 python3 scripts/bench_report.py audit $(cat results/audit/jobs/*.job | sort -u)  # the findings (audit jobs resolve from results/archive/jobs)
 

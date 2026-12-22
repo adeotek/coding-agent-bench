@@ -147,22 +147,26 @@ make -n <target>             # show what a target would run, without running it
   from different repo commits, missing baseline). `--update-baseline` is explicit (seed/accept a release,
   same PR as the entry), `--json` for scripts. Baseline stores both instruments' scores, cells, tokens and
   times plus the overall; `test/regress_test.py` pins every threshold and refusal.
-- **`scripts/topup_cells.py`** — adaptive second leg of a `full`/`authored` round: reads a finished base
-  job (unfinished exits 2), selects cells where some arm is mixed (0 < rate < 1), two arms sit on
-  opposite sides of 0.5, or a trial had no verdict, writes `results/topup-<job>.txt` and prints the
-  per-arm run command (`N_ATTEMPTS=target_k−base_k`, e.g. 7) plus the pooled compare token
-  (`arm=<base>+<topup>`). Profile is detected from the job name (`full` or `authored`); refuses others.
+- **`scripts/topup_cells.py`** — adaptive second leg of a `full`/`authored` round: reads one or
+  more finished base jobs (unfinished exits 2; pass all pooled shards/arms so every arm's rate is
+  read from the pool), selects scoreable cells where some arm is mixed (0 < rate < 1), two arms sit
+  on opposite sides of 0.5, or a trial had no verdict (task-side cells excluded), writes
+  `results/topup-<job>.txt` (or `--out`) and prints the per-arm run command (`N_ATTEMPTS=target_k−base_k`,
+  e.g. 7; `--shards N` prints `sharded_run.sh` for a list too large for one job) plus the pooled
+  compare token (`arm=<base jobs>+<topup>`). Profile is detected from the job names (`full` or
+  `authored`); refuses others or a mixed profile.
 - **`scripts/screen_cells.py`** — derives screen candidates from one or more screen jobs:
   `--label=<arm>=<job>` (repeatable, `+` pools), markdown table with category (`docs/tb2-meta.json`),
   per-arm rates, spread, in-27 flag and candidate flag = (some rate inside `--band`, default 0.2–0.8, OR
   spread ≥ 1/3) and never a watch-list (`docs/tb2-watch.txt`) or task-side (`docs/task-side.json`) cell.
   Screen command is `TASK_FILE=docs/tb2-screen-candidates.txt AGENTS=moca,opencode ./scripts/sharded_run.sh
-  subset 4` — run 2026-12-20 (moca v0.9.5 + opencode 2.5.1, 306 trials, run rc=0); `docs/screen-2026-12-20.md` records 14 candidates ≥ 8 gate → `docs/tb2-full-v2.txt` frozen (41 rendered / 39 scoreable) and `docs/prereg-full-v2.md` holds the frozen task list and parity arm configuration (no paid full-v2 trial has run yet). Screen jobs (`-screen-` in the name) are excluded from the site — partial shard slices must never pool into Summary/Overall (`build_site_test.py` pins it).
+  subset 4` — run 2026-12-20 (moca v0.9.5 + opencode 2.5.1, 306 trials, run rc=0); `docs/screen-2026-12-20.md` records 14 candidates ≥ 8 gate → `docs/tb2-full-v2.txt` frozen (41 rendered / 39 scoreable) and `docs/prereg-full-v2.md` holds the frozen task list and parity arm configuration; the base round completed 2026-12-22 (16 jobs, 492 trials, all base-round verdicts undetermined; write-up `docs/bench-2026-12-22-full-v2.md`), the 22-cell adaptive top-up list is `docs/topup-full-v2.txt` (prepared, not launched). Screen jobs (`-screen-` in the name) are excluded from the site — partial shard slices must never pool into Summary/Overall (`build_site_test.py` pins it).
 - **Dated rounds (`docs/bench-2026-*.md` + `docs/prereg-2026-*.md`)** — a round wider than the fixed
   comparison (a new knob, a new model) gets its own pre-registered document and its own dated write-up,
-  regenerated from the job store — the current one is `docs/bench-2026-12-17-codemode-comparison.md`
-  (moca codemode off/on, Pi, OpenCode on 27 cells; its ollama arm is archived and outside the site).
-  The round's charts live next to it when generated; the earlier round's SVGs are in `archive/docs/charts/`.
+  regenerated from the job store — `docs/bench-2026-12-17-codemode-comparison.md` (moca codemode
+  off/on, Pi, OpenCode on 27 cells; its ollama arm is archived and outside the site) and
+  `docs/bench-2026-12-22-full-v2.md` (the four-arm parity link on 41 rendered / 39 scoreable cells,
+  base round complete; top-up pending). The earlier round's SVGs are in `archive/docs/charts/`.
 - **`docs/tb2-subset-24.txt`** — the comparison set for post-screening rounds: the fixed 12 (byte-identical
   prefix, so `grep -v '^#' … | head -12` reproduces the old set) plus 12 cells chosen from the screening
   sweep because moca fails them or only passes them by grinding. Expected moca score ~18–20/24; the

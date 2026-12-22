@@ -117,4 +117,40 @@ adapter changes listed here.
 
 ## Outcome
 
-_(to be appended after the first full-v2 run)_
+**Base round complete 2026-12-22 19:35:35 EET** (start 2026-12-21 13:04:55 EET, 30 h 30 m
+wall; driver rc=0). 16 jobs (4 shards × 4 arms), **492/492 trials**, **0 no-verdict**
+trials; Harbor 0.25.0, repo `b50f7f7c` (all later shard manifests record `dirty=true`
+only because `bench.sh` regenerated `site/` after each job; the bench path was
+unchanged). Full write-up: [`bench-2026-12-22-full-v2.md`](bench-2026-12-22-full-v2.md).
+
+Base-round score on the 39 scoreable cells (mean of per-cell pass rates; 95 %
+task-bootstrap CI):
+
+| arm | solved | score | 95 % CI | exceptions |
+|---|---:|---:|---|---|
+| moca v0.9.5 (codemode off) | 91/117 | 77.8 % | 66.7–87.2 % | AgentTimeoutError ×6 |
+| OpenCode 2.5.1 | 97/117 | 82.9 % | 73.5–90.6 % | AgentTimeoutError ×5, NonZeroAgentExitCodeError ×4 |
+| Pi 1.10.0 | 86/117 | 73.5 % | 61.5–83.8 % | AgentTimeoutError ×1, NonZeroAgentExitCodeError ×3 |
+| Hermes v1.0.7 | 90/117 | 76.9 % | 65.0–88.0 % | AgentTimeoutError ×6 |
+
+**Correctness verdicts (base round):** all pairwise comparisons are **undetermined
+(underpowered)** — no 95 % task-bootstrap CI excludes 0 and no exact McNemar p is
+< 0.10. moca − OpenCode = −5.1 pts (CI −13.7…+3.4, p=0.688); moca − Pi = +4.3 pts
+(CI −4.3…+12.8, p=0.688); moca − Hermes = +0.9 pts (CI −7.7…+10.3, p=0.688).
+Secondary axes that clear the pre-registered bar: Hermes slower than moca (1.28×,
+CI 1.01–1.62) and Pi (1.28×, CI 1.02–1.78); OpenCode/moca output-token ratio 0.24×
+(CI 0.19–0.29) and Hermes/moca 0.61× (CI 0.45–0.79). Cost reported only for moca
+($2.3929, $0.0263/solved) and Pi ($2.0413, $0.0237/solved); OpenCode and Hermes
+reported no cost. No lost jobs and no deviations from the frozen task list, arm
+configuration or shard shape were recorded.
+
+**Top-up (not yet launched):** the pre-registered adaptive rule selects **22 of the 39
+scoreable cells** — 21 with a mixed arm rate plus `pytorch-model-recovery` (Pi 0/3,
+other three arms 3/3) — written to [`topup-full-v2.txt`](topup-full-v2.txt). Planned as
+7 extra attempts per selected cell per arm (base k=3 → total k=10; 154 trials/arm,
+616 total), four shards per arm (6/6/6/4 cells; `mteb-retrieve` and
+`pytorch-model-recovery` in separate shards). The 16 arm/shard configs rendered and
+dry-run-validated (Harbor: `Dry run OK — 154 trial(s); nothing was run`), but **no
+top-up job has started**. Final full-v2 correctness outcome remains pending these
+attempts; if no pair separates after top-up, the final reading is "no difference
+detected at this power".

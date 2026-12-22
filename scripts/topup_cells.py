@@ -8,18 +8,23 @@ those cells from the job store and prints the commands for each arm.
 
 Usage
 -----
-  scripts/topup_cells.py <full-job> [--target-k 10] [--out results/topup-<job>.txt]
-      [--jobs-dir results/jobs]
+  scripts/topup_cells.py <full-job> [<full-job> ...] [--target-k 10] [--out results/topup-<job>.txt]
+      [--jobs-dir results/jobs] [--shards N]
 
-Writes the selected task names (one per line, no comments) to --out so the
-top-up can be run with the same profile:
+Pass one finished base job (a single multi-arm round or one full shard), or several
+finished base jobs pooled across arm shards — the rule reads every arm's rate from
+the combined rows, as `compare_arms.py` pools them. Writes the selected task names
+(one per line, no comments) to --out so the top-up can be run with the same profile:
   TASK_FILE=<out> AGENTS=<arm> N_ATTEMPTS=<target_k - base_k> JOB_LABEL=<arm>-topup \
       ./scripts/bench.sh run <profile> -y --max-retries 1
-and prints the pooled compare token `<arm>=<base>+<topup job id>` per arm.
+(`--shards N` prints `./scripts/sharded_run.sh <profile> N` instead, for a top-up
+list too large for one job's images). Prints the pooled compare token
+`<arm>=<base job(s)>+<topup job(s)>` per arm.
 
-The job must be finished (a `finished_at` in its manifest.json or top-level
-result.json); a running job exits 2 — topping up a moving target would read
-half the cells. Deterministic: same job, same list, same commands.
+Every job must be finished (a `finished_at` in its manifest.json or top-level
+result.json) and share one profile; a running job exits 2 — topping up a moving target
+would read half the cells. Task-side cells (`docs/task-side.json`) are never selected.
+Deterministic: same jobs, same list, same commands.
 """
 from __future__ import annotations
 
@@ -92,8 +97,12 @@ def base_k_of(job_dir: Path) -> int:
     return max(counts.values()) if counts else 0
 
 
-def select_from_rows(rows: list[dict]) -> tuple[list[str], list[str]]:
-    """Return (selected cells, agents observed), deterministic order."""
+def select_from_rows(rows: list[dict], excluded: set[str] | frozenset[str] = frozenset()) -> tuple[list[str], list[str]]:
+    """Return (selected cells, agents observed), deterministic order.
+
+    `excluded` holds task-side cells: they stay in the store but never enter a
+    top-up list (their verifier is broken, so extra attempts buy nothing).
+    """
     stats: dict[tuple[str, str], dict[str, int]] = defaultdict(
         lambda: {"attempts": 0, "solved": 0, "no_verdict": 0}
     )
@@ -101,7 +110,7 @@ def select_from_rows(rows: list[dict]) -> tuple[list[str], list[str]]:
     tasks: set[str] = set()
     for row in rows:
         task = row.get("task")
-        if not task:
+        if not task or task in excluded:
             continue
         agent = row.get("agent") or "?"
         tasks.add(task)
@@ -140,44 +149,85 @@ def load_rows(job_arg: str, jobs_dir: Path) -> tuple[Path, str, list[dict]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Adaptive top-up selection for a full/authored base job.")
-    ap.add_argument("job", help="base job name in --jobs-dir (or a job directory path)")
+    ap = argparse.ArgumentParser(description="Adaptive top-up selection for a full/authored base job or pooled shards.")
+    ap.add_argument("jobs", nargs="+", help="base job name(s) in --jobs-dir (or job directory path(s)); pass all pooled shards/arms")
     ap.add_argument("--target-k", type=int, default=10, help="total attempts per selected cell (default 10)")
     ap.add_argument("--out", help="task-list output path (default results/topup-<job>.txt)")
     ap.add_argument("--jobs-dir", default=str(DEFAULT_JOBS))
+    ap.add_argument("--shards", type=int, default=0, help="print sharded_run.sh with N shards instead of a single job")
     args = ap.parse_args(argv)
 
-    jobs_dir = Path(args.jobs_dir)
-    job_dir, name, rows = load_rows(args.job, jobs_dir)
-    if not finished(job_dir):
-        fail(f"job {name} is not finished (no finished_at) — wait for it to end")
-    profile = profile_of(name)
     if args.target_k < 1:
         fail("--target-k must be at least 1")
-    base_k = base_k_of(job_dir)
+    if args.shards < 0:
+        fail("--shards must be at least 0")
+
+    jobs_dir = Path(args.jobs_dir)
+    profile = ""
+    base_k = 0
+    all_rows: list[dict] = []
+    job_names: list[str] = []
+    agent_jobs: dict[str, list[str]] = defaultdict(list)
+    for spec in args.jobs:
+        job_dir, name, rows = load_rows(spec, jobs_dir)
+        if not finished(job_dir):
+            fail(f"job {name} is not finished (no finished_at) — wait for it to end")
+        prof = profile_of(name)
+        if not profile:
+            profile = prof
+        elif prof != profile:
+            fail(f"jobs mix profiles: {profile} and {prof} ({name})")
+        k = base_k_of(job_dir)
+        if base_k == 0:
+            base_k = k
+        elif k and k != base_k:
+            fail(f"base k differs across jobs: {base_k} vs {k} ({name})")
+        job_names.append(name)
+        seen_agents: set[str] = set()
+        for row in rows:
+            all_rows.append(row)
+            seen_agents.add(row.get("agent") or "?")
+        for agent in sorted(seen_agents):
+            if name not in agent_jobs[agent]:
+                agent_jobs[agent].append(name)
+
+    desc = job_names[0] if len(job_names) == 1 else f"{len(job_names)} pooled jobs ({job_names[0]} …)"
     extra = args.target_k - base_k
     if extra < 1:
-        print(f"topup_cells: no top-up needed for {name} (base k={base_k} >= target k={args.target_k})")
+        print(f"topup_cells: no top-up needed for {desc} (base k={base_k} >= target k={args.target_k})")
         return 0
 
-    selected, agents = select_from_rows(rows)
+    excluded = set(br.task_side_tasks(REPO))
+    selected, agents = select_from_rows(all_rows, excluded)
     if not selected:
-        print(f"topup_cells: no cell selected from {name} — the base round decided every cell")
+        print(f"topup_cells: no cell selected from {desc} — the base round decided every cell")
         return 0
 
-    out = Path(args.out) if args.out else REPO / "results" / f"topup-{name}.txt"
+    if args.out:
+        out = Path(args.out)
+    elif len(job_names) == 1:
+        out = REPO / "results" / f"topup-{job_names[0]}.txt"
+    else:
+        out = REPO / "results" / f"topup-{job_names[0]}-pooled{len(job_names)}.txt"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(selected) + "\n")
 
-    print(f"topup_cells: {len(selected)}/{len({r['task'] for r in rows})} cell(s) selected from {name} "
-          f"→ {out}")
+    tasks = {r["task"] for r in all_rows if r.get("task") and r["task"] not in excluded}
+    print(f"topup_cells: {len(selected)}/{len(tasks)} cell(s) selected from {desc} → {out}")
     print(f"# base k={base_k}, top-up to k={args.target_k} → N_ATTEMPTS={extra}")
+    run_cmd = (
+        f"./scripts/sharded_run.sh {profile} {args.shards}"
+        if args.shards
+        else f"./scripts/bench.sh run {profile}"
+    )
     for agent in agents:
         print(f"TASK_FILE={out} AGENTS={agent} N_ATTEMPTS={extra} JOB_LABEL={agent}-topup "
-              f"./scripts/bench.sh run {profile} -y --max-retries 1")
-    print("# pooled compare: pool each arm's base job with its top-up job")
+              f"{run_cmd} -y --max-retries 1")
+    print("# pooled compare: pool each arm's base job(s) with its top-up job(s)")
     for agent in agents:
-        print(f"{agent}={name}+<{agent}-topup-job>")
+        bases = agent_jobs.get(agent) or job_names
+        topup = f"<{agent}-topup-job>" if len(job_names) == 1 and len(bases) == 1 else f"<{agent}-topup-job(s)>"
+        print(f"{agent}={'+'.join(bases)}+{topup}")
     return 0
 
 

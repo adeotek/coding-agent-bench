@@ -129,6 +129,33 @@ def main() -> int:
         rc6, _, err6, _ = run_main([str(subset), "--out", str(root / "y.txt")])
         check("non-full/authored profile exits 2", rc6 == 2 and "not a full or authored job" in err6, f"{rc6} {err6}")
 
+        # pooled base jobs: selection reads every arm's rate across the pool,
+        # excludes task-side cells, and prints sharded commands
+        pool_a = make_job(root, "cab-full-20261218-000006-6", {
+            "task-pooled": {"moca": (1.0, 1.0, 0.0)},
+            "task-split": {"moca": (1.0, 1.0, 1.0)},
+            "configure-git-webserver": {"moca": (1.0, 1.0, 1.0)},
+        })
+        pool_b = make_job(root, "cab-full-20261218-000007-7", {
+            "task-split": {"opencode": (0.0, 0.0, 0.0)},
+            "configure-git-webserver": {"opencode": (0.0, 0.0, 0.0)},
+        })
+        out_pool = root / "topup-pool.txt"
+        rc7, stdout7, _, _ = run_main([
+            str(pool_a), str(pool_b), "--out", str(out_pool), "--shards", "4",
+        ])
+        pooled = out_pool.read_text().splitlines() if out_pool.exists() else []
+        check("pooled jobs select mixed and opposite-side cells, not unanimous or task-side",
+              pooled == ["task-pooled", "task-split"], str(pooled))
+        check("pooled jobs print sharded commands per arm and pooled base lines",
+              rc7 == 0
+              and stdout7.count("N_ATTEMPTS=7 JOB_LABEL=") == 2
+              and "./scripts/sharded_run.sh full 4 -y --max-retries 1" in stdout7
+              and f"moca={pool_a.name}+<moca-topup-job(s)>" in stdout7
+              and f"opencode={pool_b.name}+<opencode-topup-job(s)>" in stdout7
+              and "2 pooled jobs" in stdout7,
+              stdout7)
+
     if FAILS:
         print(f"\nFAIL {len(FAILS)}: {FAILS}")
         return 1
