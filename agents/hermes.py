@@ -22,7 +22,7 @@ already uses) and closes with ``hermes --version``. For the parity contract it
 also adds ``HermesOptions.reasoning_effort``, declares the capability and
 injects ``agent.reasoning_effort`` into the generated config YAML. Everything
 else is inherited from ``harbor.agents.installed.hermes.Hermes`` and required no
-change — verified against a real v1.0.7 smoke run:
+change — verified against a real v1.1.0 smoke run:
 
 * credential resolution: the custom provider profile at ``base_url``
   (``https://opencode.ai/zen/go/v1``) with ``api_mode: chat_completions`` and

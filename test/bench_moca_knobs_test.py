@@ -67,17 +67,19 @@ def main() -> int:
     kw = moca_kwargs(cfg)
     check("default kwargs carry only the supported knobs",
           set(kw) == {"version", "max_steps", "mode", "effort"}, str(kw))
-    check("default pin is v0.9.5", kw.get("version") == "v0.9.5", str(kw))
+    check("default pin is v0.9.7", kw.get("version") == "v0.9.7", str(kw))
     check("mode is rendered", kw.get("mode") == "yolo", str(kw))
     check("parity effort is rendered", kw.get("effort") == "low", str(kw))
 
     oc = by_import(cfg, "agents.opencode_v2:OpenCodeV2")
+    check("opencode default pin is 2.6.7", (oc.get("kwargs") or {}).get("version") == "2.6.7", str(oc))
     check("opencode parity config pins effort + step cap",
           (oc.get("kwargs") or {}).get("opencode_config")
           == {"agent": {"build": {"reasoningEffort": "low", "steps": 250}}}, str(oc))
     pi = by_import(cfg, "agents.pi:Pi")
     check("pi uses the custom parity adapter",
           pi.get("import_path") == "agents.pi:Pi" and pi.get("model_name") == "opencode-go/deepseek-v4.1-flash", str(pi))
+    check("pi default pin is 1.11.0", (pi.get("kwargs") or {}).get("version") == "1.11.0", str(pi))
     check("pi parity kwargs pin tools, effort and turn cap",
           (pi.get("kwargs") or {}).get("default_tools") == ["read", "bash", "edit", "write", "grep", "find", "ls"]
           and (pi.get("kwargs") or {}).get("reasoning_effort") == "low"
@@ -123,7 +125,7 @@ def main() -> int:
           h.get("model_api_key_name") == "OPENCODE_API_KEY", str(h))
     check("hermes format is openai_chat_completions",
           h.get("model_api_format") == "openai_chat_completions", str(h))
-    check("hermes default pin is v1.0.7", (h.get("kwargs") or {}).get("version") == "v1.0.7", str(h))
+    check("hermes default pin is v1.1.0", (h.get("kwargs") or {}).get("version") == "v1.1.0", str(h))
     check("pi default_tools covers the seven built-ins",
           set((by_import(cfg, "agents.pi:Pi").get("kwargs") or {}).get("default_tools") or [])
           == {"read", "bash", "edit", "write", "grep", "find", "ls"})

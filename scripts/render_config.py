@@ -67,7 +67,7 @@ def agents(profile: str) -> list[dict]:
     max_steps = env_int("MOCA_MAX_STEPS", 250)
     pi_default_tools = ["read", "bash", "edit", "write", "grep", "find", "ls"]
     moca_kwargs: dict = {
-        "version": env("MOCA_VERSION", "v0.9.5"),
+        "version": env("MOCA_VERSION", "v0.9.7"),
         "max_steps": max_steps,
         "effort": zen_effort,
         # Rendered, not inherited: v0.7.2 changed moca's default
@@ -94,7 +94,7 @@ def agents(profile: str) -> list[dict]:
                 "import_path": "agents.opencode_v2:OpenCodeV2",
                 "model_name": zen,
                 "kwargs": {
-                    "version": env("OPENCODE_VERSION", "2.5.1"),
+                    "version": env("OPENCODE_VERSION", "2.6.7"),
                     # OpenCode's build agent: pin the same effort and step cap
                     # via its config overlay (Harbor deep-merges it into
                     # opencode.json). `steps` is OpenCode's agentic-iteration cap.
@@ -118,7 +118,7 @@ def agents(profile: str) -> list[dict]:
                 "import_path": "agents.pi:Pi",
                 "model_name": zen,
                 "kwargs": {
-                    "version": env("PI_VERSION", "1.10.0"),
+                    "version": env("PI_VERSION", "1.11.0"),
                     "reasoning_effort": zen_effort,
                     "max_turns": max_steps,
                     "default_tools": pi_default_tools,
@@ -147,7 +147,7 @@ def agents(profile: str) -> list[dict]:
                 "model_api_key_name": "OPENCODE_API_KEY",
                 "model_api_format": "openai_chat_completions",
                 "kwargs": {
-                    "version": env("HERMES_VERSION", "v1.0.7"),
+                    "version": env("HERMES_VERSION", "v1.1.0"),
                     "reasoning_effort": zen_effort,
                     "max_turns": max_steps,
                 },

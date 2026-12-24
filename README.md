@@ -67,8 +67,8 @@ adapter's install and metrics on real releases: `agents/hermes.py` installs with
 `/tmp/hermes` — a CLI under that root exits "no dependency environment is committed")
 and checks `hermes --version` (not `hermes version`, not a CLI subcommand), splits the
 `opencode-go/` model alias for the custom provider (the gateway wants the bare model
-id), and reads Hermes' token totals from the session record (the v1.0.x export has no
-per-message `usage`). The agent name stays `hermes`.
+id), and reads Hermes' token totals from the session record (the v1.0.x–v1.1.0 export
+has no per-message `usage`). The agent name stays `hermes`.
 
 ## Prerequisites
 
@@ -236,13 +236,13 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 |---|---|---|
 | `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca, OpenCode, Pi and Hermes |
 | `ZEN_EFFORT` | `low` | reasoning effort pinned for all four arms in the parity contract (moca `modelEffort`, OpenCode `build.reasoningEffort`, Pi `--thinking`, Hermes `agent.reasoning_effort`); one of `off,minimal,low,medium,high,xhigh,max` — validated at render; moca pins below v0.7.11 predate the key and drop it, Hermes spells `off` as `none` |
-| `MOCA_VERSION` | `v0.9.5` | pinned moca release package (the accepted baseline) |
+| `MOCA_VERSION` | `v0.9.7` | pinned moca release package (latest; the accepted gate baseline is v0.9.5 in `docs/moca-baseline.json`) |
 | `MOCA_MAX_STEPS` | `250` | shared step/turn cap of the parity contract: moca `context.maxSteps` (moca's own default is 40), OpenCode `build.steps`, Pi `max_turns`, Hermes `agent.max_turns` (cap semantics differ; declared residual) |
 | `MOCA_MODE` | `yolo` | moca permission mode, rendered into the job config (v0.7.2 made `auto` moca's default) |
 | `JOB_LABEL` | — | optional slug inserted into the job name (`cab-<profile>-<label>-<stamp>-<pid>`) so single-agent arms are distinguishable in the store |
-| `OPENCODE_VERSION` | `2.5.1` | pinned OpenCode release (npm `@opencode/cli`) |
-| `PI_VERSION` | `1.10.0` | pinned Pi release (npm `@earendil-works/pi-coding-agent`) |
-| `HERMES_VERSION` | `v1.0.7` | pinned Hermes Agent release (installed by the `agents/hermes.py` adapter from `NousResearch/hermes-agent` at that tag) |
+| `OPENCODE_VERSION` | `2.6.7` | pinned OpenCode release (npm `@opencode/cli`) |
+| `PI_VERSION` | `1.11.0` | pinned Pi release (npm `@earendil-works/pi-coding-agent`) |
+| `HERMES_VERSION` | `v1.1.0` | pinned Hermes Agent release (installed by the `agents/hermes.py` adapter from `NousResearch/hermes-agent` at that tag) |
 | `HERMES_BASE_URL` | `https://opencode.ai/zen/go/v1` | the gateway the Hermes arm is pointed at (Hermes has no built-in `opencode-go` route) |
 | `N_TASKS` | `20` | legacy `subset` size |
 | `TASK_NAMES` | — | comma-separated task names (overrides `N_TASKS` in `subset`) |
@@ -504,10 +504,11 @@ matrix, paired verdicts, flip rate) and **excludes cells listed in
 
 ## Status & history
 
-Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.5 · OpenCode 2.5.1 · Pi 1.10.0 · Hermes Agent v1.0.7 · dataset `terminal-bench@2.0`, full-v2 comparison set (41 rendered → 39 scoreable cells).
+Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.7 · OpenCode 2.6.7 · Pi 1.11.0 · Hermes Agent v1.1.0 · dataset `terminal-bench@2.0`, full-v2 comparison set (41 rendered → 39 scoreable cells). The accepted regression-gate baseline remains moca v0.9.5 (`docs/moca-baseline.json`).
 
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).
+- **Pins refreshed 2026-12-24** to moca v0.9.7, OpenCode 2.6.7, Pi 1.11.0 and Hermes Agent v1.1.0. Four-arm smoke `cab-smoke-20261224-205952-637773` returned reward 1.0, non-zero tokens and the expected recorded versions for all four arms (moca 13,967 in / 361 out, OpenCode 12,509 / 76, Pi 4,588 / 108, Hermes 21,308 / 83).
 - The 2026-12-17 round put moca v0.9.2, Pi 1.10.0 and OpenCode 2.5.1 on `opencode-go/deepseek-v4.1-flash`, 27 cells × 3 attempts; it is summarised on the site (write-up in `docs/`). The local Ollama arm of that round is archived and excluded from the site.
 - **Hermes Agent v1.0.7** joined the same 27-cell set on 2026-12-19 ([`docs/bench-2026-12-19-hermes-arm.md`](docs/bench-2026-12-19-hermes-arm.md)): 65/75 scoreable trials = **86.7 %** (95 % CI 73.3–97.3), 0 exceptions, 408 k tokens / solved. Not pre-registered (an extension of the 2026-12-17 round); all arms remain within noise of each other (every pairwise CI includes 0), and the site's Summary, Overall and Runs list the arm.
 - **Core-v1 + authored-v1 release runs** (2026-12-19/20, moca, one `core` + one `authored` job per release, 162 trials, 0 exceptions, $1.35 reported spend): v0.9.2 → TB2 29/36 = **80.6 %**, authored 18/18, overall **87.0 %** (seeded as the baseline); v0.9.3 → TB2 30/36 = **83.3 %**, authored 18/18, overall **88.9 %** — gate **FAIL** (`pytorch-model-cli` 2/3 → 0/3), not accepted, baseline unchanged; v0.9.5 → TB2 32/36 = **88.9 %**, authored 18/18, overall **92.6 %** — gate **WARN** (0 FAIL / 2 WARN: median agent time 1.13×; authored tokens/solved 1.22×), accepted; [`docs/moca-baseline.json`](docs/moca-baseline.json) is now v0.9.5. All three rows are on `site/history.html`.

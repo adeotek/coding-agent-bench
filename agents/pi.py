@@ -1,6 +1,6 @@
 """Harbor adapter for Pi — parity settings Harbor's Pi options do not expose.
 
-Harbor 0.25.0 drives a real Pi 1.10.0 release through ``name: pi`` for
+Harbor 0.25.0 drives a real Pi 1.11.0 release through ``name: pi`` for
 ``version``, ``reasoning_effort`` (``--thinking``) and ``max_turns``. The
 parity contract also needs Pi's built-in `grep`/`find`/`ls` tools enabled
 (Pi's stock default is only `read`, `bash`, `edit`, `write`) and no optional
