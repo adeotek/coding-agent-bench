@@ -68,7 +68,7 @@ make -n <target>             # show what a target would run, without running it
   LiteLLM cannot resolve — the custom provider at `base_url` wants the bare model id (the
   gateway answered 400 to the full string), while `to_agent_info()` keeps the configured
   alias in `agent_info.model_info.name` like the other arms;
-  (3) populate_context_post_run() reads the token totals from the session record — the
+  (3) `populate_context_post_run()` reads the token totals from the session record — the
   v1.0.x–v1.1.0 export has no per-message `usage`, so upstream reported 0 tokens; `n_input_tokens`
   = input + cache_read + cache_write (moca's convention), `n_cache_tokens` = cache_read,
   and the trajectory `final_metrics` are patched to match;
