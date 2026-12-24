@@ -59,13 +59,13 @@ def main() -> int:
 
     # modelEffort arrived in v0.7.11; older pins strict-decode the config and
     # would reject the key, so run() drops it for them (bisect-friendly).
-    check("effort: supported on the default pin", effort_supported(None) and effort_supported("v0.9.5"))
+    check("effort: supported on the default pin", effort_supported(None) and effort_supported("v0.9.7"))
     check("effort: supported from v0.7.11", effort_supported("v0.7.11") and effort_supported("0.7.11"))
     check("effort: dropped on v0.7.10 and older",
           not effort_supported("v0.7.10") and not effort_supported("v0.3.2"))
     check("effort: unparsable version assumed current", effort_supported("nightly"))
     check("permission flags stay version-dispatched",
-          permission_flags("v0.9.5", "yolo") == "--mode yolo "
+          permission_flags("v0.9.7", "yolo") == "--mode yolo "
           and permission_flags("v0.3.2", "yolo") == "--yolo ")
 
     print()

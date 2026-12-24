@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>cab-core-v0.9.7-20261224-221718-870768 · coding-agent-bench</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><div class="wrap"><nav><span class="brand">coding-agent-bench</span><a href="../index.html">Summary</a><a href="../overall.html">Overall</a><a href="../history.html">History</a><a href="../runs.html" class="active">Runs</a><a class="gh" href="https://github.com/adeotek/coding-agent-bench">GitHub</a></nav></div></header>
+<main class="wrap">
+<h1>cab-core-v0.9.7-20261224-221718-870768</h1>
+<div class="sub"><span class="chip info">core</span> <span class="chip">2026-12-24 20:17 UTC</span> <span class="chip">0.8 h wall</span> <span class="chip">Harbor 0.25.0</span> <span class="chip">12 tasks</span> <span class="chip">3 attempts</span></div>
+<p class="muted"><a href="../runs.html">← all runs</a> · <a href="../index.html">summary</a> · <a href="../overall.html">overall</a></p>
+<h2>Summary</h2>
+<div class="tw"><table><thead><tr><th>agent</th><th>version</th><th>model</th><th class="num">cells</th><th class="num">solved</th><th class="num">score (95 % task-bootstrap CI)</th><th class="num">no verdict</th><th class="num">median agent time</th><th>tokens in / out</th><th class="num">cost</th><th class="num">$ / solved</th><th>exceptions</th></tr></thead><tbody><tr><td><strong>moca</strong></td><td>v0.9.7</td><td><code>opencode-go/deepseek-v4.1-flash</code></td><td class="num">12</td><td class="num">31/36</td><td class="num"><strong>86.1 %</strong> <span class="muted">(75.0–97.2 %)</span></td><td class="num">0</td><td class="num">1.0 min</td><td>11.27 M / 445 k</td><td class="num">$0.4312</td><td class="num">$0.0139</td><td>—</td></tr></tbody></table></div>
+<div class="note"><strong>Core-v1 release gate</strong> run — 12 frozen cells; the regression gate (<code>scripts/regress.py</code>) reads this job.</div>
+<h2>Charts</h2>
+<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 342" width="880" height="342" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
+<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Per-task solve rate</text>
+<text x="8" y="40" font-size="11.5" fill="#94a3b8">solved / scored attempts per cell · grey = excluded task-side cell</text>
+<line x1="230.0" y1="48" x2="230.0" y2="322" stroke="#223047" stroke-width="1"/>
+<text x="230.0" y="334" font-size="10.5" fill="#94a3b8" text-anchor="middle">0%</text>
+<line x1="368.5" y1="48" x2="368.5" y2="322" stroke="#223047" stroke-width="1"/>
+<text x="368.5" y="334" font-size="10.5" fill="#94a3b8" text-anchor="middle">25%</text>
+<line x1="507.0" y1="48" x2="507.0" y2="322" stroke="#223047" stroke-width="1"/>
+<text x="507.0" y="334" font-size="10.5" fill="#94a3b8" text-anchor="middle">50%</text>
+<line x1="645.5" y1="48" x2="645.5" y2="322" stroke="#223047" stroke-width="1"/>
+<text x="645.5" y="334" font-size="10.5" fill="#94a3b8" text-anchor="middle">75%</text>
+<line x1="784.0" y1="48" x2="784.0" y2="322" stroke="#223047" stroke-width="1"/>
+<text x="784.0" y="334" font-size="10.5" fill="#94a3b8" text-anchor="middle">100%</text>
+<text x="222" y="63" font-size="11.5" fill="#cbd5e1" text-anchor="end">db-wal-recovery</text>
+<rect x="230" y="55" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="63" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="85" font-size="11.5" fill="#cbd5e1" text-anchor="end">dna-assembly</text>
+<rect x="230" y="77" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="85" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="107" font-size="11.5" fill="#cbd5e1" text-anchor="end">extract-elf</text>
+<rect x="230" y="99" width="184.7" height="10" fill="#60a5fa" rx="2"/>
+<text x="420.7" y="107" font-size="11" fill="#94a3b8">1/3</text>
+<text x="222" y="129" font-size="11.5" fill="#cbd5e1" text-anchor="end">fix-git</text>
+<rect x="230" y="121" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="129" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="151" font-size="11.5" fill="#cbd5e1" text-anchor="end">large-scale-text-editing</text>
+<rect x="230" y="143" width="369.3" height="10" fill="#60a5fa" rx="2"/>
+<text x="605.3" y="151" font-size="11" fill="#94a3b8">2/3</text>
+<text x="222" y="173" font-size="11.5" fill="#cbd5e1" text-anchor="end">mailman</text>
+<rect x="230" y="165" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="173" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="195" font-size="11.5" fill="#cbd5e1" text-anchor="end">multi-source-data-merger</text>
+<rect x="230" y="187" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="195" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="217" font-size="11.5" fill="#cbd5e1" text-anchor="end">overfull-hbox</text>
+<rect x="230" y="209" width="369.3" height="10" fill="#60a5fa" rx="2"/>
+<text x="605.3" y="217" font-size="11" fill="#94a3b8">2/3</text>
+<text x="222" y="239" font-size="11.5" fill="#cbd5e1" text-anchor="end">password-recovery</text>
+<rect x="230" y="231" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="239" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="261" font-size="11.5" fill="#cbd5e1" text-anchor="end">pytorch-model-cli</text>
+<rect x="230" y="253" width="369.3" height="10" fill="#60a5fa" rx="2"/>
+<text x="605.3" y="261" font-size="11" fill="#94a3b8">2/3</text>
+<text x="222" y="283" font-size="11.5" fill="#cbd5e1" text-anchor="end">sanitize-git-repo</text>
+<rect x="230" y="275" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="283" font-size="11" fill="#94a3b8">3/3</text>
+<text x="222" y="305" font-size="11.5" fill="#cbd5e1" text-anchor="end">torch-tensor-parallelism</text>
+<rect x="230" y="297" width="554.0" height="10" fill="#60a5fa" rx="2"/>
+<text x="790.0" y="305" font-size="11" fill="#94a3b8">3/3</text>
+</svg></div>
+<div class="chart"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 342" width="880" height="342" font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">
+<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">Tokens per task (all attempts)</text>
+<text x="8" y="40" font-size="11.5" fill="#94a3b8">input (incl. cache) + output, summed over the cell&#x27;s trials</text>
+<line x1="230.0" y1="48" x2="230.0" y2="322" stroke="#223047" stroke-width="1"/>
+<text x="230.0" y="334" font-size="10.5" fill="#94a3b8" text-anchor="middle">0</text>
+<line x1="368.5" y1="48" x2="368.5" y2="322" stroke="#223047" stroke-width="1"/>
+<text x="368.5" y="334" font-size="10.5" fill="#94a3b8" text-anchor="middle">1000</text>
+<line x1="507.0" y1="48" x2="507.0" y2="322" stroke="#223047" stroke-width="1"/>
+<text x="507.0" y="334" font-size="10.5" fill="#94a3b8" text-anchor="middle">2000</text>
+<line x1="645.5" y1="48" x2="645.5" y2="322" stroke="#223047" stroke-width="1"/>
+<text x="645.5" y="334" font-size="10.5" fill="#94a3b8" text-anchor="middle">3000</text>
+<line x1="784.0" y1="48" x2="784.0" y2="322" stroke="#223047" stroke-width="1"/>
+<text x="784.0" y="334" font-size="10.5" fill="#94a3b8" text-anchor="middle">4000</text>
+<text x="222" y="63" font-size="11.5" fill="#cbd5e1" text-anchor="end">db-wal-recovery</text>
+<rect x="230" y="55" width="20.3" height="10" fill="#60a5fa" rx="2"/>
+<text x="256.3" y="63" font-size="11" fill="#94a3b8">147 k</text>
+<text x="222" y="85" font-size="11.5" fill="#cbd5e1" text-anchor="end">dna-assembly</text>
+<rect x="230" y="77" width="376.6" height="10" fill="#60a5fa" rx="2"/>
+<text x="612.6" y="85" font-size="11" fill="#94a3b8">2.72 M</text>
+<text x="222" y="107" font-size="11.5" fill="#cbd5e1" text-anchor="end">extract-elf</text>
+<rect x="230" y="99" width="82.5" height="10" fill="#60a5fa" rx="2"/>
+<text x="318.5" y="107" font-size="11" fill="#94a3b8">596 k</text>
+<text x="222" y="129" font-size="11.5" fill="#cbd5e1" text-anchor="end">fix-git</text>
+<rect x="230" y="121" width="21.6" height="10" fill="#60a5fa" rx="2"/>
+<text x="257.6" y="129" font-size="11" fill="#94a3b8">156 k</text>
+<text x="222" y="151" font-size="11.5" fill="#cbd5e1" text-anchor="end">large-scale-text-editing</text>
+<rect x="230" y="143" width="16.8" height="10" fill="#60a5fa" rx="2"/>
+<text x="252.8" y="151" font-size="11" fill="#94a3b8">122 k</text>
+<text x="222" y="173" font-size="11.5" fill="#cbd5e1" text-anchor="end">mailman</text>
+<rect x="230" y="165" width="521.4" height="10" fill="#60a5fa" rx="2"/>
+<text x="757.4" y="173" font-size="11" fill="#94a3b8">3.76 M</text>
+<text x="222" y="195" font-size="11.5" fill="#cbd5e1" text-anchor="end">multi-source-data-merger</text>
+<rect x="230" y="187" width="15.2" height="10" fill="#60a5fa" rx="2"/>
+<text x="251.2" y="195" font-size="11" fill="#94a3b8">110 k</text>
+<text x="222" y="217" font-size="11.5" fill="#cbd5e1" text-anchor="end">overfull-hbox</text>
+<rect x="230" y="209" width="236.9" height="10" fill="#60a5fa" rx="2"/>
+<text x="472.9" y="217" font-size="11" fill="#94a3b8">1.71 M</text>
+<text x="222" y="239" font-size="11.5" fill="#cbd5e1" text-anchor="end">password-recovery</text>
+<rect x="230" y="231" width="121.5" height="10" fill="#60a5fa" rx="2"/>
+<text x="357.5" y="239" font-size="11" fill="#94a3b8">877 k</text>
+<text x="222" y="261" font-size="11.5" fill="#cbd5e1" text-anchor="end">pytorch-model-cli</text>
+<rect x="230" y="253" width="45.8" height="10" fill="#60a5fa" rx="2"/>
+<text x="281.8" y="261" font-size="11" fill="#94a3b8">331 k</text>
+<text x="222" y="283" font-size="11.5" fill="#cbd5e1" text-anchor="end">sanitize-git-repo</text>
+<rect x="230" y="275" width="125.9" height="10" fill="#60a5fa" rx="2"/>
+<text x="361.9" y="283" font-size="11" fill="#94a3b8">909 k</text>
+<text x="222" y="305" font-size="11.5" fill="#cbd5e1" text-anchor="end">torch-tensor-parallelism</text>
+<rect x="230" y="297" width="37.4" height="10" fill="#60a5fa" rx="2"/>
+<text x="273.4" y="305" font-size="11" fill="#94a3b8">270 k</text>
+</svg></div>
+<h2>Per task</h2>
+<div class="tw"><table><thead><tr><th>task</th><th class="num">trials</th><th class="num">solved</th><th>rate (95 % Wilson)</th><th class="num">median agent time</th><th class="num">tokens</th><th>exceptions</th><th>verdict</th></tr></thead><tbody><tr><td><code>db-wal-recovery</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.4 min</td><td class="num">147 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>dna-assembly</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">5.0 min</td><td class="num">2.72 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>extract-elf</code></td><td class="num">3</td><td class="num">1/3</td><td>33.3 % <span class="muted">(6–79 %)</span></td><td class="num">2.4 min</td><td class="num">596 k</td><td>—</td><td>—</td></tr><tr><td><code>fix-git</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.3 min</td><td class="num">156 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>large-scale-text-editing</code></td><td class="num">3</td><td class="num">2/3</td><td>66.7 % <span class="muted">(21–94 %)</span></td><td class="num">0.9 min</td><td class="num">122 k</td><td>—</td><td>—</td></tr><tr><td><code>mailman</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">3.2 min</td><td class="num">3.76 M</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>multi-source-data-merger</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.4 min</td><td class="num">110 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>overfull-hbox</code></td><td class="num">3</td><td class="num">2/3</td><td>66.7 % <span class="muted">(21–94 %)</span></td><td class="num">2.5 min</td><td class="num">1.71 M</td><td>—</td><td>—</td></tr><tr><td><code>password-recovery</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.8 min</td><td class="num">877 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>pytorch-model-cli</code></td><td class="num">3</td><td class="num">2/3</td><td>66.7 % <span class="muted">(21–94 %)</span></td><td class="num">1.0 min</td><td class="num">331 k</td><td>—</td><td>—</td></tr><tr><td><code>sanitize-git-repo</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">0.8 min</td><td class="num">909 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr><tr><td><code>torch-tensor-parallelism</code></td><td class="num">3</td><td class="num">3/3</td><td>100.0 % <span class="muted">(44–100 %)</span></td><td class="num">1.7 min</td><td class="num">270 k</td><td>—</td><td><span class="chip pass">pass</span></td></tr></tbody></table></div>
+<h2>Run record</h2>
+<div class="tw"><table><thead><tr><th>field</th><th>value</th></tr></thead><tbody><tr><td><strong>harbor</strong></td><td><code>0.25.0</code></td></tr><tr><td><strong>dataset</strong></td><td><code>terminal-bench 2.0</code></td></tr><tr><td><strong>task list sha256</strong></td><td><code>df4ce27163fba0efc8a08035cb34d252faaab91f4b4e3d5b0621ef81346b1671</code></td></tr><tr><td><strong>repo commit</strong></td><td><code>9a5c799 (dirty=True)</code></td></tr><tr><td><strong>started</strong></td><td><code>2026-12-24T20:17:19+00:00</code></td></tr><tr><td><strong>finished</strong></td><td><code>2026-12-24T21:02:57+00:00</code></td></tr><tr><td><strong>shard</strong></td><td><code>—</code></td></tr></tbody></table></div>
+<p class="sub"><strong>knobs:</strong> <code>AGENTS=moca · HARBOR_PYTHON=3.14 · HARBOR_VERSION=0.25.0 · JOB_LABEL=v0.9.7 · MOCA_VERSION=v0.9.7</code></p>
+<p class="sub"><strong>agents:</strong> <code>[{&quot;id&quot;: &quot;agents.moca:Moca&quot;, &quot;model&quot;: &quot;opencode-go/deepseek-v4.1-flash&quot;, &quot;version&quot;: &quot;v0.9.7&quot;, &quot;kwargs&quot;: {&quot;version&quot;: &quot;v0.9.7&quot;, &quot;max_steps&quot;: 250, &quot;effort&quot;: &quot;low&quot;, &quot;mode&quot;: &quot;yolo&quot;}}]</code></p>
+<div class="foot">Generated by <code>scripts/build_site.py</code> from <code>results/jobs/</code> — every number is re-derived from each trial's <code>result.json</code>; the prose is not a source. Terminal-Bench 2.0 tasks, one Docker sandbox, each task's own verifier. Cells in <code>docs/task-side.json</code> are excluded from every score; a trial with no verdict leaves its cell's denominator, it never scores 0.</div>
+</main>
+</body>
+</html>
