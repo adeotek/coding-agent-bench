@@ -141,16 +141,6 @@ def job_started(job_dir: Path, manifest: dict | None) -> str:
     return ""
 
 
-def job_codemode(config: dict, agent: str) -> str | None:
-    """The moca codemode stance recorded in the job config (off/on), if any."""
-    if agent != "moca":
-        return None
-    for entry in config.get("agents") or []:
-        if entry.get("import_path") == "agents.moca:Moca" or entry.get("name") == "moca":
-            return (entry.get("kwargs") or {}).get("codemode") or "off"
-    return "off"
-
-
 def load_jobs(jobs_dir: Path) -> list[dict]:
     """Every scorable job in the store, minus the ones that are not comparisons."""
     jobs: list[dict] = []
@@ -215,24 +205,6 @@ def load_jobs(jobs_dir: Path) -> list[dict]:
 
 # --- arms ---------------------------------------------------------------------
 
-def arm_label(agent: str, codemode: str | None) -> str:
-    if agent == "moca" and codemode in ("off", "on"):
-        return f"moca (codemode {codemode})"
-    return DISPLAY.get(agent, agent)
-
-
-def short_label(agent: str, codemode: str | None) -> str:
-    if agent == "moca" and codemode in ("off", "on"):
-        return f"moca {codemode}"
-    return SHORT.get(agent, agent)
-
-
-def arm_color(agent: str, codemode: str | None) -> str:
-    if agent == "moca" and codemode == "on":
-        return "#bfdbfe"  # lighter blue: same agent, the other arm
-    return COLORS.get(agent, "#94a3b8")
-
-
 def finish_arm(arm: dict, task_side: dict[str, str]) -> dict:
     arm["cells"] = ca.cells_of(arm, task_side)
     arm["stats"] = ca.arm_stats(arm, arm["cells"], task_side)
@@ -240,24 +212,22 @@ def finish_arm(arm: dict, task_side: dict[str, str]) -> dict:
 
 
 def arms_from_jobs(jobs: list[dict], task_side: dict[str, str], *, tag_rows: bool = True) -> list[dict]:
-    """Pool trials by arm signature: agent + version + model (+ moca codemode)."""
+    """Pool trials by arm signature: agent + version + model."""
     groups: dict = {}
     for job in jobs:
         for row in job["rows"]:
             agent = row["agent"]
-            codemode = job_codemode(job["config"], agent)
-            sig = (agent, row.get("version") or "?", row.get("model") or "?", codemode)
+            sig = (agent, row.get("version") or "?", row.get("model") or "?")
             g = groups.get(sig)
             if g is None:
                 g = groups[sig] = {
                     "sig": sig,
-                    "label": arm_label(agent, codemode),
-                    "short": short_label(agent, codemode),
-                    "color": arm_color(agent, codemode),
+                    "label": DISPLAY.get(agent, agent),
+                    "short": SHORT.get(agent, agent),
+                    "color": COLORS.get(agent, "#94a3b8"),
                     "agent": agent,
                     "version": row.get("version") or "?",
                     "model": row.get("model") or "?",
-                    "codemode": codemode,
                     "jobs": [],
                     "rows": [],
                 }
@@ -279,8 +249,7 @@ def agent_order(agent: str) -> tuple[int, str]:
 
 def sort_arms(arms: list[dict]) -> list[dict]:
     def key(a: dict):
-        mode = 0 if (a.get("codemode") in ("off", None, "")) else 1
-        return (agent_order(a["agent"]), mode, a["version"], a["label"])
+        return (agent_order(a["agent"]), a["version"], a["label"])
 
     return sorted(arms, key=key)
 
@@ -319,7 +288,6 @@ def agent_pools(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
                     "color": COLORS.get(agent, "#94a3b8"),
                     "version": "",
                     "model": "",
-                    "codemode": None,
                     "versions": [],
                     "jobs": [],
                     "rows": [],
@@ -390,13 +358,13 @@ def _write_overall(base: dict, auth: dict | None, task_side: dict[str, str], *, 
 
 
 def attach_authored_arms(arms: list[dict], jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
-    """Pair each comparison arm with its authored counterpart (same agent, version,
-    codemode) and merge TB2 ∪ authored cells into the overall score (D11)."""
+    """Pair each comparison arm with its authored counterpart (same agent, version)
+    and merge TB2 ∪ authored cells into the overall score (D11)."""
     auth_jobs = [j for j in jobs if j["kind"] == "authored"]
     auth_arms = arms_from_jobs(auth_jobs, task_side) if auth_jobs else []
-    by_sig = {(a["agent"], a["version"], a.get("codemode")): a for a in auth_arms}
+    by_sig = {(a["agent"], a["version"]): a for a in auth_arms}
     return [
-        _write_overall(a, by_sig.get((a["agent"], a["version"], a.get("codemode"))), task_side)
+        _write_overall(a, by_sig.get((a["agent"], a["version"])), task_side)
         for a in arms
     ]
 
@@ -530,12 +498,9 @@ def pair_for_display(baseline: dict, other: dict) -> dict:
 
 def pick_baseline(arms: list[dict]) -> dict | None:
     moca = [a for a in arms if a["agent"] == "moca"]
-    if not moca:
-        return arms[0] if arms else None
-    for a in moca:
-        if a.get("codemode") in ("off", None, ""):
-            return a
-    return moca[0]
+    if moca:
+        return moca[0]
+    return arms[0] if arms else None
 
 
 # --- SVG charts ---------------------------------------------------------------
@@ -1353,8 +1318,6 @@ def moca_history(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
             continue
         if {r["agent"] for r in job["rows"]} != {"moca"}:
             continue
-        if job_codemode(job["config"], "moca") != "off":
-            continue
         if len({r.get("version") or "?" for r in job["rows"]}) != 1:
             continue
         (core_jobs if job["kind"] == "core" else auth_jobs).append(job)
@@ -1556,15 +1519,35 @@ def render_runs_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     return page("Runs", "runs", "", "\n".join(body))
 
 
-def _scrub_ollama(value):
-    """Drop recorded ollama knobs from anything shown on a page: the cropped arm
-    is archived and the pages must not mention it (manifests launched before
-    the cleanup still carry OLLAMA_* values in their knobs)."""
-    if isinstance(value, dict):
-        return {k: _scrub_ollama(v) for k, v in value.items() if "ollama" not in str(k).lower()}
-    if isinstance(value, list):
-        return [_scrub_ollama(v) for v in value]
-    return value
+SHOWN_KNOBS = frozenset({
+    "AGENTS", "HARBOR_PYTHON", "HARBOR_VERSION", "HERMES_BASE_URL", "HERMES_VERSION",
+    "JOB_LABEL", "MOCA_MAX_STEPS", "MOCA_MODE", "MOCA_VERSION", "N_ATTEMPTS",
+    "N_CONCURRENT", "OPENCODE_VERSION", "PI_VERSION", "SHARD", "TASK_FILE",
+    "TASK_NAMES", "ZEN_EFFORT", "ZEN_MODEL",
+})
+SHOWN_AGENT_KWARGS = frozenset({
+    "version", "max_steps", "mode", "effort", "opencode_config",
+    "reasoning_effort", "max_turns", "default_tools",
+})
+
+
+def _shown_knobs(manifest: dict) -> dict:
+    """Only current-schema knobs go on a page; retired keys in older manifests stay hidden."""
+    return {k: v for k, v in (manifest.get("knobs") or {}).items() if k in SHOWN_KNOBS}
+
+
+def _shown_agents(manifest: dict) -> list:
+    """Agent metadata with only current kwargs keys shown (retired fields stay hidden)."""
+    out: list = []
+    for entry in manifest.get("agents") or []:
+        if not isinstance(entry, dict):
+            continue
+        item = dict(entry)
+        kwargs = entry.get("kwargs")
+        if isinstance(kwargs, dict):
+            item["kwargs"] = {k: v for k, v in kwargs.items() if k in SHOWN_AGENT_KWARGS}
+        out.append(item)
+    return out
 
 
 def render_run_page(job: dict, task_side: dict[str, str]) -> str:
@@ -1732,7 +1715,7 @@ def render_run_page(job: dict, task_side: dict[str, str]) -> str:
         ("harbor", (manifest.get("harbor") or {}).get("version")),
         ("dataset", ds_label),
         ("task list sha256", ds.get("task_list_sha256")),
-        ("repo commit", f'{(manifest.get("repo") or {}).get("short")} ({(manifest.get("repo") or {}).get("branch")}, dirty={(manifest.get("repo") or {}).get("dirty")})'),
+        ("repo commit", f'{(manifest.get("repo") or {}).get("short")} (dirty={(manifest.get("repo") or {}).get("dirty")})'),
         ("started", manifest.get("started_at")),
         ("finished", manifest.get("finished_at")),
         ("shard", manifest.get("shard") or "—"),
@@ -1741,12 +1724,12 @@ def render_run_page(job: dict, task_side: dict[str, str]) -> str:
             meta_rows.append([f"<strong>{esc(key)}</strong>", f"<code>{esc(value)}</code>"])
     if meta_rows:
         body.append(table(["field", "value"], meta_rows))
-    knobs_dict = _scrub_ollama(manifest.get("knobs") or {})
+    knobs_dict = _shown_knobs(manifest)
     if knobs_dict:
         knobs = " · ".join(f"{esc(k)}={esc(v)}" for k, v in sorted(knobs_dict.items()) if v not in ("", None))
         if knobs:
             body.append(f'<p class="sub"><strong>knobs:</strong> <code>{knobs}</code></p>')
-    agents_meta = _scrub_ollama(manifest.get("agents"))
+    agents_meta = _shown_agents(manifest)
     if agents_meta:
         body.append(f'<p class="sub"><strong>agents:</strong> <code>{esc(json.dumps(agents_meta, ensure_ascii=False))}</code></p>')
     return page(job["name"], "runs", "../", "\n".join(body))

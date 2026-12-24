@@ -73,7 +73,7 @@ def make_job(root: Path, name: str, trials: dict[str, list[float | None]], *, au
         "job_name": name,
         "n_attempts": 3,
         "agents": [{"import_path": "agents.moca:Moca", "model_name": model,
-                    "kwargs": {"version": version, "max_steps": 250, "mode": "yolo", "codemode": "off"}}],
+                    "kwargs": {"version": version, "max_steps": 250, "mode": "yolo"}}],
         "datasets": [dataset],
     }))
     manifest: dict = {

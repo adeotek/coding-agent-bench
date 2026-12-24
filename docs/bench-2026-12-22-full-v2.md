@@ -1,7 +1,7 @@
 # Full-v2 parity comparison — Terminal-Bench 2.0, 2026-12-21/24
 
 Four arms on one frozen task set, one Docker sandbox, each task's own verifier:
-**moca v0.9.5** (codemode off), **OpenCode 2.5.1**, **Pi 1.10.0** and **Hermes Agent
+**moca v0.9.5**, **OpenCode 2.5.1**, **Pi 1.10.0** and **Hermes Agent
 v1.0.7**, all on `opencode-go/deepseek-v4.1-flash` under the parity contract. Task list,
 arm configuration, adaptive top-up rule and decision rules pre-registered in
 [`prereg-full-v2.md`](prereg-full-v2.md) before the first paid trial; every number below
@@ -43,7 +43,7 @@ Task set [`docs/tb2-full-v2.txt`](tb2-full-v2.txt): 42 names → 41 rendered
 (`build-cython-ext` dropped by `docs/tb2-watch.txt`) → **39 scoreable cells**
 (`docs/task-side.json` excludes `configure-git-webserver`, `filter-js-from-html`).
 Base leg: each shard is the same single-agent parity config — `ZEN_EFFORT=low`, permissive
-execution, cap 250 where exposed, `MOCA_CODEMODE=off`; `N_CONCURRENT=2`,
+execution, cap 250 where exposed; `N_CONCURRENT=2`,
 `--max-retries 1`, `--agent-setup-timeout-multiplier 3`, `--verifier-timeout-multiplier 2`.
 
 Base manifests: all 16 jobs ran Harbor **0.25.0** (Python 3.14.11), repo commit

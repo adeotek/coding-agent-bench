@@ -243,7 +243,7 @@ def merge_arm_cells(arms: list[dict], task_side: dict[str, str] | None = None, *
         seen |= keys
     rows = [r for arm in arms for r in arm.get("rows") or []]
     cells = cells_from_rows(rows, task_side or {})
-    merged = {k: base[k] for k in ("label", "agent", "version", "model", "codemode", "color", "short") if k in base}
+    merged = {k: base[k] for k in ("label", "agent", "version", "model", "color", "short") if k in base}
     merged.update(
         {
             "job": "+".join(a.get("job", "") for a in arms if a.get("job")),
@@ -627,7 +627,7 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
     L: list[str] = []
 
     L.append("## Correctness\n")
-    L.append("![Solve rate by arm](charts/codemode-comparison-correctness.svg)\n")
+    L.append("![Solve rate by arm](charts/comparison-correctness.svg)\n")
     L.append("| arm | agent | version | model | solved trials | trial rate (95 % Wilson) | score = mean of cell rates (task bootstrap 95 % CI) | no verdict | exceptions |")
     L.append("|---|---|---|---|---|---|---|---|---|")
     for s in stats:
@@ -642,7 +642,7 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
     L.append(f"Scoreable cells: {len(shared)} (task-side cells excluded). Partial credit (tests passed / run): " +
              ", ".join(f"**{s['label']}** {100 * s['credit']:.1f} %" if s["credit"] is not None else f"**{s['label']}** —" for s in stats) + ".")
     L.append("")
-    L.append("![Per-cell matrix](charts/codemode-comparison-matrix.svg)\n")
+    L.append("![Per-cell matrix](charts/comparison-matrix.svg)\n")
     L.append("| cell | " + " | ".join(order) + " |")
     L.append("|---|" + "---|" * len(order))
     for t in sorted(shared):
@@ -666,7 +666,7 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
     L.append("")
 
     L.append("## Speed (agent phase)\n")
-    L.append("![Speed by arm](charts/codemode-comparison-speed.svg)\n")
+    L.append("![Speed by arm](charts/comparison-speed.svg)\n")
     L.append("| arm | median agent time | mean | p90 | agent-minutes per solved task |")
     L.append("|---|---|---|---|---|")
     for s in stats:
@@ -684,7 +684,7 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
     L.append("")
 
     L.append("## Tokens and cost\n")
-    L.append("![Tokens per solved task](charts/codemode-comparison-tokens.svg)\n")
+    L.append("![Tokens per solved task](charts/comparison-tokens.svg)\n")
     L.append("| arm | input tokens (incl. cache) | of which cache | output tokens | tokens per solved task | output per solved | cost | $ / solved |")
     L.append("|---|---|---|---|---|---|---|---|")
     for s in stats:
@@ -765,7 +765,7 @@ def main() -> int:
     shared, correctness, token_ratios, speed_ratios = pair_outcomes(arms, cells_by_arm, task_side)
 
     labels = [a["label"] for a in arms]
-    correct_chart = charts_dir / "codemode-comparison-correctness.svg"
+    correct_chart = charts_dir / "comparison-correctness.svg"
     svg_bar_chart(
         correct_chart,
         "Task solve rate by arm",
@@ -776,7 +776,7 @@ def main() -> int:
         "%",
         y_max=100.0,
     )
-    speed_chart = charts_dir / "codemode-comparison-speed.svg"
+    speed_chart = charts_dir / "comparison-speed.svg"
     svg_bar_chart(
         speed_chart,
         "Median agent-phase time per trial",
@@ -785,7 +785,7 @@ def main() -> int:
         [{"name": "median agent time", "values": [s["median_agent_seconds"] / 60 for s in stats]}],
         "min",
     )
-    token_chart = charts_dir / "codemode-comparison-tokens.svg"
+    token_chart = charts_dir / "comparison-tokens.svg"
     svg_bar_chart(
         token_chart,
         "Tokens per solved task",
@@ -800,7 +800,7 @@ def main() -> int:
         "M",
         stacked=True,
     )
-    matrix_chart = charts_dir / "codemode-comparison-matrix.svg"
+    matrix_chart = charts_dir / "comparison-matrix.svg"
     svg_heatmap(
         matrix_chart,
         "Per-cell pass matrix",

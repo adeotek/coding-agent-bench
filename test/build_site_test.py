@@ -64,7 +64,7 @@ def make_job(root: Path, name: str, *, agent: str, version: str, model: str, tas
     if agent == "moca":
         agent_cfg = {"import_path": "agents.moca:Moca", "model_name": model,
                      "kwargs": {"version": version, "max_steps": 250, "mode": "yolo",
-                                "codemode": (kwargs or {}).get("codemode", "off")}}
+                                "legacy_switch": "on"}}
     dataset = (
         {"path": "tasks/authored", "task_names": tasks}
         if local else {"name": "terminal-bench", "version": "2.0", "task_names": tasks}
@@ -84,7 +84,7 @@ def make_job(root: Path, name: str, *, agent: str, version: str, model: str, tas
         "dataset": {"name": "terminal-bench", "version": "2.0", "n_tasks": len(tasks),
                     "task_list_sha256": "x" * 64},
         "agents": [agent_cfg],
-        "knobs": {},
+        "knobs": {"N_ATTEMPTS": 3, "RETIRED_KNOB": "on"},
     }))
     return job
 
@@ -125,7 +125,7 @@ def main() -> int:
         make_job(root, "cab-subset-s1of4-screen-opencode-20261221-000005-5", agent="opencode",
                  version="2.5.1", model="opencode-go/deepseek-v4.1-flash", tasks=["task-a"],
                  trials=[("task-a", 1.0), ("task-a", 1.0), ("task-a", 1.0)])
-        # authored job for moca only (same agent/version/codemode as moca-off):
+        # authored job for moca only (same agent/version as the comparison arm):
         # auth-one 3/3, auth-two 0/3 → authored 50.0 %; union with TB2 (66.7 %) = 58.3 %
         make_job(root, "cab-authored-20261217-000005-5", agent="moca", version="v0.9.2",
                  model="opencode-go/deepseek-v4.1-flash", tasks=["auth-one", "auth-two"],
@@ -138,8 +138,9 @@ def main() -> int:
         overall = (out / "overall.html").read_text()
         runs = (out / "runs.html").read_text()
         run_pages = sorted(p.name for p in (out / "runs").glob("*.html"))
+        moca_page = (out / "runs" / "cab-subset-moca-off-20261217-000001-1.html").read_text()
 
-    check("index.html written", "moca (codemode off)" in index and "Pi" in index)
+    check("index.html written", "moca" in index and "Pi" in index)
     # moca score = mean(1.0, 1/3) = 66.7 %; pi = mean(2/3, 0) = 33.3 %
     check("moca score is the mean of per-cell rates", "58.3 %" in index, index[:400])
     check("overall = union of TB2 + authored cells (58.3 %)", "58.3 %" in index and "66.7 %" in index)
@@ -178,6 +179,9 @@ def main() -> int:
           "cab-subset-moca-off-20261217-000001-1.html" in run_pages and "cab-subset-pi-20261217-000002-2.html" in run_pages)
     check("authored run is listed with its own page",
           "cab-authored-20261217-000005-5" in runs and "cab-authored-20261217-000005-5.html" in run_pages)
+    check("run pages hide retired knobs and kwargs",
+          "RETIRED_KNOB" not in moca_page and "legacy_switch" not in moca_page
+          and "N_ATTEMPTS=3" in moca_page, moca_page[:300])
 
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "jobs"
