@@ -56,7 +56,7 @@ def agents(profile: str) -> list[dict]:
     zen = env("ZEN_MODEL", "opencode-go/deepseek-v4.1-flash")
     # Parity contract (docs/prereg-full-v2.md): all four arms share the model,
     # reasoning effort and the 250 step/turn cap where their adapter exposes
-    # one; no optional packages/plugins/MCP/codemode are provisioned.
+    # one; no optional packages/plugins/MCP/skills are provisioned.
     zen_effort = env("ZEN_EFFORT", "low").strip().lower()
     if zen_effort not in ZEN_EFFORTS:
         # Fail at render time, not inside 492 trials: an unlisted value would
@@ -74,9 +74,6 @@ def agents(profile: str) -> list[dict]:
         # permission mode to `auto`, so the protocol's yolo stance
         # has to be visible in the recorded job config.
         "mode": env("MOCA_MODE", "yolo"),
-        # Experimental tool surface (v0.9.0+): off | on. Rendered so each
-        # arm's stance is visible in the recorded job config.
-        "codemode": env("MOCA_CODEMODE", "off"),
     }
     entries: list[tuple[str, dict]] = [
         (

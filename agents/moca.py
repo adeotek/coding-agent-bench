@@ -51,11 +51,6 @@ from harbor.models.agent.context import AgentContext
 _GITHUB_REPO = "adeotek/moca"
 _DEFAULT_VERSION = "v0.9.5"
 _DEFAULT_MAX_STEPS = 250
-# `codemode` (v0.9.0+, experimental) swaps the eight-tool surface for one
-# `codemode` tool the model drives with a JavaScript program. Off by default
-# in moca and here; `on` writes the `codemode` block, `off` leaves the config
-# surface exactly as v0.8.x knew it (older pins reject the key).
-_CODEMODE_MODES = ("", "off", "on")
 # The v0.4.0 permission-mode overhaul replaced the legacy --yolo flag with
 # `--mode yolo`; version bisects must speak both dialects.
 _MODE_FLAG_SINCE = (0, 4)
@@ -131,15 +126,6 @@ class MocaOptions(InstalledAgentOptions):
             "exit 3. moca's own default is 40."
         ),
     )
-    codemode: str = Field(
-        default="off",
-        description=(
-            "moca's experimental codemode switch (v0.9.0+): off | on. "
-            "'on' replaces the tool surface with the single codemode tool "
-            "the model drives with a JavaScript program; 'off' omits the "
-            "config key so older pinned releases keep parsing."
-        ),
-    )
     effort: str = Field(
         default="",
         description=(
@@ -156,17 +142,15 @@ def agent_config(
     model_name: str,
     *,
     max_steps: int = _DEFAULT_MAX_STEPS,
-    codemode: str = "off",
     effort: str = "",
 ) -> dict:
     """The ``~/.config/moca/config.jsonc`` written for one run.
 
     Pure so the config contract is testable without Harbor (``make test``):
     the API key is referenced through ``env:OPENCODE_API_KEY`` and never
-    embedded; ``codemode`` is written only when ``on`` because v0.8.x pins
-    reject a config key they predate; ``effort`` writes ``modelEffort`` only
-    when non-empty (``run()`` gates it on the pinned release, since pins
-    below v0.7.11 predate the key and strict-decode the config).
+    embedded; ``effort`` writes ``modelEffort`` only when non-empty
+    (``run()`` gates it on the pinned release, since pins below v0.7.11
+    predate the key and strict-decode the config).
     """
     if not model_name or "/" not in model_name:
         raise ValueError(
@@ -176,11 +160,6 @@ def agent_config(
     config: dict = {"model": model_name}
     config["providers"] = {provider: {"apiKey": f"env:{_API_KEY_ENV}"}}
     config["context"] = {"maxSteps": max_steps}
-    mode = (codemode or "").strip().lower()
-    if mode not in _CODEMODE_MODES:
-        raise ValueError(f"codemode must be one of {_CODEMODE_MODES[1:]} (got {codemode!r})")
-    if mode == "on":
-        config["codemode"] = {"mode": "on"}
     effort_value = (effort or "").strip().lower()
     if effort_value:
         if effort_value not in _EFFORTS:
@@ -296,7 +275,6 @@ class Moca(BaseInstalledAgent):
         config = agent_config(
             self.model_name,
             max_steps=self.options.max_steps,
-            codemode=self.options.codemode,
             effort=effort,
         )
         env = dict(self.model_connection.env)

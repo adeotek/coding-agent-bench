@@ -24,7 +24,7 @@ rc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rc)
 
 FAILS: list[str] = []
-KNOBS = ("MOCA_CODEMODE", "MOCA_VERSION", "MOCA_MODE", "MOCA_MAX_STEPS", "AGENTS",
+KNOBS = ("MOCA_VERSION", "MOCA_MODE", "MOCA_MAX_STEPS", "AGENTS",
          "ZEN_MODEL", "ZEN_EFFORT", "TASK_NAMES", "TASK_FILE", "LOCAL_TASKS", "SHARD", "N_ATTEMPTS",
          "N_CONCURRENT", "HERMES_VERSION", "HERMES_BASE_URL", "ALLOW_DEFECTIVE", "N_TASKS")
 

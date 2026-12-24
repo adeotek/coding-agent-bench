@@ -5,7 +5,7 @@ The config the adapter writes is what actually reaches moca, so its shape is a
 contract, not an implementation detail:
 
   * the API key is an `env:` reference, never a literal;
-  * `codemode` is written only when `on` (v0.8.x pins reject a key they predate);
+  * only the contract keys reach the generated config;
   * bad knobs fail loudly instead of producing a config moca rejects at start.
 
 Run it with the Harbor tool environment (the adapter imports harbor):
@@ -39,12 +39,13 @@ def expect_error(name: str, fn) -> None:
 
 
 def main() -> int:
-    zen = agent_config("opencode-go/deepseek-v4.1-flash", max_steps=250, codemode="off")
+    zen = agent_config("opencode-go/deepseek-v4.1-flash", max_steps=250)
     check("zen: model recorded", zen["model"] == "opencode-go/deepseek-v4.1-flash", str(zen))
     check("zen: key is an env reference",
           zen["providers"] == {"opencode-go": {"apiKey": "env:OPENCODE_API_KEY"}}, str(zen["providers"]))
     check("zen: maxSteps written", zen["context"] == {"maxSteps": 250}, str(zen.get("context")))
-    check("zen: codemode off writes no codemode block", "codemode" not in zen, str(zen))
+    check("zen: only contract keys written",
+          set(zen) == {"model", "providers", "context"}, str(zen))
     check("zen: empty effort writes no modelEffort", "modelEffort" not in zen, str(zen))
 
     low = agent_config("opencode-go/deepseek-v4.1-flash", effort="low")
@@ -52,17 +53,7 @@ def main() -> int:
     check("effort: does not disturb maxSteps",
           low.get("context") == {"maxSteps": 250}, str(low.get("context")))
 
-    on = agent_config("opencode-go/deepseek-v4.1-flash", codemode="on")
-    check("codemode on: block written", on.get("codemode") == {"mode": "on"}, str(on.get("codemode")))
-    check("codemode on: surface unchanged elsewhere",
-          on["providers"] == zen["providers"] and on["context"] == zen["context"], str(on))
-
-    empty = agent_config("opencode-go/deepseek-v4.1-flash", codemode="")
-    check("codemode empty: treated as off", "codemode" not in empty, str(empty))
-
     expect_error("missing provider/model is refused", lambda: agent_config("deepseek-v4.1-flash"))
-    expect_error("unknown codemode value is refused",
-                 lambda: agent_config("opencode-go/x", codemode="always"))
     expect_error("unknown effort value is refused",
                  lambda: agent_config("opencode-go/x", effort="ultra"))
 

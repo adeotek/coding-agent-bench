@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Contract tests for the moca knobs render_config.py renders (no spend).
 
-`codemode` is the knob a moca comparison arm varies; the arm list (moca,
-OpenCode, Pi, Hermes) and each arm's pin must be visible in the rendered
-JobConfig (the place the run's record lives) and must not leak into
-environments that did not ask for them.
+The arm list (moca, OpenCode, Pi, Hermes) and each arm's pin must be visible in
+the rendered JobConfig (the place the run's record lives) and must not leak
+into environments that did not ask for them.
 """
 from __future__ import annotations
 
@@ -21,7 +20,7 @@ rc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rc)
 
 FAILS: list[str] = []
-KNOBS = ("MOCA_CODEMODE", "MOCA_VERSION", "MOCA_MODE", "MOCA_MAX_STEPS", "AGENTS",
+KNOBS = ("MOCA_VERSION", "MOCA_MODE", "MOCA_MAX_STEPS", "AGENTS",
          "ZEN_MODEL", "ZEN_EFFORT", "TASK_NAMES", "TASK_FILE", "LOCAL_TASKS", "SHARD", "N_ATTEMPTS",
          "HERMES_VERSION", "HERMES_BASE_URL")
 
@@ -66,9 +65,8 @@ def hermes(cfg: dict) -> dict:
 def main() -> int:
     cfg, _ = build_with(TASK_NAMES="fix-git")
     kw = moca_kwargs(cfg)
-    check("default codemode is off", kw.get("codemode") == "off", str(kw))
     check("default kwargs carry only the supported knobs",
-          set(kw) == {"version", "max_steps", "mode", "codemode", "effort"}, str(kw))
+          set(kw) == {"version", "max_steps", "mode", "effort"}, str(kw))
     check("default pin is v0.9.5", kw.get("version") == "v0.9.5", str(kw))
     check("mode is rendered", kw.get("mode") == "yolo", str(kw))
     check("parity effort is rendered", kw.get("effort") == "low", str(kw))
@@ -97,9 +95,6 @@ def main() -> int:
           and (by_import(cfg, "agents.pi:Pi").get("kwargs") or {}).get("max_turns") == 100
           and (by_import(cfg, "agents.hermes:Hermes").get("kwargs") or {}).get("reasoning_effort") == "medium"
           and (by_import(cfg, "agents.hermes:Hermes").get("kwargs") or {}).get("max_turns") == 100, str(cfg["agents"]))
-
-    cfg, _ = build_with(TASK_NAMES="fix-git", MOCA_CODEMODE="on")
-    check("MOCA_CODEMODE=on is rendered", moca_kwargs(cfg).get("codemode") == "on", str(moca_kwargs(cfg)))
 
     cfg, _ = build_with(TASK_NAMES="fix-git", ZEN_EFFORT="MEDIUM")
     check("ZEN_EFFORT is normalized to lowercase",

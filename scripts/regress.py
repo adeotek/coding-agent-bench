@@ -150,13 +150,6 @@ def list_identity(job: dict) -> tuple[str | None, int]:
     return ds.get("task_list_sha256"), int(ds.get("n_tasks") or 0)
 
 
-def moca_codemode(config: dict) -> str:
-    for agent in config.get("agents") or []:
-        if "moca" in (str(agent.get("import_path") or "") + str(agent.get("name") or "")).lower():
-            return str((agent.get("kwargs") or {}).get("codemode", "off"))
-    return "off"
-
-
 def exc_counts(rows: list[dict]) -> Counter:
     return Counter(r.get("exception") for r in rows if r.get("exception"))
 
@@ -170,7 +163,6 @@ def arm_from_rows(rows: list[dict], instrument: str, job_name: str, version: str
         "agent": "moca",
         "version": version,
         "model": model,
-        "codemode": "off",
         "rows": tagged,
     }
     cells = ca.cells_of(arm, task_side)
@@ -398,8 +390,6 @@ def main(argv: list[str] | None = None) -> int:
             fail(f"job {job['name']} has no trials")
         if {r["agent"] for r in job["rows"]} != {"moca"}:
             fail(f"job {job['name']} is not a moca job")
-        if moca_codemode(job["config"]) != "off":
-            fail(f"job {job['name']} ran moca with codemode on — the release gate expects codemode off")
 
     all_rows = core_job["rows"] + auth_job["rows"]
     versions = {r.get("version") for r in all_rows}

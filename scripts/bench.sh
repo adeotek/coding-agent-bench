@@ -267,7 +267,7 @@ cmd_run() { # profile [extra harbor args...]
   # parsing keeps working.
   local shard_tag=""
   if [ -n "${SHARD:-}" ]; then shard_tag="-s${SHARD//\//of}"; fi
-  # A readable arm label (e.g. codemode-on) so five single-agent jobs of the
+  # A readable arm label (e.g. topup) so single-agent jobs of the
   # same profile are distinguishable in results/jobs and the reports.
   local label_tag=""
   if [ -n "${JOB_LABEL:-}" ]; then label_tag="-${JOB_LABEL}"; fi
@@ -284,7 +284,7 @@ cmd_run() { # profile [extra harbor args...]
     --harbor-version "$(harbor_version)" --harbor-python "${hp:-unknown}" \
     --knob "HARBOR_VERSION=$HARBOR_VERSION" --knob "HARBOR_PYTHON=$HARBOR_PYTHON" \
     --knob "MOCA_VERSION=${MOCA_VERSION:-}" --knob "MOCA_MAX_STEPS=${MOCA_MAX_STEPS:-}" \
-    --knob "MOCA_MODE=${MOCA_MODE:-}" --knob "MOCA_CODEMODE=${MOCA_CODEMODE:-}" \
+    --knob "MOCA_MODE=${MOCA_MODE:-}" \
     --knob "OPENCODE_VERSION=${OPENCODE_VERSION:-}" \
     --knob "PI_VERSION=${PI_VERSION:-}" --knob "HERMES_VERSION=${HERMES_VERSION:-}" \
     --knob "HERMES_BASE_URL=${HERMES_BASE_URL:-}" \
