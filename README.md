@@ -37,7 +37,7 @@ docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 round (subset-24 
 docs/tb2-core-v1.txt         core-v1 frozen instrument: 12 cells (5 anchors + 7 signal), frozen 2026-12-19
 docs/tb2-full-v1.txt         full-v1 frozen instrument: content-identical to tb2-comparison-27 (stock baseline)
 docs/tb2-full-v2.txt         full-v2 frozen instrument: full-v1 + 14 screened candidate cells (41 rendered → 39 scoreable)
-docs/topup-full-v2.txt        full-v2 adaptive top-up cells selected from the base round (22 cells; prepared, not launched)
+docs/topup-full-v2.txt        full-v2 adaptive top-up cells selected from the base round (22 cells; executed 2026-12-22/24)
 docs/screen-2026-12-20.md    generated 51-cell screen report (moca + opencode, k=3) behind full-v2
 docs/prereg-core-v1.md       pre-registration of core-v1 and the release-regression thresholds
 docs/prereg-full-v1.md       pre-registration of full-v1 (arms, top-up rule, delta = 5 pts)
@@ -51,7 +51,7 @@ docs/tb2-meta.json           task category + difficulty per cell (from each task
 docs/task-side.json          cells with a demonstrated verifier defect — excluded from every score
 docs/task-repairs.json       evidence for the repaired cells under tasks/repairs
 docs/bench-2026-12-17-codemode-comparison.md  the five-arm round write-up (2026-12-17)
-docs/bench-2026-12-22-full-v2.md  full-v2 parity base round write-up (2026-12-22)
+docs/bench-2026-12-22-full-v2.md  full-v2 parity round write-up: base leg + adaptive top-up, final pooled outcome (2026-12-21/24)
 archive/                superseded docs, scripts and the pre-round notes (see archive/README.md)
 Makefile                thin wrappers around bench.sh (make help)
 results/                job results + rendered configs (gitignored; results/archive/ holds the slimmed old rounds)

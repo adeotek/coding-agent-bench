@@ -160,13 +160,13 @@ make -n <target>             # show what a target would run, without running it
   per-arm rates, spread, in-27 flag and candidate flag = (some rate inside `--band`, default 0.2–0.8, OR
   spread ≥ 1/3) and never a watch-list (`docs/tb2-watch.txt`) or task-side (`docs/task-side.json`) cell.
   Screen command is `TASK_FILE=docs/tb2-screen-candidates.txt AGENTS=moca,opencode ./scripts/sharded_run.sh
-  subset 4` — run 2026-12-20 (moca v0.9.5 + opencode 2.5.1, 306 trials, run rc=0); `docs/screen-2026-12-20.md` records 14 candidates ≥ 8 gate → `docs/tb2-full-v2.txt` frozen (41 rendered / 39 scoreable) and `docs/prereg-full-v2.md` holds the frozen task list and parity arm configuration; the base round completed 2026-12-22 (16 jobs, 492 trials, all base-round verdicts undetermined; write-up `docs/bench-2026-12-22-full-v2.md`), the 22-cell adaptive top-up list is `docs/topup-full-v2.txt` (prepared, not launched). Screen jobs (`-screen-` in the name) are excluded from the site — partial shard slices must never pool into Summary/Overall (`build_site_test.py` pins it).
+  `subset 4` — run 2026-12-20 (moca v0.9.5 + opencode 2.5.1, 306 trials, run rc=0); `docs/screen-2026-12-20.md` records 14 candidates ≥ 8 gate → `docs/tb2-full-v2.txt` frozen (41 rendered / 39 scoreable) and `docs/prereg-full-v2.md` holds the frozen task list and parity arm configuration; the base round completed 2026-12-22 (16 jobs, 492 trials, all base-round verdicts undetermined) and the adaptive top-up ran 2026-12-22/24 on the 22 selected cells in `docs/topup-full-v2.txt` (16 jobs, 616 trials, 2 Pi no-verdict, driver rc=0) — final pooled full-v2 outcome (22 cells at k=10, 17 at k=3): all six pairwise correctness verdicts undetermined (moca 76.2 %, OpenCode 81.0 %, Pi 75.0 %, Hermes 74.6 %; write-up `docs/bench-2026-12-22-full-v2.md`). Screen jobs
 - **Dated rounds (`docs/bench-2026-*.md` + `docs/prereg-2026-*.md`)** — a round wider than the fixed
   comparison (a new knob, a new model) gets its own pre-registered document and its own dated write-up,
   regenerated from the job store — `docs/bench-2026-12-17-codemode-comparison.md` (moca codemode
   off/on, Pi, OpenCode on 27 cells; its ollama arm is archived and outside the site) and
   `docs/bench-2026-12-22-full-v2.md` (the four-arm parity link on 41 rendered / 39 scoreable cells,
-  base round complete; top-up pending). The earlier round's SVGs are in `archive/docs/charts/`.
+  base leg + adaptive top-up complete; final pooled outcome 2026-12-24). The earlier round's SVGs are in `archive/docs/charts/`.
 - **`docs/tb2-subset-24.txt`** — the comparison set for post-screening rounds: the fixed 12 (byte-identical
   prefix, so `grep -v '^#' … | head -12` reproduces the old set) plus 12 cells chosen from the screening
   sweep because moca fails them or only passes them by grinding. Expected moca score ~18–20/24; the

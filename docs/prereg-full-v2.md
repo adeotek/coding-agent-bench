@@ -144,13 +144,51 @@ CI 1.01–1.62) and Pi (1.28×, CI 1.02–1.78); OpenCode/moca output-token rati
 reported no cost. No lost jobs and no deviations from the frozen task list, arm
 configuration or shard shape were recorded.
 
-**Top-up (not yet launched):** the pre-registered adaptive rule selects **22 of the 39
-scoreable cells** — 21 with a mixed arm rate plus `pytorch-model-recovery` (Pi 0/3,
-other three arms 3/3) — written to [`topup-full-v2.txt`](topup-full-v2.txt). Planned as
-7 extra attempts per selected cell per arm (base k=3 → total k=10; 154 trials/arm,
-616 total), four shards per arm (6/6/6/4 cells; `mteb-retrieve` and
-`pytorch-model-recovery` in separate shards). The 16 arm/shard configs rendered and
-dry-run-validated (Harbor: `Dry run OK — 154 trial(s); nothing was run`), but **no
-top-up job has started**. Final full-v2 correctness outcome remains pending these
-attempts; if no pair separates after top-up, the final reading is "no difference
-detected at this power".
+**Top-up executed 2026-12-22 20:29:13 → 2026-12-24 16:07:04 EET** (43 h 37 m 51 s
+wall; driver rc=0). The pre-registered adaptive rule selected **22 of the 39 scoreable
+cells** — 21 with a mixed arm rate plus `pytorch-model-recovery` (Pi 0/3, other three
+arms 3/3; no no-verdict base trials) — written to
+[`topup-full-v2.txt`](topup-full-v2.txt) (sha256
+`bedd24ab0542ac017e9011a9fd2528ecb247907d22f5a56e5a38428f0256ae6d`). The top-up ran
+**7 extra attempts** per selected cell per arm (base k=3 → total k=10), 154 trials/arm,
+616 total, four shards per arm (6/6/6/4 cells; `mteb-retrieve` and
+`pytorch-model-recovery` in separate shards), sequential arms, same parity contract and
+pins, Harbor 0.25.0 throughout, repo `a9332654` (only docs + `scripts/topup_cells.py`
+changed since `b50f7f7c`; runtime bench/agent code unchanged). All 16 top-up jobs
+completed; **616/616 trials**, **355 solved / 259 unsolved / 2 no-verdict** (both Pi
+`torch-tensor-parallelism` `VerifierTimeoutError` after 1800 s, excluded from
+denominators). No lost jobs; no deviation from the frozen lists, contract, k or shard
+shape. Full write-up with both legs:
+[`bench-2026-12-22-full-v2.md`](bench-2026-12-22-full-v2.md).
+
+Final pooled score on the 39 scoreable cells (base k=3 + top-up attempts pooled per arm;
+22 cells at k=10, 17 at k=3; mean of per-cell pass rates, 95 % task-bootstrap CI, seed
+20261217, 2000 resamples):
+
+| arm | solved trials | score | 95 % CI | no-verdict | exceptions |
+|---|---:|---:|---|---:|---|
+| moca v0.9.5 (codemode off) | 178/271 | 76.2 % | 65.9–85.4 % | 0 | AgentTimeoutError ×15 |
+| OpenCode 2.5.1 | 197/271 | 81.0 % | 72.3–89.2 % | 0 | AgentTimeoutError ×23, NetworkConnectionError ×2, NonZeroAgentExitCodeError ×11 |
+| Pi 1.10.0 | 172/269 | 75.0 % | 64.7–84.4 % | 2 | AgentTimeoutError ×7, NonZeroAgentExitCodeError ×10, VerifierTimeoutError ×2 |
+| Hermes v1.0.7 | 172/271 | 74.6 % | 63.1–84.4 % | 0 | AgentTimeoutError ×19 |
+
+**Final correctness verdicts:** all six pairwise comparisons are **undetermined
+(underpowered)** — every task-bootstrap CI includes 0, every exact McNemar p is >
+0.10 (smallest 0.125), and no CI lies inside ±5 pts. moca − OpenCode = −4.9 pts (CI −11.0…+1.3, p=0.250); moca −
+Pi = +1.2 pts (CI −5.1…+7.9, p=1.000); moca − Hermes = +1.5 pts (CI −5.9…+9.7, p=1.000);
+OpenCode − Pi = +6.0 pts (CI −0.9…+13.2, p=0.125); OpenCode − Hermes = +6.4 pts (CI
+−0.5…+13.8, p=0.727); Pi − Hermes = +0.4 pts (CI −8.1…+8.3, p=0.688). The top-up did
+not produce a separating pair; the pre-registered final reading is **no difference
+detected at this power** (not a tie, not a ranking). Top-up raw rates are not scores
+because the 22 cells were selected for being mixed in the base leg.
+
+Secondary axes, final pooled (reported, not part of the correctness verdict): Pi faster
+than OpenCode (median-time ratio 0.76×, CI 0.62–0.89); Hermes slower than moca (1.31×,
+CI 1.06–1.63) and Pi (1.45×, CI 1.17–1.87); token ratios Pi/moca 0.61× (CI 0.49–0.78),
+Hermes/moca 0.67× (CI 0.43–0.96), Pi/OpenCode 0.66× (CI 0.57–0.84) better, Hermes/OpenCode
+worse on output ratio (2.58×, CI 2.04–3.24); OpenCode/moca 0.91× (CI 0.63–1.21) and
+Hermes/OpenCode 0.73× (CI 0.53–1.01) undetermined on all tokens. Cost reported only for
+moca ($6.2010, $0.0348/solved) and Pi ($4.9040, $0.0285/solved); OpenCode and Hermes
+reported no cost; secondary speed/token tables are in the write-up.
+**No deviations** from the frozen task list, parity contract, decision rules or shard
+shape; 2 no-verdict Pi trials leave the denominator per the pre-registered unit rule.
