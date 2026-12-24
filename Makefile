@@ -16,6 +16,7 @@ test: ## harness unit tests: moca run line + session mirror, report parsers, sit
 	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/moca_run_command_test.py
 	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/moca_agent_config_test.py
 	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/hermes_adapter_test.py
+	PYTHONPATH="$(CURDIR)" "$$(uv tool dir)/harbor/bin/python" test/pi_adapter_test.py
 	python3 test/bench_moca_knobs_test.py
 	python3 test/bench_instruments_test.py
 	python3 test/compare_arms_test.py

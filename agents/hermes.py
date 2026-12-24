@@ -16,10 +16,12 @@ Its install command does not survive real releases as shipped:
   install; run `hermes pm repair`" — the reason the install check fails even
   with the right flag.
 
-This subclass overrides exactly ``install()`` and ``get_version_command()``:
+This subclass fixes the install path (``install()`` / ``get_version_command()``):
 it installs with ``--hermes-home /tmp/hermes`` (the data root ``run()``
-already uses) and closes with ``hermes --version``. Everything else is
-inherited from ``harbor.agents.installed.hermes.Hermes`` and required no
+already uses) and closes with ``hermes --version``. For the parity contract it
+also adds ``HermesOptions.reasoning_effort``, declares the capability and
+injects ``agent.reasoning_effort`` into the generated config YAML. Everything
+else is inherited from ``harbor.agents.installed.hermes.Hermes`` and required no
 change — verified against a real v1.0.7 smoke run:
 
 * credential resolution: the custom provider profile at ``base_url``
@@ -38,7 +40,12 @@ from __future__ import annotations
 import json
 from typing import override
 
+import yaml
+from pydantic import Field
+
+from harbor.agents.capabilities import AgentCapabilities
 from harbor.agents.installed.hermes import Hermes as _UpstreamHermes
+from harbor.agents.installed.hermes import HermesOptions as _UpstreamHermesOptions
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 from harbor.models.trial.result import AgentInfo, ModelInfo
@@ -46,6 +53,37 @@ from harbor.models.trial.result import AgentInfo, ModelInfo
 # One data root for install, version check and run (upstream's run() already
 # points HERMES_HOME here; the stock install left it at ~/.hermes instead).
 _HERMES_HOME = "/tmp/hermes"
+
+
+class HermesOptions(_UpstreamHermesOptions):
+    """Harbor Hermes options plus the parity reasoning-effort pin."""
+
+    reasoning_effort: str | None = Field(
+        default=None,
+        description="agent.reasoning_effort written into config.yaml; None leaves Hermes's default.",
+    )
+
+
+# moca/Pi spell "thinking disabled" as `off`; Hermes's vocabulary has no
+# `off` and would silently fall back to its default (medium), so translate.
+_EFFORT_ALIASES = {"off": "none"}
+
+
+def with_reasoning_effort(config_yaml: str, reasoning_effort: str | None) -> str:
+    """Add ``agent.reasoning_effort`` to the generated Hermes config YAML."""
+    if not reasoning_effort:
+        return config_yaml
+    value = reasoning_effort.strip().lower()
+    value = _EFFORT_ALIASES.get(value, value)
+    data = yaml.safe_load(config_yaml)
+    if not isinstance(data, dict):
+        raise ValueError("Hermes config YAML did not parse to a mapping")
+    agent = data.get("agent")
+    if not isinstance(agent, dict):
+        agent = {}
+        data["agent"] = agent
+    agent["reasoning_effort"] = value
+    return yaml.safe_dump(data, sort_keys=False)
 
 
 def session_totals(jsonl_text: str) -> dict | None:
@@ -88,6 +126,25 @@ def session_totals(jsonl_text: str) -> dict | None:
 
 class Hermes(_UpstreamHermes):
     """Hermes Agent driven through Harbor's Hermes agent, install path fixed."""
+
+    # Upstream's Hermes adapter has no reasoning-effort knob; our subclass
+    # writes agent.reasoning_effort into config.yaml, so declare the capability
+    # (Harbor's parse_options refuses reasoning_effort unless advertised).
+    capabilities = AgentCapabilities(
+        base_url=True,
+        atif=True,
+        resume=True,
+        skills=True,
+        mcp_servers=True,
+        reasoning_effort=True,
+    )
+    options_model = HermesOptions
+    options: HermesOptions
+
+    def _build_config_yaml(self, model: str, max_turns: int | None = None, *, connection=None) -> str:
+        """Delegate to Harbor's config builder, then pin agent.reasoning_effort."""
+        config_yaml = super()._build_config_yaml(model, max_turns, connection=connection)
+        return with_reasoning_effort(config_yaml, getattr(self.options, "reasoning_effort", None))
 
     @staticmethod
     @override

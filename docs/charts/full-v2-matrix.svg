@@ -1,0 +1,360 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="970" viewBox="0 0 560 970" font-family="system-ui, sans-serif">
+<rect width="560" height="970" fill="#ffffff"/>
+<text x="16" y="26" font-size="17" font-weight="600" fill="#111827">Per-cell pass matrix</text>
+<text x="16" y="46" font-size="12" fill="#6b7280">task-side cells excluded · green pass · red fail · label = solved / attempts</text>
+<text x="277" y="56" font-size="11" font-weight="600" fill="#111827" text-anchor="middle">moca</text>
+<text x="351" y="56" font-size="11" font-weight="600" fill="#111827" text-anchor="middle">opencode</text>
+<text x="425" y="56" font-size="11" font-weight="600" fill="#111827" text-anchor="middle">pi</text>
+<text x="499" y="56" font-size="11" font-weight="600" fill="#111827" text-anchor="middle">hermes</text>
+<text x="232" y="81" font-size="11" fill="#374151" text-anchor="end">bn-fit-modify</text>
+<rect x="241" y="67" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="81" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="67" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="81" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="67" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="81" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="67" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="81" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="103" font-size="11" fill="#374151" text-anchor="end">break-filter-js-from-html</text>
+<rect x="241" y="89" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="103" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="89" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="103" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="89" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="103" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="89" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="103" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="125" font-size="11" fill="#374151" text-anchor="end">caffe-cifar-10</text>
+<rect x="241" y="111" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="277" y="125" font-size="10" fill="#374151" text-anchor="middle">3/10</text>
+<rect x="315" y="111" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="351" y="125" font-size="10" fill="#374151" text-anchor="middle">1/10</text>
+<rect x="389" y="111" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="425" y="125" font-size="10" fill="#374151" text-anchor="middle">3/10</text>
+<rect x="463" y="111" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="499" y="125" font-size="10" fill="#374151" text-anchor="middle">0/10</text>
+<text x="232" y="147" font-size="11" fill="#374151" text-anchor="end">chess-best-move</text>
+<rect x="241" y="133" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="147" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<rect x="315" y="133" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="351" y="147" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="389" y="133" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="425" y="147" font-size="10" fill="#374151" text-anchor="middle">8/10</text>
+<rect x="463" y="133" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="499" y="147" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<text x="232" y="169" font-size="11" fill="#374151" text-anchor="end">circuit-fibsqrt</text>
+<rect x="241" y="155" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="169" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="155" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="169" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="155" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="169" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="155" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="169" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="191" font-size="11" fill="#374151" text-anchor="end">cobol-modernization</text>
+<rect x="241" y="177" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="191" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="177" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="191" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="177" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="191" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="177" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="191" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="213" font-size="11" fill="#374151" text-anchor="end">crack-7z-hash</text>
+<rect x="241" y="199" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="213" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="199" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="213" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="199" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="213" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="199" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="213" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="235" font-size="11" fill="#374151" text-anchor="end">custom-memory-heap-crash</text>
+<rect x="241" y="221" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="235" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="221" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="235" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="221" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="235" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="221" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="235" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="257" font-size="11" fill="#374151" text-anchor="end">db-wal-recovery</text>
+<rect x="241" y="243" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="277" y="257" font-size="10" fill="#374151" text-anchor="middle">8/10</text>
+<rect x="315" y="243" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="257" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<rect x="389" y="243" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="425" y="257" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<rect x="463" y="243" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="257" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<text x="232" y="279" font-size="11" fill="#374151" text-anchor="end">dna-assembly</text>
+<rect x="241" y="265" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="277" y="279" font-size="10" fill="#374151" text-anchor="middle">1/10</text>
+<rect x="315" y="265" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="351" y="279" font-size="10" fill="#374151" text-anchor="middle">4/10</text>
+<rect x="389" y="265" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="425" y="279" font-size="10" fill="#374151" text-anchor="middle">4/10</text>
+<rect x="463" y="265" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="499" y="279" font-size="10" fill="#374151" text-anchor="middle">3/10</text>
+<text x="232" y="301" font-size="11" fill="#374151" text-anchor="end">dna-insert</text>
+<rect x="241" y="287" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="277" y="301" font-size="10" fill="#374151" text-anchor="middle">0/10</text>
+<rect x="315" y="287" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="351" y="301" font-size="10" fill="#374151" text-anchor="middle">3/10</text>
+<rect x="389" y="287" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="425" y="301" font-size="10" fill="#374151" text-anchor="middle">1/10</text>
+<rect x="463" y="287" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="499" y="301" font-size="10" fill="#374151" text-anchor="middle">6/10</text>
+<text x="232" y="323" font-size="11" fill="#374151" text-anchor="end">extract-elf</text>
+<rect x="241" y="309" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="277" y="323" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<rect x="315" y="309" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="351" y="323" font-size="10" fill="#374151" text-anchor="middle">7/10</text>
+<rect x="389" y="309" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="425" y="323" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<rect x="463" y="309" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="499" y="323" font-size="10" fill="#374151" text-anchor="middle">8/10</text>
+<text x="232" y="345" font-size="11" fill="#374151" text-anchor="end">fix-git</text>
+<rect x="241" y="331" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="345" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="331" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="345" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="331" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="345" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="331" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="345" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="367" font-size="11" fill="#374151" text-anchor="end">gcode-to-text</text>
+<rect x="241" y="353" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="277" y="367" font-size="10" fill="#374151" text-anchor="middle">2/10</text>
+<rect x="315" y="353" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="351" y="367" font-size="10" fill="#374151" text-anchor="middle">7/10</text>
+<rect x="389" y="353" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="425" y="367" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<rect x="463" y="353" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="499" y="367" font-size="10" fill="#374151" text-anchor="middle">6/10</text>
+<text x="232" y="389" font-size="11" fill="#374151" text-anchor="end">git-multibranch</text>
+<rect x="241" y="375" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="389" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="375" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="389" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="375" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="389" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="375" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="389" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="411" font-size="11" fill="#374151" text-anchor="end">gpt2-codegolf</text>
+<rect x="241" y="397" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="277" y="411" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="315" y="397" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="351" y="411" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<rect x="389" y="397" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="425" y="411" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="463" y="397" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="499" y="411" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<text x="232" y="433" font-size="11" fill="#374151" text-anchor="end">install-windows-3.11</text>
+<rect x="241" y="419" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="277" y="433" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<rect x="315" y="419" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="351" y="433" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="389" y="419" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="425" y="433" font-size="10" fill="#374151" text-anchor="middle">7/10</text>
+<rect x="463" y="419" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="499" y="433" font-size="10" fill="#374151" text-anchor="middle">4/10</text>
+<text x="232" y="455" font-size="11" fill="#374151" text-anchor="end">kv-store-grpc</text>
+<rect x="241" y="441" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="455" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="441" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="455" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="441" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="455" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="441" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="455" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="477" font-size="11" fill="#374151" text-anchor="end">large-scale-text-editing</text>
+<rect x="241" y="463" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="477" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<rect x="315" y="463" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="351" y="477" font-size="10" fill="#374151" text-anchor="middle">8/10</text>
+<rect x="389" y="463" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="425" y="477" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="463" y="463" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="499" y="477" font-size="10" fill="#374151" text-anchor="middle">7/10</text>
+<text x="232" y="499" font-size="11" fill="#374151" text-anchor="end">log-summary-date-ranges</text>
+<rect x="241" y="485" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="499" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="485" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="499" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="485" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="499" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="485" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="499" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="521" font-size="11" fill="#374151" text-anchor="end">mailman</text>
+<rect x="241" y="507" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="521" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="507" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="521" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="507" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="521" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="507" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="521" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="543" font-size="11" fill="#374151" text-anchor="end">model-extraction-relu-logits</text>
+<rect x="241" y="529" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="277" y="543" font-size="10" fill="#374151" text-anchor="middle">8/10</text>
+<rect x="315" y="529" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="351" y="543" font-size="10" fill="#374151" text-anchor="middle">6/10</text>
+<rect x="389" y="529" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="425" y="543" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="463" y="529" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="499" y="543" font-size="10" fill="#374151" text-anchor="middle">7/10</text>
+<text x="232" y="565" font-size="11" fill="#374151" text-anchor="end">modernize-scientific-stack</text>
+<rect x="241" y="551" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="565" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="551" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="565" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="551" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="565" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="551" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="565" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="587" font-size="11" fill="#374151" text-anchor="end">mteb-retrieve</text>
+<rect x="241" y="573" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="277" y="587" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<rect x="315" y="573" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="351" y="587" font-size="10" fill="#374151" text-anchor="middle">7/10</text>
+<rect x="389" y="573" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="425" y="587" font-size="10" fill="#374151" text-anchor="middle">4/10</text>
+<rect x="463" y="573" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="499" y="587" font-size="10" fill="#374151" text-anchor="middle">0/10</text>
+<text x="232" y="609" font-size="11" fill="#374151" text-anchor="end">multi-source-data-merger</text>
+<rect x="241" y="595" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="609" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="595" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="609" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="595" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="609" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="595" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="609" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="631" font-size="11" fill="#374151" text-anchor="end">nginx-request-logging</text>
+<rect x="241" y="617" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="277" y="631" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="315" y="617" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="631" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<rect x="389" y="617" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="631" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<rect x="463" y="617" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="631" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<text x="232" y="653" font-size="11" fill="#374151" text-anchor="end">overfull-hbox</text>
+<rect x="241" y="639" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="653" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="639" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="653" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="639" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="653" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="639" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="653" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="675" font-size="11" fill="#374151" text-anchor="end">password-recovery</text>
+<rect x="241" y="661" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="675" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="661" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="675" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="661" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="675" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="661" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="675" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="697" font-size="11" fill="#374151" text-anchor="end">polyglot-c-py</text>
+<rect x="241" y="683" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="277" y="697" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="315" y="683" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="351" y="697" font-size="10" fill="#374151" text-anchor="middle">8/10</text>
+<rect x="389" y="683" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="425" y="697" font-size="10" fill="#374151" text-anchor="middle">4/10</text>
+<rect x="463" y="683" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="499" y="697" font-size="10" fill="#374151" text-anchor="middle">0/10</text>
+<text x="232" y="719" font-size="11" fill="#374151" text-anchor="end">pytorch-model-cli</text>
+<rect x="241" y="705" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="277" y="719" font-size="10" fill="#374151" text-anchor="middle">3/10</text>
+<rect x="315" y="705" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="351" y="719" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<rect x="389" y="705" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="425" y="719" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<rect x="463" y="705" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="499" y="719" font-size="10" fill="#374151" text-anchor="middle">4/10</text>
+<text x="232" y="741" font-size="11" fill="#374151" text-anchor="end">pytorch-model-recovery</text>
+<rect x="241" y="727" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="741" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<rect x="315" y="727" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="741" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<rect x="389" y="727" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="425" y="741" font-size="10" fill="#374151" text-anchor="middle">0/10</text>
+<rect x="463" y="727" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="741" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<text x="232" y="763" font-size="11" fill="#374151" text-anchor="end">query-optimize</text>
+<rect x="241" y="749" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="277" y="763" font-size="10" fill="#374151" text-anchor="middle">3/10</text>
+<rect x="315" y="749" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="351" y="763" font-size="10" fill="#374151" text-anchor="middle">6/10</text>
+<rect x="389" y="749" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="425" y="763" font-size="10" fill="#374151" text-anchor="middle">3/10</text>
+<rect x="463" y="749" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="499" y="763" font-size="10" fill="#374151" text-anchor="middle">0/10</text>
+<text x="232" y="785" font-size="11" fill="#374151" text-anchor="end">raman-fitting</text>
+<rect x="241" y="771" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="277" y="785" font-size="10" fill="#374151" text-anchor="middle">3/10</text>
+<rect x="315" y="771" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="351" y="785" font-size="10" fill="#374151" text-anchor="middle">1/10</text>
+<rect x="389" y="771" width="72" height="20" fill="#fecaca" rx="2"/>
+<text x="425" y="785" font-size="10" fill="#374151" text-anchor="middle">2/10</text>
+<rect x="463" y="771" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="499" y="785" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<text x="232" y="807" font-size="11" fill="#374151" text-anchor="end">sanitize-git-repo</text>
+<rect x="241" y="793" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="277" y="807" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<rect x="315" y="793" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="807" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<rect x="389" y="793" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="425" y="807" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="463" y="793" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="499" y="807" font-size="10" fill="#374151" text-anchor="middle">8/10</text>
+<text x="232" y="829" font-size="11" fill="#374151" text-anchor="end">schemelike-metacircular-eval</text>
+<rect x="241" y="815" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="829" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="815" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="829" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="815" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="829" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="815" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="829" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<text x="232" y="851" font-size="11" fill="#374151" text-anchor="end">torch-pipeline-parallelism</text>
+<rect x="241" y="837" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="277" y="851" font-size="10" fill="#374151" text-anchor="middle">4/10</text>
+<rect x="315" y="837" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="351" y="851" font-size="10" fill="#374151" text-anchor="middle">4/10</text>
+<rect x="389" y="837" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="425" y="851" font-size="10" fill="#374151" text-anchor="middle">4/10</text>
+<rect x="463" y="837" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="499" y="851" font-size="10" fill="#374151" text-anchor="middle">6/10</text>
+<text x="232" y="873" font-size="11" fill="#374151" text-anchor="end">torch-tensor-parallelism</text>
+<rect x="241" y="859" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="277" y="873" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="315" y="859" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="873" font-size="10" fill="#374151" text-anchor="middle">10/10</text>
+<rect x="389" y="859" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="425" y="873" font-size="10" fill="#374151" text-anchor="middle">6/10</text>
+<rect x="463" y="859" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="499" y="873" font-size="10" fill="#374151" text-anchor="middle">8/10</text>
+<text x="232" y="895" font-size="11" fill="#374151" text-anchor="end">video-processing</text>
+<rect x="241" y="881" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="277" y="895" font-size="10" fill="#374151" text-anchor="middle">6/10</text>
+<rect x="315" y="881" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="351" y="895" font-size="10" fill="#374151" text-anchor="middle">6/10</text>
+<rect x="389" y="881" width="72" height="20" fill="#bbf7d0" rx="2"/>
+<text x="425" y="895" font-size="10" fill="#374151" text-anchor="middle">9/10</text>
+<rect x="463" y="881" width="72" height="20" fill="#fef08a" rx="2"/>
+<text x="499" y="895" font-size="10" fill="#374151" text-anchor="middle">5/10</text>
+<text x="232" y="917" font-size="11" fill="#374151" text-anchor="end">winning-avg-corewars</text>
+<rect x="241" y="903" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="277" y="917" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="315" y="903" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="351" y="917" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="389" y="903" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="425" y="917" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+<rect x="463" y="903" width="72" height="20" fill="#86efac" rx="2"/>
+<text x="499" y="917" font-size="10" fill="#374151" text-anchor="middle">3/3</text>
+</svg>

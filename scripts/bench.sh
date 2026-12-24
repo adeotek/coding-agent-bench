@@ -288,7 +288,7 @@ cmd_run() { # profile [extra harbor args...]
     --knob "OPENCODE_VERSION=${OPENCODE_VERSION:-}" \
     --knob "PI_VERSION=${PI_VERSION:-}" --knob "HERMES_VERSION=${HERMES_VERSION:-}" \
     --knob "HERMES_BASE_URL=${HERMES_BASE_URL:-}" \
-    --knob "ZEN_MODEL=${ZEN_MODEL:-}" \
+    --knob "ZEN_MODEL=${ZEN_MODEL:-}" --knob "ZEN_EFFORT=${ZEN_EFFORT:-}" \
     --knob "N_ATTEMPTS=${N_ATTEMPTS:-}" --knob "N_CONCURRENT=${N_CONCURRENT:-}" \
     --knob "AGENTS=${AGENTS:-all}" --knob "TASK_NAMES=${TASK_NAMES:-}" \
     --knob "SHARD=${SHARD:-}" --knob "TASK_FILE=${TASK_FILE:-}" \

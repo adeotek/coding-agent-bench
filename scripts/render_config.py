@@ -6,7 +6,7 @@ Profiles
 smoke   the hello-world task, all agents (pipeline + auth check)
 subset  terminal-bench@2.0, first N_TASKS tasks (legacy comparison)
 core    the frozen core-v1 list — docs/tb2-core-v1.txt (12 cells × 3 attempts)
-full    the frozen full-v1 list — docs/tb2-full-v1.txt (27 cells × 3 attempts)
+full    the frozen full-v2 list — docs/tb2-full-v2.txt (41 rendered cells × 3 attempts)
 all     terminal-bench@2.0, all 89 tasks (screening / audits)
 authored  the frozen authored-v1 Go/.NET suite — tasks/authored, docs/authored-v1.txt
           (6 cells × 3 attempts, local-only: never terminal-bench numbers)
@@ -26,6 +26,11 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+
+# The shared reasoning-effort vocabulary of the parity contract (moca's
+# modelEffort list; Pi's --thinking takes the same seven). Hermes has no
+# `off` — its adapter translates it — and OpenCode passes the value through.
+ZEN_EFFORTS = ("off", "minimal", "low", "medium", "high", "xhigh", "max")
 
 
 def env(name: str, default: str | None = None) -> str | None:
@@ -49,9 +54,22 @@ def agents(profile: str) -> list[dict]:
     if profile == "audit":
         return [{"name": "oracle"}, {"name": "nop"}]
     zen = env("ZEN_MODEL", "opencode-go/deepseek-v4.1-flash")
+    # Parity contract (docs/prereg-full-v2.md): all four arms share the model,
+    # reasoning effort and the 250 step/turn cap where their adapter exposes
+    # one; no optional packages/plugins/MCP/codemode are provisioned.
+    zen_effort = env("ZEN_EFFORT", "low").strip().lower()
+    if zen_effort not in ZEN_EFFORTS:
+        # Fail at render time, not inside 492 trials: an unlisted value would
+        # pass the moca kwargs (plain str) and blow up at session start.
+        sys.exit(
+            f"render_config: ZEN_EFFORT={zen_effort!r} must be one of {', '.join(ZEN_EFFORTS)}"
+        )
+    max_steps = env_int("MOCA_MAX_STEPS", 250)
+    pi_default_tools = ["read", "bash", "edit", "write", "grep", "find", "ls"]
     moca_kwargs: dict = {
-        "version": env("MOCA_VERSION", "v0.9.2"),
-        "max_steps": env_int("MOCA_MAX_STEPS", 250),
+        "version": env("MOCA_VERSION", "v0.9.5"),
+        "max_steps": max_steps,
+        "effort": zen_effort,
         # Rendered, not inherited: v0.7.2 changed moca's default
         # permission mode to `auto`, so the protocol's yolo stance
         # has to be visible in the recorded job config.
@@ -78,15 +96,36 @@ def agents(profile: str) -> list[dict]:
                 # install + the run command and inherits everything else.
                 "import_path": "agents.opencode_v2:OpenCodeV2",
                 "model_name": zen,
-                "kwargs": {"version": env("OPENCODE_VERSION", "2.5.1")},
+                "kwargs": {
+                    "version": env("OPENCODE_VERSION", "2.5.1"),
+                    # OpenCode's build agent: pin the same effort and step cap
+                    # via its config overlay (Harbor deep-merges it into
+                    # opencode.json). `steps` is OpenCode's agentic-iteration cap.
+                    "opencode_config": {
+                        "agent": {
+                            "build": {
+                                "reasoningEffort": zen_effort,
+                                "steps": max_steps,
+                            }
+                        }
+                    },
+                },
             },
         ),
         (
             "pi",
             {
-                "name": "pi",
+                # Subclass of Harbor's Pi adapter: adds defaultTools (Pi ships
+                # grep/find/ls built-in but off by default) plus the parity
+                # reasoning effort and turn cap. No packages/extensions.
+                "import_path": "agents.pi:Pi",
                 "model_name": zen,
-                "kwargs": {"version": env("PI_VERSION", "1.10.0")},
+                "kwargs": {
+                    "version": env("PI_VERSION", "1.10.0"),
+                    "reasoning_effort": zen_effort,
+                    "max_turns": max_steps,
+                    "default_tools": pi_default_tools,
+                },
             },
         ),
         (
@@ -110,7 +149,11 @@ def agents(profile: str) -> list[dict]:
                 "base_url": env("HERMES_BASE_URL", "https://opencode.ai/zen/go/v1"),
                 "model_api_key_name": "OPENCODE_API_KEY",
                 "model_api_format": "openai_chat_completions",
-                "kwargs": {"version": env("HERMES_VERSION", "v1.0.7")},
+                "kwargs": {
+                    "version": env("HERMES_VERSION", "v1.0.7"),
+                    "reasoning_effort": zen_effort,
+                    "max_turns": max_steps,
+                },
             },
         ),
     ]
@@ -154,9 +197,10 @@ def shard_slice(names: list[str], shard: tuple[int, int]) -> list[str]:
 # repeating; a smoke is a wiring check. Both stay at one.
 DEFAULT_ATTEMPTS = {"smoke": 1, "audit": 1, "subset": 3, "core": 3, "full": 3, "all": 3, "authored": 3}
 
-# The two frozen instruments (docs/prereg-core-v1.md, docs/prereg-full-v1.md).
-# A change to either list means a new version file, never a hand edit.
-PROFILE_TASK_LISTS = {"core": "docs/tb2-core-v1.txt", "full": "docs/tb2-full-v1.txt"}
+# The two frozen instruments (docs/prereg-core-v1.md, docs/prereg-full-v2.md;
+# full-v1 stays the frozen stock baseline). A change to either list means a
+# new version file, never a hand edit.
+PROFILE_TASK_LISTS = {"core": "docs/tb2-core-v1.txt", "full": "docs/tb2-full-v2.txt"}
 
 # The authored-v1 Go/.NET suite (docs/prereg-authored-v1.md): a local tasks
 # dataset, run as its own `authored` jobs — never merged into a TB2 job (D12),

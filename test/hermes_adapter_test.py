@@ -59,6 +59,37 @@ def main() -> int:
         "message-only records are ignored",
         h.session_totals(json.dumps({"role": "assistant", "usage": {"prompt_tokens": 1}}) + "\n") is None,
     )
+
+    # parity: agent.reasoning_effort is added to Harbor's generated config
+    import yaml
+    from harbor.agents.installed.hermes import Hermes as UpstreamHermes
+
+    base = h.with_reasoning_effort(
+        UpstreamHermes._build_config_yaml("deepseek-v4.1-flash", 250), None
+    )
+    parsed_base = yaml.safe_load(base)
+    check("hermes config keeps agent.max_turns", parsed_base["agent"]["max_turns"] == 250, str(parsed_base))
+    check("hermes config omits reasoning_effort by default",
+          "reasoning_effort" not in parsed_base["agent"], str(parsed_base))
+    pinned = yaml.safe_load(h.with_reasoning_effort(base, "low"))
+    check("hermes config pins agent.reasoning_effort",
+          pinned["agent"]["reasoning_effort"] == "low" and pinned["agent"]["max_turns"] == 250,
+          str(pinned))
+    off = yaml.safe_load(h.with_reasoning_effort(base, "off"))
+    check("shared 'off' maps to Hermes's 'none' (disabled), not a silent default",
+          off["agent"]["reasoning_effort"] == "none", str(off))
+    check("effort value is normalized", 
+          yaml.safe_load(h.with_reasoning_effort(base, " Low "))["agent"]["reasoning_effort"] == "low")
+    options = h.HermesOptions(reasoning_effort="low", max_turns=250)
+    check("HermesOptions accepts the parity kwargs",
+          options.reasoning_effort == "low" and options.max_turns == 250, str(options))
+    # the subclass override (as run() calls it) adds the effort to YAML
+    inst = h.Hermes.__new__(h.Hermes)
+    inst.options = options
+    pinned_inst = yaml.safe_load(inst._build_config_yaml("deepseek-v4.1-flash", 250))
+    check("Hermes._build_config_yaml override pins effort",
+          pinned_inst["agent"]["reasoning_effort"] == "low"
+          and pinned_inst["agent"]["max_turns"] == 250, str(pinned_inst))
     # a real cost is carried
     totals = h.session_totals(json.dumps({**record, "actual_cost_usd": 0.25}) + "\n")
     check("actual cost is used when present", totals is not None and totals["cost"] == 0.25, str(totals))

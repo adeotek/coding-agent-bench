@@ -22,7 +22,7 @@ spec.loader.exec_module(rc)
 
 FAILS: list[str] = []
 KNOBS = ("MOCA_CODEMODE", "MOCA_VERSION", "MOCA_MODE", "MOCA_MAX_STEPS", "AGENTS",
-         "ZEN_MODEL", "TASK_NAMES", "TASK_FILE", "LOCAL_TASKS", "SHARD", "N_ATTEMPTS",
+         "ZEN_MODEL", "ZEN_EFFORT", "TASK_NAMES", "TASK_FILE", "LOCAL_TASKS", "SHARD", "N_ATTEMPTS",
          "HERMES_VERSION", "HERMES_BASE_URL")
 
 
@@ -52,6 +52,10 @@ def moca_kwargs(cfg: dict) -> dict:
     return next(a for a in cfg["agents"] if a.get("import_path") == "agents.moca:Moca")["kwargs"]
 
 
+def by_import(cfg: dict, path: str) -> dict:
+    return next(a for a in cfg["agents"] if a.get("import_path") == path)
+
+
 def hermes(cfg: dict) -> dict:
     return next(
         a for a in cfg["agents"]
@@ -64,12 +68,49 @@ def main() -> int:
     kw = moca_kwargs(cfg)
     check("default codemode is off", kw.get("codemode") == "off", str(kw))
     check("default kwargs carry only the supported knobs",
-          set(kw) == {"version", "max_steps", "mode", "codemode"}, str(kw))
-    check("default pin is v0.9.2", kw.get("version") == "v0.9.2", str(kw))
+          set(kw) == {"version", "max_steps", "mode", "codemode", "effort"}, str(kw))
+    check("default pin is v0.9.5", kw.get("version") == "v0.9.5", str(kw))
     check("mode is rendered", kw.get("mode") == "yolo", str(kw))
+    check("parity effort is rendered", kw.get("effort") == "low", str(kw))
+
+    oc = by_import(cfg, "agents.opencode_v2:OpenCodeV2")
+    check("opencode parity config pins effort + step cap",
+          (oc.get("kwargs") or {}).get("opencode_config")
+          == {"agent": {"build": {"reasoningEffort": "low", "steps": 250}}}, str(oc))
+    pi = by_import(cfg, "agents.pi:Pi")
+    check("pi uses the custom parity adapter",
+          pi.get("import_path") == "agents.pi:Pi" and pi.get("model_name") == "opencode-go/deepseek-v4.1-flash", str(pi))
+    check("pi parity kwargs pin tools, effort and turn cap",
+          (pi.get("kwargs") or {}).get("default_tools") == ["read", "bash", "edit", "write", "grep", "find", "ls"]
+          and (pi.get("kwargs") or {}).get("reasoning_effort") == "low"
+          and (pi.get("kwargs") or {}).get("max_turns") == 250, str(pi))
+    check("hermes parity kwargs pin effort and turn cap",
+          (hermes(cfg).get("kwargs") or {}).get("reasoning_effort") == "low"
+          and (hermes(cfg).get("kwargs") or {}).get("max_turns") == 250, str(hermes(cfg)))
+
+    cfg, _ = build_with(TASK_NAMES="fix-git", ZEN_EFFORT="medium", MOCA_MAX_STEPS="100")
+    check("effort/step knobs propagate to every arm",
+          moca_kwargs(cfg).get("effort") == "medium"
+          and (by_import(cfg, "agents.opencode_v2:OpenCodeV2").get("kwargs") or {}).get("opencode_config")
+          == {"agent": {"build": {"reasoningEffort": "medium", "steps": 100}}}
+          and (by_import(cfg, "agents.pi:Pi").get("kwargs") or {}).get("reasoning_effort") == "medium"
+          and (by_import(cfg, "agents.pi:Pi").get("kwargs") or {}).get("max_turns") == 100
+          and (by_import(cfg, "agents.hermes:Hermes").get("kwargs") or {}).get("reasoning_effort") == "medium"
+          and (by_import(cfg, "agents.hermes:Hermes").get("kwargs") or {}).get("max_turns") == 100, str(cfg["agents"]))
 
     cfg, _ = build_with(TASK_NAMES="fix-git", MOCA_CODEMODE="on")
     check("MOCA_CODEMODE=on is rendered", moca_kwargs(cfg).get("codemode") == "on", str(moca_kwargs(cfg)))
+
+    cfg, _ = build_with(TASK_NAMES="fix-git", ZEN_EFFORT="MEDIUM")
+    check("ZEN_EFFORT is normalized to lowercase",
+          moca_kwargs(cfg).get("effort") == "medium"
+          and (by_import(cfg, "agents.pi:Pi").get("kwargs") or {}).get("reasoning_effort") == "medium", str(cfg["agents"]))
+    try:
+        build_with(TASK_NAMES="fix-git", ZEN_EFFORT="hgih")
+    except SystemExit as exc:
+        check("unknown ZEN_EFFORT fails at render", "ZEN_EFFORT" in str(exc), str(exc))
+    else:
+        check("unknown ZEN_EFFORT fails at render", False, "no SystemExit raised")
 
     cfg, _ = build_with(TASK_NAMES="fix-git")
     names = [a.get("name") or a.get("import_path") for a in cfg["agents"]]
@@ -88,6 +129,9 @@ def main() -> int:
     check("hermes format is openai_chat_completions",
           h.get("model_api_format") == "openai_chat_completions", str(h))
     check("hermes default pin is v1.0.7", (h.get("kwargs") or {}).get("version") == "v1.0.7", str(h))
+    check("pi default_tools covers the seven built-ins",
+          set((by_import(cfg, "agents.pi:Pi").get("kwargs") or {}).get("default_tools") or [])
+          == {"read", "bash", "edit", "write", "grep", "find", "ls"})
 
     cfg, _ = build_with(TASK_NAMES="fix-git", HERMES_VERSION="v1.0.6",
                         HERMES_BASE_URL="https://zen.example.test/v1", AGENTS="hermes")

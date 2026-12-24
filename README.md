@@ -22,7 +22,7 @@ scripts/render_config.py renders the effective Harbor JobConfig JSON per profile
 scripts/bench_report.py re-derives the report tables from results/jobs (runs|summary|matrix|steps|compare|json)
 scripts/compare_arms.py paired multi-arm comparison from results/jobs: tables + SVG charts (make arms)
 scripts/regress.py      core-v1 + authored-v1 release gate against docs/moca-baseline.json
-scripts/topup_cells.py  adaptive top-up selector for a full/authored base job (second leg to k=10)
+scripts/topup_cells.py  adaptive top-up selector for a full/authored base job or pooled shards (second leg to k=10)
 scripts/screen_cells.py candidate cells from a screen job (band/spread; watch/task-side excluded)
 scripts/build_site.py   builds the static site in site/ from results/jobs (make site; run after every run)
 scripts/probe-auth.sh   live 1-token credential probes (local binaries, scratch state)
@@ -35,9 +35,13 @@ docs/tb2-watch.txt           the 11 cells that are not healthy (derived; make ru
 docs/tb2-subset-24.txt       the comparison set: the fixed 12 + 12 cells moca cannot pass cheaply
 docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 round (subset-24 + 4 never-run cells)
 docs/tb2-core-v1.txt         core-v1 frozen instrument: 12 cells (5 anchors + 7 signal), frozen 2026-12-19
-docs/tb2-full-v1.txt         full-v1 frozen instrument: content-identical to tb2-comparison-27
+docs/tb2-full-v1.txt         full-v1 frozen instrument: content-identical to tb2-comparison-27 (stock baseline)
+docs/tb2-full-v2.txt         full-v2 frozen instrument: full-v1 + 14 screened candidate cells (41 rendered → 39 scoreable)
+docs/topup-full-v2.txt        full-v2 adaptive top-up cells selected from the base round (22 cells; executed 2026-12-22/24)
+docs/screen-2026-12-20.md    generated 51-cell screen report (moca + opencode, k=3) behind full-v2
 docs/prereg-core-v1.md       pre-registration of core-v1 and the release-regression thresholds
 docs/prereg-full-v1.md       pre-registration of full-v1 (arms, top-up rule, delta = 5 pts)
+docs/prereg-full-v2.md       pre-registration of full-v2 (task list + parity arm configuration, frozen 2026-12-21)
 docs/authored-v1.txt         authored-v1 Go/.NET suite: 6 cells (3 Go, 3 .NET 11), frozen 2026-12-19
 docs/prereg-authored-v1.md   pre-registration of authored-v1 (cells, k=3, top-up, composite arrangement)
 docs/authored-tasks.json     provenance + audit records for the authored cells (failure class only)
@@ -47,6 +51,7 @@ docs/tb2-meta.json           task category + difficulty per cell (from each task
 docs/task-side.json          cells with a demonstrated verifier defect — excluded from every score
 docs/task-repairs.json       evidence for the repaired cells under tasks/repairs
 docs/bench-2026-12-17-codemode-comparison.md  the five-arm round write-up (2026-12-17)
+docs/bench-2026-12-22-full-v2.md  full-v2 parity round write-up: base leg + adaptive top-up, final pooled outcome (2026-12-21/24)
 archive/                superseded docs, scripts and the pre-round notes (see archive/README.md)
 Makefile                thin wrappers around bench.sh (make help)
 results/                job results + rendered configs (gitignored; results/archive/ holds the slimmed old rounds)
@@ -120,26 +125,26 @@ This pulls a small task image, installs each agent CLI inside the container, run
 
 ### 2. Two instruments — core and full (plus all)
 
-Two frozen Terminal-Bench lists drive the sized instruments (`docs/prereg-core-v1.md`, `docs/prereg-full-v1.md`), plus the local authored suite:
+Two frozen Terminal-Bench lists drive the sized instruments (`docs/prereg-core-v1.md`, `docs/prereg-full-v2.md`), plus the local authored suite:
 
 | profile | list | cells | what it is for |
 |---|---|---|---|
 | `core` | `docs/tb2-core-v1.txt` | 12 (5 anchors + 7 signal) | moca release gate + version timeline (`AGENTS=moca`, ~1.4 h, ~$0.45) |
-| `full` | `docs/tb2-full-v1.txt` | 27 rendered → 25 scoreable | four-arm comparison milestone (all arms) |
+| `full` | `docs/tb2-full-v2.txt` | 41 rendered → 39 scoreable | four-arm comparison milestone (all arms) |
 | `all` | Terminal-Bench 2.0 | 89 | screening / audits (expensive: hours, GBs of images) |
 | `authored` | `docs/authored-v1.txt` | 6 (3 Go, 3 .NET 11) | local-only Go/.NET suite, run for core and full |
 | `subset` | Terminal-Bench 2.0 | `N_TASKS` (20) | legacy fixed-size subset |
 | `audit` | `TASK_FILE` | — | Harbor oracle/nop pair (zero tokens) |
 
 - **core** is the cheap, frozen release instrument: run it with `AGENTS=moca` on every moca release to gate against `docs/moca-baseline.json` (see Release gate below) and fill the History page. It cannot resolve swings below ~20 pts at k=3; "no regression detected at core-v1 resolution" is its honest flat answer.
-- **full** is the milestone comparison arm set: all four agents, top-up rule from `docs/prereg-full-v1.md`; `full-v2` will swap the list when the 51-cell screen (`docs/tb2-screen-candidates.txt`) yields ≥ 8 candidate cells. `all` is the 89-cell registry for screening and audits.
+- **full** is the milestone comparison arm set: all four agents, top-up rule from `docs/prereg-full-v2.md`. `full-v2` was frozen 2026-12-21 from the 51-cell screen (`docs/screen-2026-12-20.md`, 14 candidates ≥ 8 gate): full-v1 plus the 14 screened cells. `full-v1` stays the frozen stock-config baseline. `full-v2` runs the **parity contract** (same model, `ZEN_EFFORT=low`, permissive execution, a 250 step/turn cap wherever the adapter exposes one, all built-in code tools exposed, no optional packages/MCP/skills provisioned; native skills/web/MCP/prompt differences are declared residuals in `docs/prereg-full-v2.md` and `docs/plans/2026-12-21-agent-parity.md`). The contract is applied by `render_config.py` to every newly rendered arm config; stock results already in `results/jobs/` were rendered before it and stay labeled stock. `all` is the 89-cell registry for screening and audits.
 - **authored** runs the Go/.NET suite (below) as its own local dataset job, never mixed into a `terminal-bench` job — once per core, once per full.
 - Runs take **hours**, not minutes at `N_CONCURRENT=2`; API cost is real. All comparison profiles default to **`N_ATTEMPTS=3`** because one attempt is one draw from a cell's own rate — set `N_ATTEMPTS=1` only for a wiring check, and expect `bench_report.py matrix` to refuse the job.
 - Prefer a **fixed task list** for comparability across runs: `TASK_FILE=docs/tb2-core-v1.txt make dry-run ARGS=core` (TASK_FILE overrides any profile's list, and is how top-ups and screens are run).
 
 ```bash
 make core           # core-v1 instrument (12 cells × 3 attempts; moca release gate)
-make full           # full-v1 comparison instrument (27 cells × 3 attempts)
+make full           # full-v2 comparison instrument (41 rendered cells × 3 attempts)
 make authored       # authored-v1 Go/.NET cells (local-only; 6 × 3 attempts)
 make release        # core then authored — the two release-gate inputs (D12)
 make all            # all 89 Terminal-Bench 2.0 tasks (expensive)
@@ -171,7 +176,7 @@ Every cell passes the local oracle/nop audit (`oracle = 1.0`, `nop = 0.0`) befor
 
 ### Overall score
 
-An arm's **overall** score (D11) is the mean of the per-cell pass rates over the **union** of its scoreable Terminal-Bench cells and its authored-v1 cells, at **equal weight per cell** (`tb2:<task>` / `authored:<task>`). The authored share is 6/(N+6) by construction — 33.3 % in core (12+6), 18.2 % in full-v1 (27+6), ≈13.6 % in a 38-cell full-v2 — fixed by the frozen lists, never re-weighted after seeing outcomes. Both components (`TB2 x %` and `authored y %`) are always shown next to the overall; the TB2-only figure stays the one comparable to published Terminal-Bench numbers, and the overall is a descriptive bench score — not a Terminal-Bench claim. The pairwise correctness verdict + CI + McNemar are computed on the same weighted union. An arm with no authored job for its version shows `authored run missing`, never a TB2-only number as the overall.
+An arm's **overall** score (D11) is the mean of the per-cell pass rates over the **union** of its scoreable Terminal-Bench cells and its authored-v1 cells, at **equal weight per cell** (`tb2:<task>` / `authored:<task>`). The authored share is 6/(N+6) by construction — 33.3 % in core (12+6), 18.2 % in full-v1 (27+6), 13.3 % in the 39-cell full-v2 (39+6) — fixed by the frozen lists, never re-weighted after seeing outcomes. Both components (`TB2 x %` and `authored y %`) are always shown next to the overall; the TB2-only figure stays the one comparable to published Terminal-Bench numbers, and the overall is a descriptive bench score — not a Terminal-Bench claim. The pairwise correctness verdict + CI + McNemar are computed on the same weighted union. An arm with no authored job for its version shows `authored run missing`, never a TB2-only number as the overall.
 
 ### Verdicts
 
@@ -229,8 +234,9 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 | Variable | Default | Purpose |
 |---|---|---|
 | `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca, OpenCode, Pi and Hermes |
-| `MOCA_VERSION` | `v0.9.2` | pinned moca release package |
-| `MOCA_MAX_STEPS` | `250` | moca `context.maxSteps` (moca's own default is 40; limits are reported) |
+| `ZEN_EFFORT` | `low` | reasoning effort pinned for all four arms in the parity contract (moca `modelEffort`, OpenCode `build.reasoningEffort`, Pi `--thinking`, Hermes `agent.reasoning_effort`); one of `off,minimal,low,medium,high,xhigh,max` — validated at render; moca pins below v0.7.11 predate the key and drop it, Hermes spells `off` as `none` |
+| `MOCA_VERSION` | `v0.9.5` | pinned moca release package (the accepted baseline) |
+| `MOCA_MAX_STEPS` | `250` | shared step/turn cap of the parity contract: moca `context.maxSteps` (moca's own default is 40), OpenCode `build.steps`, Pi `max_turns`, Hermes `agent.max_turns` (cap semantics differ; declared residual) |
 | `MOCA_MODE` | `yolo` | moca permission mode, rendered into the job config (v0.7.2 made `auto` moca's default) |
 | `MOCA_CODEMODE` | `off` | moca's experimental codemode surface (`on`/`off`, v0.9.0+): `on` replaces the eight-tool prompt with one `codemode` tool; rendered into the job config and, when `on`, written as `codemode.mode` into the generated `config.jsonc` |
 | `JOB_LABEL` | — | optional slug inserted into the job name (`cab-<profile>-<label>-<stamp>-<pid>`) so single-agent arms are distinguishable in the store |
@@ -258,7 +264,7 @@ Anything the wrapper doesn't expose can be passed straight through to Harbor:
 - **Harbor**: pinned by `HARBOR_VERSION`. `make setup` installs exactly that version with `--python $HARBOR_PYTHON`, and `scripts/bench.sh run|dry-run` **hard-fail** when the installed version differs — `HARBOR_ALLOW_VERSION_MISMATCH=1` is the deliberate one-off override.
 - **moca**: pinned by `MOCA_VERSION` (release tarball, sha256-verified against the release's `checksums.txt`).
 - **Dataset**: `TB_VERSION=2.0` (use `TASK_NAMES` for exact task sets; Harbor caches task copies). The comparison set is checked in as `docs/tb2-comparison-27.txt` — `TASK_FILE=docs/tb2-comparison-27.txt` (it lives in the repo so it can't be lost to a scratch-dir sweep).
-- **Agents**: all four are pinned — moca `MOCA_VERSION` (release tarball, sha256-verified), OpenCode `OPENCODE_VERSION` (npm `@opencode/cli`), Pi `PI_VERSION` (npm `@earendil-works/pi-coding-agent`) and Hermes `HERMES_VERSION` (`NousResearch/hermes-agent` tag). `MOCA_MAX_STEPS` and `MOCA_MODE` record moca's step budget and permission stance. All agents accept `--ak version=…`; values must be valid for that tool's source.
+- **Agents**: all four are pinned — moca `MOCA_VERSION` (release tarball, sha256-verified), OpenCode `OPENCODE_VERSION` (npm `@opencode/cli`), Pi `PI_VERSION` (npm `@earendil-works/pi-coding-agent`, driven by the `agents/pi.py` subclass that writes `defaultTools` for the parity contract), and Hermes `HERMES_VERSION` (`NousResearch/hermes-agent` tag, driven by `agents/hermes.py`, which also injects `agent.reasoning_effort`). `ZEN_EFFORT`, `MOCA_MAX_STEPS`, `MOCA_MODE` and `MOCA_CODEMODE` record the shared effort/cap, moca's step budget and the permission/codemode stances. All agents accept `--ak version=…`; values must be valid for that tool's source.
 - The rendered effective config is saved to `results/effective-<profile>.json` (refreshed for inspection) and copied into each job directory, so every run records exactly what ran. A `run` renders to a per-run `results/effective-<profile>-<timestamp>-<pid>.json` and hands *that* path to Harbor, so two concurrent runs cannot pick up each other's config between render and exec (the canonical name is only a convenience copy).
 
 ## Extending
@@ -432,7 +438,7 @@ make audit                                            # oracle/nop: is every tas
 make sharded PROFILE=subset SHARDS=4                  # same set, N sequential jobs, images pruned between
 SHARD=2/5 TASK_FILE=docs/tb2-all.txt make dry-run ARGS=full   # what one shard would run
 make regress ARGS="<core-job> <authored-job>"         # release gate vs docs/moca-baseline.json
-python3 scripts/topup_cells.py <full-job>             # adaptive top-up list for a full/authored round
+python3 scripts/topup_cells.py <full-job> ...          # adaptive top-up list (pass all pooled base shards; --shards N for the sharded commands)
 python3 scripts/screen_cells.py --label=moca=<job> --label=opencode=<job>  # screen candidates
 python3 scripts/bench_report.py audit $(cat results/audit/jobs/*.job | sort -u)  # the findings (audit jobs resolve from results/archive/jobs)
 
@@ -498,7 +504,7 @@ matrix, paired verdicts, flip rate) and **excludes cells listed in
 
 ## Status & history
 
-Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.2 · OpenCode 2.5.1 · Pi 1.10.0 · Hermes Agent v1.0.7 · dataset `terminal-bench@2.0`, 27-cell comparison set.
+Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.5 · OpenCode 2.5.1 · Pi 1.10.0 · Hermes Agent v1.0.7 · dataset `terminal-bench@2.0`, full-v2 comparison set (41 rendered → 39 scoreable cells).
 
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).
