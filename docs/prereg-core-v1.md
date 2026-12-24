@@ -50,4 +50,31 @@ the accepted release; it is never implicit.
 
 ## Outcome
 
-_(to be appended after the first accepted `core-v1` run)_
+**Accepted baseline: moca v0.9.5** (set 2026-12-20, `docs/moca-baseline.json`; core TB2 88.9 %, authored 100.0 %, overall 92.6 %).
+
+**Candidates v0.9.6 and v0.9.7 — gated 2026-12-24** on pins commit `9a5c799`
+(branch `chore/pin-latest-agents`), Harbor 0.25.0, Python 3.14.11, model
+`opencode-go/deepseek-v4.1-flash`, `AGENTS=moca`, k=3; each candidate is one `core`
+(36 trials) + one `authored` (18 trials) job, all four jobs rc=0, 108 trials total
+(driver 21:10:11–23:13:03 EET, 2 h 03 m). **Both candidates FAIL; baseline unchanged.**
+
+- **v0.9.6** — core `cab-core-v0.9.6-20261224-211012-666900`: 36/36 trials, 28
+  solved, 7 zero, 1 no-verdict (`torch-tensor-parallelism` `VerifierTimeoutError`
+  after 900 s; excluded from the denominator), $0.4087; authored
+  `cab-authored-v0.9.6-20261224-220709-780916`: 18/18 solved, $0.0333.
+  TB2 **80.6 %** (Δ −8.3 pts, CI [−25.0, +5.6], McNemar p = 0.500); authored
+  **100.0 %**; overall **87.0 %** (Δ −5.6 pts, CI [−16.7, +3.7], p = 0.500).
+  Findings: **FAIL** `dna-assembly` 2/3 → 0/3; **FAIL** `pytorch-model-cli`
+  2/3 → 0/3; **WARN** tokens/solved 1.20× baseline; **WARN** overall Δ not
+  significant → **gate FAIL (2 FAIL / 2 WARN)**.
+- **v0.9.7** — core `cab-core-v0.9.7-20261224-221718-870768`: 36/36 trials, 31
+  solved, 5 zero, 0 no-verdict, 0 exceptions, $0.4312; authored
+  `cab-authored-v0.9.7-20261224-230300-984155`: 18/18 solved, $0.0360.
+  TB2 **86.1 %** (Δ −2.8 pts, CI [−16.7, +11.1], McNemar p = 1.000); authored
+  **100.0 %**; overall **90.7 %** (Δ −1.9 pts, CI [−11.1, +7.4], p = 1.000).
+  Findings: **FAIL** `extract-elf` 3/3 → 1/3; **WARN** `overfull-hbox` 3/3 → 2/3;
+  **WARN** TB2 Δ not significant; **WARN** tokens/solved 1.15× baseline; **WARN**
+  overall Δ not significant → **gate FAIL (1 FAIL / 4 WARN)**.
+
+Reported spend: $0.4420 (v0.9.6) + $0.4672 (v0.9.7) = $0.9092. Both rows are on
+`site/history.html`; `docs/moca-baseline.json` was not modified.
