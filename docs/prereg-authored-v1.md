@@ -72,4 +72,30 @@ solution's private choices, the verifier's own network access, or a leftover smo
 
 ## Outcome
 
-_(to be appended after the first authored-v1 run)_
+**All-arm base round complete 2026-12-24 20:14 EET** (start 18:44 EET, 1 h 30 m wall;
+driver rc=0; job `cab-authored-20261224-184408-94245`, Harbor 0.25.0, repo `4423d86`,
+local dataset `tasks/authored`, list sha256 `4322b637…9a91`). Four arms × six cells ×
+k=3: **72/72 trials**, **72 solved**, 0 failed, 0 no-verdict, **no exceptions**.
+Reported cost $0.1052 (moca $0.0394, OpenCode $0.0386, Pi $0.0272; Hermes reports
+none); 3,262,601 input / 80,552 output tokens.
+
+| arm | version | authored score | 95 % CI | trials |
+|---|---|---:|---|---:|
+| moca | v0.9.5 | 100.0 % | 100.0–100.0 % | 18/18 |
+| OpenCode | 2.5.1 | 100.0 % | 100.0–100.0 % | 18/18 |
+| Pi | 1.10.0 | 100.0 % | 100.0–100.0 % | 18/18 |
+| Hermes | v1.0.7 | 100.0 % | 100.0–100.0 % | 18/18 |
+
+Every cell passed 3/3 for every arm. `scripts/topup_cells.py` selected **0/6 cells**
+(no mixed rate, no arms on opposite sides of 0.5, no no-verdict trial), so the
+pre-registered adaptive top-up was not triggered and no second leg was run.
+
+**Outcome:** authored-v1 is **saturated at 100 % across all four arms** at k=3 — the
+six cells cover their intended Go/.NET failure classes but do not separate these
+agents. The D11 overall score now carries an authored component for all four arms:
+moca **79.3 %** (TB2 76.2 %, authored 100.0 %), OpenCode **82.6 %** (TB2 79.9 %,
+authored 100.0 %), Pi **77.4 %** (TB2 73.9 %, authored 100.0 %), Hermes **77.6 %**
+(TB2 74.2 %, authored 100.0 %); pairwise correctness verdicts remain undetermined
+(smallest McNemar p = 0.250). The older moca-only authored-v0.9.5 release-gate job
+`cab-authored-v0.9.5-20261220-025249-1739476` remains in the store and contributes
+its own 18/18 passes to the site's pooled moca authored column (36/36).
