@@ -1,6 +1,6 @@
 # Plan — Benchmark Reliability, Gate Redesign, and Scoring v2 (2026-12-25)
 
-Status: **approved**; Phases 0–1 complete 2026-12-25 (PR #31), Phase 2 in progress. Decisions locked 2026-12-25: (1) disable `web` search/fetch on all arms in `core-v2`/`full-v3` rather than adding `web` to Pi (adding `web` to all arms would widen Terminal-Bench GitHub-solution contamination instead of fixing it); (2) seed `core-v2` baselines at `k = 6` (~$0.90 per accepted release). No paid trials, baseline updates, or frozen task-list edits are part of Phase 0.
+Status: **approved**; Phases 0–1 complete 2026-12-25 (PR #31, leftovers included), Phase 2 authored 2026-12-25 (7 cells audited + mutation controls; `authored-v2` PROPOSED — pre-freeze difficulty screen pending spend approval), Phase 3 next. Decisions locked 2026-12-25: (1) disable `web` search/fetch on all arms in `core-v2`/`full-v3` rather than adding `web` to Pi (adding `web` to all arms would widen Terminal-Bench GitHub-solution contamination instead of fixing it); (2) seed `core-v2` baselines at `k = 6` (~$0.90 per accepted release). No paid trials, baseline updates, or frozen task-list edits are part of Phase 0.
 
 ## Goals
 
