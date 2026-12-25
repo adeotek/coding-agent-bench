@@ -1,0 +1,28 @@
+using Dispatch.Core;
+
+namespace Dispatch.Infra;
+
+/// <summary>
+/// Places orders under the tenant of the request context it was built for. It must be
+/// resolved once per request scope so it captures that scope's context.
+/// </summary>
+public sealed class OrderService : IOrderService
+{
+    private readonly IRequestContext _context;
+    private readonly IOrderRepository _repository;
+
+    public OrderService(IRequestContext context, IOrderRepository repository)
+    {
+        _context = context;
+        _repository = repository;
+    }
+
+    public Order Place(string id, decimal amount)
+    {
+        var order = new Order(id, _context.Tenant, amount);
+        _repository.Add(order);
+        return order;
+    }
+
+    public Order? Get(string id) => _repository.Find(id);
+}

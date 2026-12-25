@@ -27,6 +27,8 @@ A reproducible benchmark that runs four coding agents — **moca**, **OpenCode**
   pre-registration (`archive/docs/prereg-2026-10-30-truncation.md`) is the template for how a release gets measured
   here: metrics fixed before the run, reward explicitly declared undecidable at n=10.
 
+**Phase 2 (2026-12-25, uncommitted):** seven `authored-v2` cells authored in `tasks/authored/` — `go-shutdown-leak`, `go-race-cache`, `go-error-contract`, `go-ledger-invariants` (Go), `dotnet-di-captive-dependency`, `dotnet-cancellation-propagation`, `dotnet-msbuild-incremental-target` (.NET 11). Each passed `./scripts/audit-local.sh` (oracle 1.0 / nop 0.0, jobs `cab-local-audit-<cell>`) and a mutated-solution negative control; provenance in `docs/authored-tasks.json` (`lists` + v2 entries). `docs/authored-v2.txt` + `docs/prereg-authored-v2.md` are PROPOSED (13 cells = 6 v1 anchors + 7 new); the list does NOT freeze until the paid pre-freeze difficulty screen (k=3, four arms, 13 cells, estimate <= $1.00) puts each new cell's best arm in 30–80 %, so `AUTHORED_TASK_LIST`/the `authored` profile still render `docs/authored-v1.txt`; screen via `TASK_FILE=docs/authored-v2.txt ./scripts/bench.sh run authored`.
+
 **Scoring/reliability Phase 1 (2026-12-25):** `docs/tb2-core-v2.txt` + `docs/prereg-core-v2.md` are FROZEN (14 cells = 6 anchors + 8 signals; replaces `extract-elf`, `mteb-retrieve` swapped for `torch-pipeline-parallelism`) and `core` now renders that list; `scripts/regress.py` is the two-stage gate (anchor/authored immediate FAIL; signal `drop ≥ 2` at k=3 → `CONFIRM_NEEDED` exit 3 + exact `+7` command; pooled `core1+core2` Stage-2 Fisher p < 0.05 and Δ ≥ 25 pts; paired per-task token confirmation; contamination FAIL; schema-2 k=6 baseline seed; model/effort/web_policy refusals). `WEB_POLICY=disabled` is the default render knob (OpenCode/Hermes native web tools off, Pi has none, moca v0.9.7 has no switch — residual). `docs/moca-baseline.json` stays schema-1 (core-v1, v0.9.5) — the core-v2 k=6 baseline seed is a separate paid step.
 
 The 12-task subset's **v0.7.10: 11/12** (2026-10-25, `…-014057-1313816`, and the hold-study repeat `…-100949-2263993`: 22/24 combined, identical cell pattern) is still the last subset round — it has not been re-run on v0.7.11 or v0.7.12. Every one of those rounds also moved the model or the step budget at least once, so they are baselines, not release credits. From v0.7.10 moca discovers each provider's model list at session start and validates the configured `model` against it (fail-open on discovery errors, but an unlisted id fails the session) — `make doctor` probes the same `/models` catalog for `ZEN_MODEL` and warns when the id is not listed; the hard stop is moca's own `Registry.Verify` at session start, not the preflight.
@@ -100,7 +102,8 @@ make -n <target>             # show what a target would run, without running it
 - **`tasks/`** — the cells this bench owns: `repairs/` (upstream cells whose verifier was broken, fixed),
   `parked/` (a repair that could not be finished honestly), `authored/` (five older generic tasks plus the
   frozen six-cell `authored-v1` Go/.NET suite — `docs/authored-v1.txt`, `docs/prereg-authored-v1.md`,
-  `docs/authored-tasks.json`). Run them with `LOCAL_TASKS=<dir>`; `render_config.py` turns that into a
+  `docs/authored-tasks.json` — and the seven `authored-v2` cells proposed 2026-12-25,
+  `docs/authored-v2.txt` / `docs/prereg-authored-v2.md`). Run them with `LOCAL_TASKS=<dir>`; `render_config.py` turns that into a
   `dataset.path` instead of a registry name, keeps `task_names` filtering, accepts a single task dir as a
   one-task shorthand, and exempts the cells from the watch-list filter. **Local-only rule (amended by
   D8/D11, 2026-12-19):** `repairs/` and the older generic authored cells stay local-only audit material —
@@ -220,7 +223,8 @@ make -n <target>             # show what a target would run, without running it
   for `torch-pipeline-parallelism`), `docs/tb2-full-v1.txt`
   (byte-identical to the 27-cell comparison set; stock baseline), `docs/tb2-full-v2.txt` (full-v1 + 14
   screened candidates, 41 rendered → 39 scoreable), `docs/authored-v1.txt` (6 Go/.NET cells, validated
-  against local task dirs), `docs/prereg-core-v1.md` / `docs/prereg-core-v2.md` / `docs/prereg-full-v1.md` / `docs/prereg-full-v2.md` / `docs/prereg-authored-v1.md`
+  against local task dirs), `docs/authored-v2.txt` (PROPOSED 2026-12-25: the 6 v1 anchors + 7 new harder
+  Go/.NET cells, validated against local task dirs; freezes only after the paid difficulty screen), `docs/prereg-core-v1.md` / `docs/prereg-core-v2.md` / `docs/prereg-full-v1.md` / `docs/prereg-full-v2.md` / `docs/prereg-authored-v1.md`
   (frozen before first paid trials; the composite arrangement, top-up rule, δ=5 pts and gate thresholds
   live there; full-v2's parity arm configuration was frozen 2026-12-21 and the plan is
   `docs/plans/2026-12-21-agent-parity.md`), `docs/screen-2026-12-20.md` (the generated screen report),

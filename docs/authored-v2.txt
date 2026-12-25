@@ -1,0 +1,27 @@
+# docs/authored-v2.txt — authored-v2, PROPOSED 2026-12-25 (not frozen).
+# Change = new version file, never a hand edit. docs/authored-v1.txt stays frozen
+# for the authored-v1 round / core-v2 gates.
+#
+# authored-v2 = the 6 authored-v1 cells kept as anchors + 7 new harder cells
+# authored 2026-12-25. All 7 new cells passed ./scripts/audit-local.sh
+# (oracle 1.0 / nop 0.0) and a mutated-solution negative control (see
+# docs/authored-tasks.json). Freeze only after the pre-freeze difficulty screen
+# (docs/prereg-authored-v2.md, paid, not yet run): every new cell needs a top-arm
+# pass rate in the 30-80 % band, zero contamination, no exception class > 10 %.
+#
+# anchors (frozen authored-v1 cells; also the authored regression anchors of core-v2)
+goos-suffix-trap anchor            # inner/perm auto_windows.go suffix drops the Linux classifier
+lockfile-single-writer anchor      # lock unlinked on release -> two holders on different inodes
+casefold-relative-path anchor      # Unicode case-fold length mismatch in a relative-path guard
+dotnet-pack-staticwebassets anchor # pack --no-build drops staticwebassets/ from the nupkg
+dotnet-culture-invariant-report anchor  # culture-dependent format/parse (sv-SE, ar-SA, de-DE)
+dotnet-stale-test-gate anchor      # dotnet test --no-build replays a stale green assembly
+#
+# new authored-v2 cells (failure classes only, no repo/package names)
+go-shutdown-leak medium            # worker pool ignores ctx on shutdown: goroutine leak, open results, Close not idempotent
+go-race-cache medium               # TTL cache reads maps without the lock + unsynchronised counters (race only under -race)
+go-error-contract medium           # errors.New strings at the store->service->CLI seam lose errors.Is/As identity and exit codes
+go-ledger-invariants hard          # 19-file five-package ledger violates 6 SPEC invariants across money/ledger/report/api
+dotnet-di-captive-dependency medium  # scoped request context captured by a singleton service; captive dependency
+dotnet-cancellation-propagation medium  # CancellationToken dropped at every stage + OperationCanceledException swallowed
+dotnet-msbuild-incremental-target medium  # generation target conditioned on file absence -> stale generated code on incremental builds
