@@ -100,6 +100,41 @@ def fmt_money(x: float | None) -> str:
     return "—" if x is None else f"${x:.4f}"
 
 
+def fmt_money_or_est(reported: float | None, estimated: float | None, *, complete: bool = True) -> str:
+    if complete and reported is not None and reported > 0:
+        return f"${reported:.4f}"
+    if estimated is not None:
+        return f'~${estimated:.4f} <span class="muted">est.</span>'
+    return "—" if reported is None else f"${reported:.4f}"
+
+
+def fmt_tok_detail(s: dict) -> str:
+    base = fmt_tok(s.get("tokens_per_solved"))
+    if s.get("input_tokens") and s.get("solved") and s.get("cache_hit_rate") is not None:
+        fresh_ps = (s.get("fresh_input_tokens") or 0) / s["solved"]
+        return f'{base}<br><span class="muted">{fmt_tok(fresh_ps)} fresh · {s["cache_hit_rate"] * 100:.0f}% cache</span>'
+    return base
+
+
+def contamination_notice(arms: list[dict]) -> str:
+    flagged = [a for a in arms if (a["stats"].get("contaminated_trials") or 0) > 0]
+    if not flagged:
+        return ""
+    parts = []
+    for a in flagged:
+        s = a["stats"]
+        cs = pct(s.get("clean_score")) if s.get("clean_score") is not None else "—"
+        parts.append(
+            f'<strong>{esc(a["label"])}</strong>: {s["contaminated_trials"]} trial(s) fetched remote benchmark '
+            f'solution/test URLs (clean-only score {cs})'
+        )
+    return (
+        '<div class="note"><strong>Integrity audit (remote benchmark-solution lookups):</strong> '
+        + "; ".join(parts)
+        + ". Audited by <code>scripts/audit_contamination.py</code>; scores above remain raw for historical comparability.</div>"
+    )
+
+
 def delta_txt(delta: float) -> str:
     return f"{delta * 100:+.1f} pts"
 
@@ -716,8 +751,8 @@ def arm_table(arms: list[dict], baseline: dict | None) -> str:
                 components_txt(a),
                 delta,
                 fmt_min(s["median_agent_seconds"]),
-                fmt_tok(s["tokens_per_solved"]),
-                fmt_money(s["cost_per_solved"]),
+                fmt_tok_detail(s),
+                fmt_money_or_est(s["cost_per_solved"], s.get("est_cost_per_solved"), complete=s.get("cost_reported_complete", True)),
                 esc(exc),
             ]
         )
@@ -948,7 +983,7 @@ def score_section(arms: list[dict]) -> str:
                 f'{row["speed_pts"]:.1f} / {SCORE_POINTS["speed"]:.0f} <span class="muted">({fmt_min(s["median_agent_seconds"])})</span>',
                 f'{row["tokens_pts"]:.1f} / {SCORE_POINTS["tokens"]:.0f} <span class="muted">({fmt_tok(s["tokens_per_solved"])} / solved)</span>',
                 f'<strong>{row["total"]:.1f}</strong>',
-                fmt_money(s["cost_per_solved"]),
+                fmt_money_or_est(s["cost_per_solved"], s.get("est_cost_per_solved"), complete=s.get("cost_reported_complete", True)),
             ]
         )
     out.append(
@@ -1090,6 +1125,9 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
 
     body.append("<h2>Arms</h2>")
     body.append(arm_table(arms, baseline))
+    c_note = contamination_notice(arms)
+    if c_note:
+        body.append(c_note)
     body.append(missing_notice(missing, hint="AGENTS=hermes TASK_FILE=docs/tb2-comparison-27.txt ./scripts/bench.sh run subset"))
 
     body.append("<h2>Scoring</h2>")
@@ -1207,8 +1245,8 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
                 components_txt(a),
                 delta,
                 fmt_min(s["median_agent_seconds"]),
-                fmt_tok(s["tokens_per_solved"]),
-                fmt_money(s["cost_per_solved"]),
+                fmt_tok_detail(s),
+                fmt_money_or_est(s["cost_per_solved"], s.get("est_cost_per_solved"), complete=s.get("cost_reported_complete", True)),
                 esc(exc),
             ]
         )
@@ -1220,6 +1258,9 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
             rows, num_cols={2, 3, 4, 7, 8, 9},
         )
     )
+    c_note = contamination_notice(pools)
+    if c_note:
+        body.append(c_note)
     cells_n = max((a["stats"]["cells"] for a in pools), default=0)
     body.append("<h2>Scoring</h2>")
     body.append(score_section(pools))
@@ -1567,6 +1608,11 @@ def render_run_page(job: dict, task_side: dict[str, str]) -> str:
     n_attempts = (job["config"] or {}).get("n_attempts") or (manifest.get("config") or {}).get("n_attempts")
     if n_attempts:
         chips.append(f'<span class="chip">{n_attempts} attempts</span>')
+    total_contam = sum(a["stats"].get("contaminated_trials") or 0 for a in arms)
+    if total_contam:
+        chips.append(f'<span class="chip warn">contaminated ×{total_contam}</span>')
+    else:
+        chips.append('<span class="chip good">integrity clean</span>')
     body.append(f'<div class="sub">{" ".join(chips)}</div>')
     body.append('<p class="muted"><a href="../runs.html">← all runs</a> · <a href="../index.html">summary</a> · <a href="../overall.html">overall</a></p>')
 
@@ -1586,8 +1632,8 @@ def render_run_page(job: dict, task_side: dict[str, str]) -> str:
                 str(s["no_verdict"]),
                 fmt_min(s["median_agent_seconds"]),
                 f'{fmt_tok(s["input_tokens"])} / {fmt_tok(s["output_tokens"])}',
-                fmt_money(s["cost_usd"]),
-                fmt_money(s["cost_per_solved"]),
+                fmt_money_or_est(s["cost_usd"] if s["cost_usd"] > 0 else None, s.get("est_cost_usd"), complete=s.get("cost_reported_complete", True)),
+                fmt_money_or_est(s["cost_per_solved"], s.get("est_cost_per_solved"), complete=s.get("cost_reported_complete", True)),
                 esc(exc),
             ]
         )
@@ -1681,6 +1727,9 @@ def render_run_page(job: dict, task_side: dict[str, str]) -> str:
                 chips.append('<span class="chip warn">excluded (task-side)</span>')
             if c["no_verdict"]:
                 chips.append(f'<span class="chip warn">no verdict ×{c["no_verdict"]}</span>')
+            c_contam = sum(1 for r in c["rows"] if r.get("contaminated"))
+            if c_contam:
+                chips.append(f'<span class="chip warn">contaminated ×{c_contam}</span>')
             if not chips and scored and c["rate"] == 1.0:
                 chips.append('<span class="chip pass">pass</span>')
             if not chips and scored and c["rate"] == 0.0:
@@ -1710,12 +1759,17 @@ def render_run_page(job: dict, task_side: dict[str, str]) -> str:
     body.append("<h2>Run record</h2>")
     ds = manifest.get("dataset") or {}
     ds_label = " ".join(str(x) for x in (ds.get("name"), ds.get("version")) if x) or None
+    repo_meta = manifest.get("repo") or {}
+    repo_txt = f'{repo_meta.get("short")} (dirty={repo_meta.get("dirty")}'
+    if "dirty_bench" in repo_meta:
+        repo_txt += f', dirty_bench={repo_meta.get("dirty_bench")}'
+    repo_txt += ")"
     meta_rows = []
     for key, value in (
         ("harbor", (manifest.get("harbor") or {}).get("version")),
         ("dataset", ds_label),
         ("task list sha256", ds.get("task_list_sha256")),
-        ("repo commit", f'{(manifest.get("repo") or {}).get("short")} (dirty={(manifest.get("repo") or {}).get("dirty")})'),
+        ("repo commit", repo_txt),
         ("started", manifest.get("started_at")),
         ("finished", manifest.get("finished_at")),
         ("shard", manifest.get("shard") or "—"),

@@ -214,9 +214,12 @@ python3 scripts/regress.py <core-job> <authored-job> --baseline docs/moca-baseli
 
 ```bash
 make site           # rebuild the static comparison site in site/ from results/jobs (no spend)
+make contamination  # audit results/jobs/ agent transcripts for remote benchmark-solution lookups (no spend)
 make view           # Harbor's web viewer over results/jobs (localhost only)
 make net-view       # same viewer bound to 0.0.0.0 (network access — mind your firewall; the viewer is unauthenticated)
 ```
+
+`scripts/audit_contamination.py` (`make contamination`) scans each trial's `agent/` logs for remote benchmark-solution/test URLs (`solution/solve.sh`, `tests/test_outputs.py`, and Terminal-Bench repository URLs; standalone canary strings in `/app` starter files are ignored). `docs/model-pricing.json` provides standardized token pricing so `compare_arms.py` and `build_site.py` display estimated `$/solved` (`~$… est.`) for harnesses that report `$0.00`, alongside fresh-input and cache-hit percentages.
 
 `make site` (also run automatically at the end of every `bench.sh run`) writes the site:
 

@@ -41,6 +41,7 @@ plus its tool calls — so the numbers are comparable; a step is not a tool call
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import statistics
@@ -55,6 +56,66 @@ REPO = Path(__file__).resolve().parents[1]
 DEFAULT_JOBS = REPO / "results" / "jobs"
 ARCHIVE_JOBS = REPO / "results" / "archive" / "jobs"
 HOST_LIMITS = REPO / "archive" / "docs" / "host-limits.json"
+MODEL_PRICING = REPO / "docs" / "model-pricing.json"
+
+
+def _load_contamination():
+    path = REPO / "scripts" / "audit_contamination.py"
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("audit_contamination", path)
+    if not spec or not spec.loader:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_CONTAMINATION = _load_contamination()
+_PRICING_CACHE: dict[str, dict] | None = None
+
+
+def load_pricing(path: Path | None = None) -> dict[str, dict]:
+    """Load versioned model token prices from docs/model-pricing.json."""
+    global _PRICING_CACHE
+    if path is None and _PRICING_CACHE is not None:
+        return _PRICING_CACHE
+    target = path or MODEL_PRICING
+    if not target.is_file():
+        return {}
+    try:
+        models = json.loads(target.read_text()).get("models") or {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(models, dict):
+        return {}
+    if path is None:
+        _PRICING_CACHE = models
+    return models
+
+
+def estimate_cost_usd(
+    model: str | None,
+    input_tokens: int,
+    cache_tokens: int,
+    output_tokens: int,
+    pricing: dict[str, dict] | None = None,
+) -> float | None:
+    """Standardized USD estimate from (fresh_in, cache_read, output) using docs/model-pricing.json."""
+    if not model:
+        return None
+    table = load_pricing() if pricing is None else pricing
+    entry = table.get(model)
+    if not isinstance(entry, dict):
+        return None
+    fresh = max((input_tokens or 0) - (cache_tokens or 0), 0)
+    cached = max(cache_tokens or 0, 0)
+    out = max(output_tokens or 0, 0)
+    return (
+        fresh * float(entry.get("fresh_input_per_m", 0.0))
+        + cached * float(entry.get("cache_read_per_m", 0.0))
+        + out * float(entry.get("output_per_m", 0.0))
+    ) / 1e6
 
 
 def parse_ts(value: str | None) -> datetime | None:
@@ -72,6 +133,7 @@ def seconds(start: str | None, end: str | None) -> float | None:
 
 
 def trial_rows(job_dir: Path) -> list[dict]:
+    pricing = load_pricing()
     rows = []
     for trial_dir in sorted(job_dir.iterdir()):
         result = trial_dir / "result.json"
@@ -85,19 +147,28 @@ def trial_rows(job_dir: Path) -> list[dict]:
         agent_result = data.get("agent_result") or {}
         rewards = (data.get("verifier_result") or {}).get("rewards") or {}
         execution = data.get("agent_execution") or {}
+        model = (info.get("model_info") or {}).get("name")
+        in_tok = agent_result.get("n_input_tokens") or 0
+        cache_tok = agent_result.get("n_cache_tokens") or 0
+        out_tok = agent_result.get("n_output_tokens") or 0
+        hits = _CONTAMINATION.scan_trial(trial_dir) if _CONTAMINATION is not None else []
         rows.append(
             {
                 "task": data.get("task_name"),
                 "trial": data.get("trial_name"),
                 "agent": info.get("name") or "?",
                 "version": info.get("version"),
-                "model": (info.get("model_info") or {}).get("name"),
+                "model": model,
                 "reward": rewards.get("reward") if isinstance(rewards, dict) else None,
                 "exception": (data.get("exception_info") or {}).get("exception_type"),
-                "input_tokens": agent_result.get("n_input_tokens") or 0,
-                "cache_tokens": agent_result.get("n_cache_tokens") or 0,
-                "output_tokens": agent_result.get("n_output_tokens") or 0,
+                "input_tokens": in_tok,
+                "cache_tokens": cache_tok,
+                "fresh_input_tokens": max(in_tok - cache_tok, 0),
+                "output_tokens": out_tok,
                 "cost_usd": agent_result.get("cost_usd") or 0.0,
+                "est_cost_usd": estimate_cost_usd(model, in_tok, cache_tok, out_tok, pricing),
+                "contaminated": bool(hits),
+                "contamination_rules": sorted({h["rule"] for h in hits}),
                 "agent_seconds": seconds(execution.get("started_at"), execution.get("finished_at")),
                 "trial_seconds": seconds(data.get("started_at"), data.get("finished_at")),
             }

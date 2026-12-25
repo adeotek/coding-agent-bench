@@ -307,6 +307,20 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
     cache_tok = sum(r.get("cache_tokens") or 0 for r in rows)
     out_tok = sum(r.get("output_tokens") or 0 for r in rows)
     costs = [r.get("cost_usd") or 0.0 for r in rows]
+    tok_rows = [r for r in rows if (r.get("input_tokens") or 0) + (r.get("output_tokens") or 0) > 0]
+    cost_reported_complete = bool(tok_rows) and all((r.get("cost_usd") or 0.0) > 0 for r in tok_rows)
+    est_costs = [
+        r["est_cost_usd"]
+        if r.get("est_cost_usd") is not None
+        else br.estimate_cost_usd(
+            r.get("model"),
+            r.get("input_tokens") or 0,
+            r.get("cache_tokens") or 0,
+            r.get("output_tokens") or 0,
+        )
+        for r in rows
+    ]
+    est_cost_total = sum(est_costs) if (rows and all(c is not None for c in est_costs)) else None
     toks_per_trial = sorted(((r.get("input_tokens") or 0) + (r.get("output_tokens") or 0)) for r in rows)
 
     passed, tests = credit_totals(arm)
@@ -316,6 +330,19 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
     mixed_cells = sum(1 for t in scored_cells if cells[t]["rate"] is not None and 0 < cells[t]["rate"] < 1)
     consistent_cells = sum(1 for t in scored_cells if cells[t]["rate"] == 1)
     maybe_cells = sum(1 for t in scored_cells if cells[t]["rate"] is not None and cells[t]["rate"] > 0)
+    contaminated_trials = sum(1 for r in rows if r.get("contaminated"))
+    clean_rates: list[float] = []
+    clean_solved = 0
+    clean_attempts = 0
+    for t in scored_cells:
+        c_rows = [r for r in cells[t]["rows"] if not r.get("contaminated") and r.get("reward") is not None]
+        if not c_rows:
+            continue
+        k_clean = sum(1 for r in c_rows if br.verdict(r) == "P")
+        clean_solved += k_clean
+        clean_attempts += len(c_rows)
+        clean_rates.append(k_clean / len(c_rows))
+    clean_score = (sum(clean_rates) / len(clean_rates)) if clean_rates else None
     return {
         "label": arm["label"],
         "job": arm["job"],
@@ -340,12 +367,16 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
         "minutes_per_solved": (sum(secs) / 60.0 / solved_int) if solved_int else None,
         "input_tokens": in_tok,
         "cache_tokens": cache_tok,
+        "cache_hit_rate": (cache_tok / in_tok) if in_tok > 0 else None,
         "output_tokens": out_tok,
         "tokens_per_solved": ((in_tok + out_tok) / solved_int) if solved_int else None,
         "output_per_solved": (out_tok / solved_int) if solved_int else None,
         "median_tokens_per_trial": median(toks_per_trial),
         "cost_usd": sum(costs),
         "cost_per_solved": (sum(costs) / solved_int) if solved_int and sum(costs) > 0 else None,
+        "cost_reported_complete": cost_reported_complete,
+        "est_cost_usd": est_cost_total,
+        "est_cost_per_solved": (est_cost_total / solved_int) if (solved_int and est_cost_total is not None) else None,
         "trial_count": len(rows),
         # reliability + failure-burn view (arm_stats contract, D11/prereg-core-v1)
         "fresh_input_tokens": max(in_tok - cache_tok, 0),
@@ -354,6 +385,11 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
         "consistent_cells": consistent_cells,
         "maybe_cells": maybe_cells,
         "flake_ratio": (mixed_cells / len(scored_cells)) if scored_cells else 0.0,
+        # integrity audit (Phase 0)
+        "contaminated_trials": contaminated_trials,
+        "clean_solved": clean_solved,
+        "clean_attempts": clean_attempts,
+        "clean_score": clean_score,
     }
 
 
@@ -641,6 +677,14 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
     L.append("")
     L.append(f"Scoreable cells: {len(shared)} (task-side cells excluded). Partial credit (tests passed / run): " +
              ", ".join(f"**{s['label']}** {100 * s['credit']:.1f} %" if s["credit"] is not None else f"**{s['label']}** —" for s in stats) + ".")
+    if any(s.get("contaminated_trials") for s in stats):
+        notes = []
+        for s in stats:
+            c_n = s.get("contaminated_trials") or 0
+            if c_n:
+                cs = f"{s['clean_score'] * 100:.1f} %" if s.get("clean_score") is not None else "—"
+                notes.append(f"**{s['label']}** {c_n} flagged (clean score {cs})")
+        L.append(f"\n> **Integrity audit (remote benchmark-solution fetches):** {'; '.join(notes)}.")
     L.append("")
     L.append("![Per-cell matrix](charts/comparison-matrix.svg)\n")
     L.append("| cell | " + " | ".join(order) + " |")
@@ -685,12 +729,24 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
 
     L.append("## Tokens and cost\n")
     L.append("![Tokens per solved task](charts/comparison-tokens.svg)\n")
-    L.append("| arm | input tokens (incl. cache) | of which cache | output tokens | tokens per solved task | output per solved | cost | $ / solved |")
+    L.append("| arm | input tokens (incl. cache) | fresh in (cache %) | output tokens | tokens per solved task | output per solved | cost | $ / solved |")
     L.append("|---|---|---|---|---|---|---|---|")
     for s in stats:
+        cache_pct = f"{s['cache_hit_rate'] * 100:.1f} %" if s.get("cache_hit_rate") is not None else "—"
+        complete_cost = s.get("cost_reported_complete", True)
+        cost_txt = (
+            fmt_money(s["cost_usd"])
+            if complete_cost and (s.get("cost_usd") or 0) > 0
+            else (f"~{fmt_money(s['est_cost_usd'])} est." if s.get("est_cost_usd") is not None else fmt_money(s["cost_usd"]))
+        )
+        cps_txt = (
+            fmt_money(s["cost_per_solved"])
+            if complete_cost and s.get("cost_per_solved") is not None
+            else (f"~{fmt_money(s['est_cost_per_solved'])} est." if s.get("est_cost_per_solved") is not None else "—")
+        )
         L.append(
-            f"| **{s['label']}** | {fmt_tok(s['input_tokens'])} | {fmt_tok(s['cache_tokens'])} | {fmt_tok(s['output_tokens'])} "
-            f"| {fmt_tok(s['tokens_per_solved'])} | {fmt_tok(s['output_per_solved'])} | {fmt_money(s['cost_usd'])} | {fmt_money(s['cost_per_solved'])} |"
+            f"| **{s['label']}** | {fmt_tok(s['input_tokens'])} | {fmt_tok(s['fresh_input_tokens'])} ({cache_pct}) | {fmt_tok(s['output_tokens'])} "
+            f"| {fmt_tok(s['tokens_per_solved'])} | {fmt_tok(s['output_per_solved'])} | {cost_txt} | {cps_txt} |"
         )
     L.append("")
     L.append("| pair | tokens ratio (all tokens) | 95 % CI | output ratio | reading |")

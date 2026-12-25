@@ -1,7 +1,7 @@
 SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 
-.PHONY: help setup doctor test probe dry-run smoke subset core full all authored release regress sharded render audit report view net-view prune runlist audit-watch stability local-audit site
+.PHONY: help setup doctor test probe dry-run smoke subset core full all authored release regress sharded render audit report view net-view prune runlist audit-watch stability local-audit site contamination
 
 help: ## show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -32,6 +32,7 @@ test: ## harness unit tests: moca run line + session mirror, report parsers, sit
 	python3 test/bench_runlist_guard_test.py
 	python3 test/bench_shards_test.py
 	python3 test/bench_pin_guard_test.py
+	python3 test/audit_contamination_test.py
 	python3 test/build_site_test.py
 
 probe: ## live credential probes (one tiny request per agent)
@@ -97,6 +98,9 @@ report: ## tables from results/jobs: ARGS="runs|summary <job>|matrix <job>…|co
 
 site: ## rebuild the static comparison site in site/ from results/jobs (no spend)
 	python3 scripts/build_site.py
+
+contamination: ## audit results/jobs/ agent transcripts for benchmark-solution lookups (no spend)
+	python3 scripts/audit_contamination.py $(ARGS)
 
 view: ## browse job results in the web viewer (bound to 127.0.0.1)
 	./scripts/bench.sh view
