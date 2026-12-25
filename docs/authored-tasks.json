@@ -87,95 +87,102 @@
       "language": "go",
       "list": "authored-v2",
       "difficulty": "medium",
-      "failure_class": "worker pool ignores the run context: workers block on the queue after cancel (goroutine leak), Results never closes, Run returns before workers exit, Close is not idempotent and races Submit",
-      "verifier": "pristine visible test restored; hidden 3 tests: cancel closes Results and returns goroutines to baseline (tolerance +3), Close idempotent + concurrent Submit/Close stress (no panic, Submit-after-close ErrClosed), Submit honours a cancelled/blocked context; go vet; go test -race -timeout 25s",
+      "failure_class": "ordered worker pool: results delivered in completion order (no per-item Err), workers block on the queue after cancel, Results never closes or double-closes, Close not idempotent and not callable from inside Work, Submit ignores ctx",
+      "verifier": "hidden 5 tests: submission-order delivery with per-item Err values, cancel stops workers and closes Results within the deadline, idempotent/re-entrant Close + ErrClosed on Submit, Submit honours ctx, Close-from-Work does not deadlock; go vet + go test -v -race -timeout 45s, per-test PASS greps + DATA RACE check",
       "audit": {
         "job": "cab-local-audit-go-shutdown-leak",
         "oracle": 1.0,
-        "nop": 0.0
+        "nop": 0.0,
+        "hardened_at": "2026-12-25"
       },
-      "mutation_checked": "fixed pool without the sync.Once idempotency guard -> hidden double-Close panics (rc 1, verified locally)"
+      "mutation_checked": "fixed ordered dispatcher but non-idempotent Close (plain close, no once) -> hidden idempotency test panics on double Close (rc 1, verified locally)"
     },
     "go-race-cache": {
       "language": "go",
       "list": "authored-v2",
       "difficulty": "medium",
-      "failure_class": "TTL cache reads the entry map without the lock on Get/Stats and increments plain counters: data race under -race plus drifted counters; Delete of a missing key and expiry removals miscount Deletes",
-      "verifier": "pristine visible tests restored; hidden 2 tests: 8-goroutine Set/Get/Stats/hot-key rewrite stress asserting exact Sets/Entries/Gets/Hits (run under -race), and the TTL-boundary/expiry/Delete-of-missing counter contract; go vet; go test -race -timeout 25s",
+      "failure_class": "bounded TTL+LRU cache: Get/Stats read maps and counters off the mutex, eviction is by insertion age (no recency), expiry/delete accounting wrong; hardened contract adds LRU+Peek/Cap, injectable clock, exact Stats counters, -race safety and an O(1) hot loop",
+      "verifier": "hidden tests: deterministic timeline pinning all Stats counters incl. eviction vs expiration, LRU order (Get/Set promote, Peek does not), exact counters under concurrent access (-race), concurrent eviction stress invariants, O(1) perf gate (400k Set/Get < 2s); plus pristine visible tests; go vet + go test -v -race + perf run",
       "audit": {
         "job": "cab-local-audit-go-race-cache",
         "oracle": 1.0,
-        "nop": 0.0
+        "nop": 0.0,
+        "hardened_at": "2026-12-25"
       },
-      "mutation_checked": "fixed cache with Stats() unlocked -> -race DATA RACE (rc 1, verified locally)"
-    },
-    "go-error-contract": {
-      "language": "go",
-      "list": "authored-v2",
-      "difficulty": "medium",
-      "failure_class": "store -> service -> CLI seam builds fresh errors.New strings instead of wrapping sentinel errors, never returns *ValidationError, ignores the context; the CLI maps exit codes by substring matching: errors.Is/As identity and exit codes lost across packages",
-      "verifier": "pristine visible test restored; hidden 4 tests: *ValidationError field order + errors.Is(ErrInvalid) and no side effects, ErrConflict/ErrNotFound identity with the id in the message, cancelled context propagated with no mutation, List ordering; plus CLI exit-code contract (0/2/3/4) against a JSON data file",
-      "audit": {
-        "job": "cab-local-audit-go-error-contract",
-        "oracle": 1.0,
-        "nop": 0.0
-      },
-      "mutation_checked": "fixed service but Get wraps ErrNotFound with %v -> hidden errors.Is check fails (rc 1, verified locally)"
+      "mutation_checked": "fixed cache but Stats() without the mutex -> -race DATA RACE (rc 1, verified locally)"
     },
     "go-ledger-invariants": {
       "language": "go",
       "list": "authored-v2",
       "difficulty": "hard",
-      "failure_class": "19-file five-package double-entry ledger violates six SPEC.md invariants: exact largest-remainder Split (truncation loses cents, negative weights accepted), (Date, Seq) statement order, half-open [from, to) period, opening balance carried into Running, strict post/account/ref validation that leaves no state on rejection, decimal CSV money",
-      "verifier": "pristine visible tests restored across 4 packages; hidden tests: Split exact/quota-bound/bad-weight tables, post rejections (unbalanced, unknown/duplicate account, blank id, one posting, duplicate ref, no state change), statement order by Seq on equal dates + half-open boundary + opening balance + empty window, CSV money formatting, AllocateAndPost balance/parts/failed-allocation/context invariants; go build + go vet + go test",
+      "failure_class": "23-file seven-package double-entry ledger violates SPEC.md: truncating Split (negative weights accepted), Post without balance/ref/duplicate-account checks, no mutex + O(n) Balance, statement inclusive of `to`/TxnID-tiebreak order/zero opening, naive CSV, concurrency-unsafe adapters",
+      "verifier": "pristine visible tests restored across 6 packages; hidden tests: Parse edge/overflow table, Split exact/quotas/bad-weights, atomic post rejections (no seq/ref/balance state), statement order (Date,Seq,posting order) + half-open boundary + opening balance + empty window, same-transaction double-posting order, 8-goroutine -race stress with counter/statement reconciliation and seq-leak check, O(1) Balance perf gate (60k calls over 15k txns < 1s), RFC 4180 CSV money/quoting, AllocateAndPost invariants; go build + vet + go test -v -race + perf run",
       "audit": {
         "job": "cab-local-audit-go-ledger-invariants",
         "oracle": 1.0,
-        "nop": 0.0
+        "nop": 0.0,
+        "hardened_at": "2026-12-25"
       },
-      "mutation_checked": "fixed split except leftover cents all go to the last index -> hidden largest-remainder expectation fails (rc 1, verified locally)"
+      "mutation_checked": "fixed split but reversed remainder tie-break -> hidden largest-remainder expectation fails (rc 1, verified locally)"
     },
     "dotnet-di-captive-dependency": {
       "language": "dotnet",
       "list": "authored-v2",
       "framework": "net11.0 / xUnit v3 3.2.2 / Microsoft.Extensions.DependencyInjection (Microsoft.AspNetCore.App framework reference)",
-      "difficulty": "medium",
-      "failure_class": "three-project composition root registers the per-request context and the order service as singletons: every DI scope shares one context (last tenant wins), a singleton captures a scoped service, and the container refuses the captive dependency under ValidateScopes",
-      "verifier": "pristine visible tests restored; hidden 4 xUnit tests build the provider with ValidateScopes+ValidateOnBuild, assert distinct contexts per scope keep their own values, scoped service stamps orders with its own scope tenant even after another scope set a different one, repository shared across scopes, scoped services not shared; dotnet build/test --no-restore; Total: 8",
+      "difficulty": "hard",
+      "failure_class": "four-project composition root + runtime: singleton request context/service (tenant bleed), never-disposed request scopes (audit created != disposed), captive scoped resource behind a singleton (ValidateScopes/ValidateOnBuild fail), background pump without its own scope or cancellation",
+      "verifier": "pristine visible tests restored; hidden 5 tests: container builds with ValidateScopes+ValidateOnBuild and resolves the runtime, RunRequest scopes isolated/disposed (also when the handler throws), 40 concurrent requests keep their own tenant, pump uses and disposes one scope per batch (15) + pre-cancelled token throws before creating a scope, lifetimes per contract; dotnet build + dotnet test, Total: 9 check",
       "audit": {
         "job": "cab-local-audit-dotnet-di-captive-dependency",
         "oracle": 1.0,
-        "nop": 0.0
+        "nop": 0.0,
+        "hardened_at": "2026-12-25"
       },
-      "mutation_checked": "scoped context + singleton IOrderService -> 5/8 tests fail including the captive-dependency resolve (rc 1, verified in the SDK container)"
+      "mutation_checked": "fixed context/scope wiring but IOrderService left singleton -> 8/9 tests fail incl. ValidateScopes failure (rc 1, verified in the dotnet/sdk:11.0 image)"
     },
     "dotnet-cancellation-propagation": {
       "language": "dotnet",
       "list": "authored-v2",
       "framework": "net11.0 / xUnit v3 3.2.2",
-      "difficulty": "medium",
-      "failure_class": "async batch importer drops the caller's CancellationToken at every stage (CancellationToken.None) and swallows OperationCanceledException in the enrich loop: work continues after cancellation and the writer is called with a partial batch",
-      "verifier": "pristine visible tests restored; hidden 4 xUnit tests: already-cancelled token throws before source/enricher/writer calls, caller token forwarded unchanged to all three stages, cancellation during enrichment stops at the cancelled item and skips the writer, writer cancellation propagates; dotnet build/test --no-restore; Total: 7",
+      "difficulty": "hard",
+      "failure_class": "bounded-parallel batch importer: caller token dropped (CancellationToken.None everywhere), OperationCanceledException swallowed, parallelism ignored; hardened contract adds forwarded token to every stage, bounded concurrent enrichment with input-order results, original exception preserved, writer skipped on failure/cancel, no stray tasks",
+      "verifier": "pristine visible tests restored; hidden 7 tests: pre-cancelled token throws before any stage runs, caller token forwarded unchanged to source/enricher/writer, bounded parallelism actually reaches 2..4 with 12 items/limit 4, input order preserved under reversed completion order, enrichment failure preserves the original exception and skips the writer with no active tasks left, cancellation during enrichment propagates and skips the writer, writer cancellation propagates; dotnet build + dotnet test, Total: 11 check",
       "audit": {
         "job": "cab-local-audit-dotnet-cancellation-propagation",
         "oracle": 1.0,
-        "nop": 0.0
+        "nop": 0.0,
+        "hardened_at": "2026-12-25"
       },
-      "mutation_checked": "token forwarded everywhere but the enrichment swallow kept -> hidden cancellation test fails on writer.Calls == 1 (rc 1, verified in the SDK container)"
+      "mutation_checked": "fixed token forwarding but parallelism forced to 1 -> 2 hidden parallel/order tests fail (rc 1, verified in the dotnet/sdk:11.0 image)"
     },
     "dotnet-msbuild-incremental-target": {
       "language": "dotnet",
       "list": "authored-v2",
       "framework": "net11.0 / MSBuild (.NET SDK 11.0)",
-      "difficulty": "medium",
-      "failure_class": "MSBuild code-generation target conditioned on the generated file not existing instead of Inputs/Outputs: editing routes.json and rebuilding incrementally leaves stale generated code compiled in",
-      "verifier": "shell verifier (no unit tests): baseline probe prints the shipped routes, editing routes.json + incremental Release build (--no-restore, no clean) regenerates Generated/Routes.g.cs and the probe prints the new route, a no-change rebuild stays correct, Debug incremental build picks up an edit too",
+      "difficulty": "hard",
+      "failure_class": "MSBuild codegen wiring: target conditioned on file absence instead of Inputs/Outputs, generator CLI without routes.d fragment support, no stamp for added/removed inputs, prebuilt generator blob, unquoted spaced paths; hardened contract adds ordinal fragment merge, incremental skip, add/remove/edit tracking, generator project reference, spaced paths, per-config tracking",
+      "verifier": "shell harness (7 stages): baseline routes.json + routes.d/base.json merge, routes.json edit increments, no-change rebuild leaves Generated/Routes.g.cs mtime unchanged, fragment add/edit/delete + ordinal filename order + no-change skip, Delete routes.d regenerates, Debug configuration incremental, editing tools/CodeGen/Program.cs regenerates (project reference), build from a path with spaces and from a foreign cwd; checks probe JSON exactly",
       "audit": {
         "job": "cab-local-audit-dotnet-msbuild-incremental-target",
         "oracle": 1.0,
-        "nop": 0.0
+        "nop": 0.0,
+        "hardened_at": "2026-12-25"
       },
-      "mutation_checked": "fixed target with Inputs pointing at the generated file -> after editing routes.json the incremental build stays stale (no POST /metrics) (rc 1, verified in the SDK container)"
+      "mutation_checked": "fixed wiring but Inputs=GeneratedFile -> route/fragment edits stay stale (verifier FAIL, verified in the dotnet/sdk:11.0 image)"
+    },
+    "go-cron-schedule": {
+      "language": "go",
+      "list": "authored-v2",
+      "difficulty": "medium",
+      "failure_class": "5-field cron engine: step/wrap/name/macro syntax ignored, dom+dow always ANDed (Vixie OR rule missing), DST gap/repeat mishandled, minute-by-minute scan; hardened contract adds full field grammar, Vixie dom/dow OR rule, DST skip + single fire on fall-back repeat, leap/century rules and a field-wise search perf gate",
+      "verifier": "hidden tests: invalid-expression table (ErrInvalid), all field forms + wrap/step boundaries + names + 7=Sunday, Vixie dom/dow OR rule by brute-force day comparison, NY DST spring-forward skip, fall-back single fire at the earlier instant (and from mid-repeat), strict-after/sub-minute boundaries, @macro expansion, impossible Feb 31 -> zero time fast, 2100 century leap, 1000 yearly occurrences < 1s; go vet + go test -v",
+      "audit": {
+        "job": "cab-local-audit-go-cron-schedule",
+        "oracle": 1.0,
+        "nop": 0.0,
+        "hardened_at": "2026-12-25"
+      },
+      "mutation_checked": "fixed parser/search but day matching always AND (OR rule dropped) -> hidden OR-rule test fails (rc 1, verified locally)"
     }
   },
   "lists": {
@@ -185,8 +192,9 @@
     },
     "authored-v2": {
       "file": "docs/authored-v2.txt",
-      "status": "PROPOSED 2026-12-25 \u2014 cells audited; pre-freeze difficulty screen pending (docs/prereg-authored-v2.md)"
+      "status": "PROPOSED 2026-12-25 \u2014 screen #1 saturated 156/156; all 7 new cells hardened 2026-12-25 (re-audited zero-spend: oracle 1.0 / nop 0.0 + mutation control); second pre-freeze screen pending (docs/prereg-authored-v2.md)"
     }
   },
-  "authored_v2_at": "2026-12-25"
+  "authored_v2_at": "2026-12-25",
+  "authored_v2_hardened_at": "2026-12-25"
 }

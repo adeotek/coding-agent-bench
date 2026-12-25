@@ -36,6 +36,12 @@ public class BatchImporterTests
         }
     }
 
+    private sealed class ThrowingWriter : IBatchWriter
+    {
+        public Task WriteAsync(IReadOnlyList<EnrichedItem> items, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("disk full");
+    }
+
     [Fact]
     public async Task ImportsAllItemsInOrder()
     {
@@ -76,5 +82,15 @@ public class BatchImporterTests
         Assert.Equal(0, count);
         Assert.Equal(1, writer.Calls);
         Assert.Empty(writer.Last);
+    }
+
+    [Fact]
+    public async Task WriterExceptionsPropagate()
+    {
+        var source = new FakeSource(new BatchItem("1", "a"));
+        var importer = new BatchImporter(source, new FakeEnricher(), new ThrowingWriter());
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => importer.ImportAsync());
+        Assert.Contains("disk full", ex.Message);
     }
 }

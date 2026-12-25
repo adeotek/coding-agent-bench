@@ -5,15 +5,15 @@ author_name = "coding-agent-bench"
 author_email = "bench@localhost"
 difficulty = "medium"
 category = "debugging"
-tags = [ "go", "errors", "cross-package", "cli", "debugging",]
-expert_time_estimate_min = 20.0
-junior_time_estimate_min = 55.0
+tags = [ "go", "cron", "parsing", "timezones", "dst", "algorithms",]
+expert_time_estimate_min = 45.0
+junior_time_estimate_min = 120.0
 
 [verifier]
 timeout_sec = 300.0
 
 [agent]
-timeout_sec = 600.0
+timeout_sec = 900.0
 
 [environment]
 build_timeout_sec = 600.0

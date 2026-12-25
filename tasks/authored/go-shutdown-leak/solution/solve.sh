@@ -1,10 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
-# Leak-free worker pool: workers select on the run context and on the close signal
-# (the job channel is never closed, so a Submit racing Close cannot panic); Close
-# is idempotent via sync.Once, and Run returns only after the workers exited and
-# the results channel was closed.
+# Ordered, leak-free worker pool. Jobs are sequenced at acceptance time under the
+# pool mutex (so Submit and Close cannot race on a closing channel); workers send
+# tagged outcomes to an ordered dispatcher that emits results strictly by sequence;
+# Run waits for the workers and the dispatcher before returning.
 cat > /app/relay/internal/pool/pool.go <<'EOF'
 // Package pool runs jobs on a fixed set of workers with a bounded queue.
 package pool
@@ -28,23 +28,35 @@ type Job struct {
 type Result struct {
 	ID  int
 	Out string
+	Err error
 }
 
 // Work processes one job payload.
 type Work func(ctx context.Context, payload string) (string, error)
 
+type jobItem struct {
+	seq int
+	job Job
+}
+
+type outcome struct {
+	seq int
+	res Result
+}
+
 // Pool is a fixed-size worker pool with a bounded job queue.
 type Pool struct {
-	work    Work
-	jobs    chan Job
-	results chan Result
-	done    chan struct{}
-	closing chan struct{}
-	workers int
-	wg      sync.WaitGroup
-	once    sync.Once
-	mu      sync.RWMutex
-	closed  bool
+	work     Work
+	jobs     chan jobItem
+	outcomes chan outcome
+	results  chan Result
+	done     chan struct{}
+	closing  chan struct{}
+	workers  int
+	once     sync.Once
+	mu       sync.Mutex
+	closed   bool
+	nextSeq  int
 }
 
 // New creates a pool with workers worker goroutines and a queue of the given capacity.
@@ -56,12 +68,13 @@ func New(workers, queue int, work Work) *Pool {
 		queue = 0
 	}
 	return &Pool{
-		work:    work,
-		jobs:    make(chan Job, queue),
-		results: make(chan Result, workers*2),
-		done:    make(chan struct{}),
-		closing: make(chan struct{}),
-		workers: workers,
+		work:     work,
+		jobs:     make(chan jobItem, queue),
+		outcomes: make(chan outcome),
+		results:  make(chan Result, workers*2),
+		done:     make(chan struct{}),
+		closing:  make(chan struct{}),
+		workers:  workers,
 	}
 }
 
@@ -70,18 +83,20 @@ func (p *Pool) Results() <-chan Result { return p.results }
 
 // Run starts the workers and blocks until the pool stops.
 func (p *Pool) Run(ctx context.Context) error {
+	var wg sync.WaitGroup
 	for i := 0; i < p.workers; i++ {
-		p.wg.Add(1)
+		wg.Add(1)
 		go func() {
-			defer p.wg.Done()
+			defer wg.Done()
 			p.worker(ctx)
 		}()
 	}
 	go func() {
-		p.wg.Wait()
-		close(p.results)
-		close(p.done)
+		wg.Wait()
+		close(p.outcomes)
 	}()
+	go p.dispatch()
+
 	select {
 	case <-ctx.Done():
 		p.stop()
@@ -92,7 +107,6 @@ func (p *Pool) Run(ctx context.Context) error {
 	}
 }
 
-// stop closes the pool exactly once and wakes blocked Submits.
 func (p *Pool) stop() {
 	p.once.Do(func() {
 		p.mu.Lock()
@@ -102,15 +116,40 @@ func (p *Pool) stop() {
 	})
 }
 
+// dispatch reorders worker outcomes by submission sequence and closes the results
+// channel once all workers are gone.
+func (p *Pool) dispatch() {
+	next := 0
+	pending := map[int]Result{}
+	emit := func() {
+		for {
+			res, ok := pending[next]
+			if !ok {
+				return
+			}
+			delete(pending, next)
+			next++
+			p.results <- res
+		}
+	}
+	for o := range p.outcomes {
+		pending[o.seq] = o.res
+		emit()
+	}
+	emit()
+	close(p.results)
+	close(p.done)
+}
+
 func (p *Pool) worker(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case job := <-p.jobs:
-			p.runJob(ctx, job)
+		case item := <-p.jobs:
+			p.runItem(ctx, item)
 		case <-p.closing:
-			// Graceful stop: finish what is already queued, then exit.
+			// Graceful stop: finish the jobs already queued, then exit.
 			for {
 				select {
 				case <-ctx.Done():
@@ -118,8 +157,8 @@ func (p *Pool) worker(ctx context.Context) {
 				default:
 				}
 				select {
-				case job := <-p.jobs:
-					p.runJob(ctx, job)
+				case item := <-p.jobs:
+					p.runItem(ctx, item)
 				default:
 					return
 				}
@@ -128,33 +167,31 @@ func (p *Pool) worker(ctx context.Context) {
 	}
 }
 
-func (p *Pool) runJob(ctx context.Context, job Job) {
-	out, err := p.work(ctx, job.Payload)
-	if err != nil {
-		out = "error: " + err.Error()
-	}
+func (p *Pool) runItem(ctx context.Context, item jobItem) {
+	out, err := p.work(ctx, item.job.Payload)
+	o := outcome{seq: item.seq, res: Result{ID: item.job.ID, Out: out, Err: err}}
 	select {
-	case p.results <- Result{ID: job.ID, Out: out}:
+	case p.outcomes <- o:
 	case <-ctx.Done():
 	}
 }
 
 // Submit enqueues a job, blocking while the queue is full.
 func (p *Pool) Submit(ctx context.Context, job Job) error {
-	p.mu.RLock()
-	defer p.mu.RUnlock()
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	if p.closed {
 		return ErrClosed
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	seq := p.nextSeq
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case <-p.closing:
-		return ErrClosed
-	case p.jobs <- job:
+	case p.jobs <- jobItem{seq: seq, job: job}:
+		p.nextSeq++
 		return nil
 	}
 }
@@ -167,4 +204,4 @@ func (p *Pool) Close() error {
 EOF
 
 cd /app/relay
-go test -race -timeout 25s ./...
+go test -race -timeout 45s ./...

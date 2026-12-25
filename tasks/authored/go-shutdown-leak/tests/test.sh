@@ -10,19 +10,20 @@ rm -f /logs/verifier/reward.txt
 
 export GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod GOCACHE=/tmp/gocache CGO_ENABLED=1
 
-# Restore the pristine visible tests and add the hidden lifecycle tests.
+# Restore the pristine visible tests and add the hidden lifecycle/ordering tests.
 cp /tests/pool_test.go internal/pool/pool_test.go
 cp /tests/hidden_test.go internal/pool/hidden_test.go
 
 out=$(go vet ./... 2>&1) || fail "go vet failed: $out"
-out=$(go test -v -race -timeout 25s ./... 2>&1) || fail "go test -race failed: $out"
+out=$(go test -v -race -timeout 45s ./... 2>&1) || fail "go test -race failed: $out"
 grep -q -- "--- PASS: TestProcessesSubmittedJobs" <<<"$out" || fail "visible test did not run/pass: $out"
-grep -q -- "--- PASS: TestHiddenCancelStopsWorkersAndClosesResults" <<<"$out" \
-  || fail "hidden cancel/shutdown test did not run/pass: $out"
-grep -q -- "--- PASS: TestHiddenCloseIsIdempotentAndRejectsSubmit" <<<"$out" \
-  || fail "hidden Close/idempotency test did not run/pass: $out"
-grep -q -- "--- PASS: TestHiddenSubmitHonoursContext" <<<"$out" \
-  || fail "hidden Submit/context test did not run/pass: $out"
+for t in TestHiddenResultsPreserveSubmissionOrder \
+         TestHiddenCancelStopsWorkersAndClosesResults \
+         TestHiddenCloseIsIdempotentAndRejectsSubmit \
+         TestHiddenSubmitHonoursContext \
+         TestHiddenCloseFromWorkDoesNotDeadlock; do
+  grep -q -- "--- PASS: $t " <<<"$out" || fail "hidden test $t did not run/pass: $out"
+done
 if grep -q "DATA RACE" <<<"$out"; then
   fail "race detector reported a data race: $out"
 fi

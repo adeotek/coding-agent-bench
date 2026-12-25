@@ -11,7 +11,7 @@ import (
 // Header is the CSV header of a formatted statement.
 const Header = "date,txn,seq,desc,amount,running"
 
-// FormatStatement renders statement lines as CSV. See SPEC.md invariant 6.
+// FormatStatement renders statement lines as CSV. See SPEC.md section 4.
 func FormatStatement(lines []ledger.StatementLine) string {
 	var b strings.Builder
 	b.WriteString(Header)

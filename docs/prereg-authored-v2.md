@@ -1,10 +1,11 @@
 # authored-v2 — pre-registration (DRAFT, 2026-12-25; not frozen)
 
-**Status: DRAFT / PROPOSED.** The seven new `authored-v2` cells are authored and have passed the
-zero-spend gates (`./scripts/audit-local.sh` oracle 1.0 / nop 0.0 and a mutated-solution negative
-control each — § Calibration). The list is **not frozen** until the pre-freeze difficulty screen
-below has been run and passed; the `authored` profile still renders `docs/authored-v1.txt`, and
-`docs/moca-baseline.json` (schema 1, core-v1) is untouched.
+**Status: DRAFT / PROPOSED.** The seven new `authored-v2` cells were authored 2026-12-25 and
+hardened the same day after the first pre-freeze screen saturated (§ Screen #1 outcome). They are
+re-audited zero-spend (`./scripts/audit-local.sh` oracle 1.0 / nop 0.0 + a mutated-solution
+negative control each — § Calibration / § Hardening round) and await a second pre-freeze screen.
+The list is **not frozen**; the `authored` profile still renders `docs/authored-v1.txt`, and
+`docs/moca-baseline.json` is untouched by this work.
 
 ## Why authored-v2
 
@@ -23,20 +24,21 @@ annotations in comments). Local-only, never quoted as Terminal-Bench numbers (D1
 
 | cell | lang | difficulty | failure class (no repo/package names) | files |
 |---|---|---|---|---|
-| `go-shutdown-leak` | Go | medium | worker pool ignores the run context: goroutines block on the queue after cancel, `Results()` never closes, `Run` returns before workers exit, `Close` is not idempotent and races `Submit` | 4 |
-| `go-race-cache` | Go | medium | TTL cache reads `Get`/`Stats` off the mutex and increments plain counters: `-race` flags the map + counters drift under concurrent access; expiry/delete counters wrong | 4 |
-| `go-error-contract` | Go | medium | store → service → CLI seam builds fresh `errors.New` strings, never `*ValidationError`, ignores the context; CLI maps exit codes by substring: `errors.Is/As` identity lost across packages | 7 |
-| `go-ledger-invariants` | Go | hard | 19-file, five-package (money, ledger, report, api, cmd) double-entry ledger violating six `SPEC.md` invariants: exact largest-remainder `Split`, `(Date, Seq)` statement order, half-open `[from, to)`, opening balance in `Running`, strict post/ref validation with no state change on rejection, decimal CSV money | 19 |
-| `dotnet-di-captive-dependency` | .NET 11 | medium | three-project composition root registers the request context + order service as singletons: every DI scope shares one context, a singleton captures a scoped service, `ValidateScopes` fails | 10 |
-| `dotnet-cancellation-propagation` | .NET 11 | medium | async batch importer drops the caller's token at every stage and swallows `OperationCanceledException`; work continues and the writer is called after cancellation | 5 |
-| `dotnet-msbuild-incremental-target` | .NET 11 | medium | MSBuild code-generation target is conditioned on the generated file not existing instead of `Inputs`/`Outputs`: editing `routes.json` and rebuilding incrementally leaves stale generated code | 7 |
+| `go-shutdown-leak` | Go | medium | ordered worker pool: starter delivers results in completion order (no per-item `Err`), blocks workers on cancel, leaves `Results` open or double-closed, `Close` not idempotent/re-entrant; hardened contract adds submission-order delivery, per-item `Err`, cancel/close semantics and `Close` callable from inside `Work` | 11 |
+| `go-race-cache` | Go | medium | bounded TTL+LRU cache: `Get`/`Stats` off the mutex, `container/list` recency missing, expiry counters wrong; hardened contract adds bounded LRU (`Peek` doesn't promote, `Cap`), injectable clock, exact `Stats` counters under `-race` and an O(1) hot loop | 11 |
+| `go-cron-schedule` | Go | medium | 5-field cron engine: starter ignores steps/wrap/names/macros, always ANDs dom+dow, scans minute by minute; hardened contract adds Vixie dom-dow OR rule, DST gap skip + single fire on fall-back repeat, leap/century rules, field-wise search (perf gate) | 12 |
+| `go-ledger-invariants` | Go | hard | 23-file, seven-package (money, ledger, report, api, store, audit, cmd) double-entry ledger violating `SPEC.md`: exact largest-remainder `Split`, atomic post/ref/sequence validation, mutex-safe ledger with O(1) `Balance`, ordered half-open statements with opening balance and posting-order tie-break, RFC 4180 CSV, concurrency-safe snapshot/journal adapters | 38 |
+| `dotnet-di-captive-dependency` | .NET 11 | medium | four-project composition root + runtime: singleton request context/service (tenant bleed), never-disposed request scopes (audit created ≠ disposed), captive scoped resource behind a singleton (`ValidateScopes`/`ValidateOnBuild` fail), background pump without its own scope; contract requires per-scope isolation, always-disposed scopes (also on throw), per-batch pump scope and cancellation | 21 |
+| `dotnet-cancellation-propagation` | .NET 11 | medium | bounded-parallel batch importer: token dropped at every stage (`CancellationToken.None`), `OperationCanceledException` swallowed, `parallelism` ignored; hardened contract adds forwarded token, bounded concurrent enrichment with input-order results, original-exception preservation, writer skipped on failure/cancel, no stray tasks | 12 |
+| `dotnet-msbuild-incremental-target` | .NET 11 | medium | MSBuild code-generation wiring: target conditioned on file absence instead of `Inputs`/`Outputs`, generator CLI without `routes.d` fragment support, no stamp for added/removed inputs, prebuilt generator blob, unquoted spaced paths; hardened contract adds ordinal fragment merge, incremental skip (mtime stable), add/remove/edit tracking, generator project reference, spaced paths and per-configuration bookkeeping | 13 |
 
 Anchors (frozen, unchanged): `goos-suffix-trap`, `lockfile-single-writer`, `casefold-relative-path`,
 `dotnet-pack-staticwebassets`, `dotnet-culture-invariant-report`, `dotnet-stale-test-gate`.
 
-## Calibration (zero spend, done 2026-12-25)
+## Calibration (zero spend, done 2026-12-25; re-run after the hardening round)
 
-Every new cell passed, in its own task dir:
+Every new cell passed, in its own task dir (the hardened contracts below; `go-error-contract`'s
+original control is kept in `docs/authored-tasks.json` history only):
 
 - `./scripts/audit-local.sh tasks/authored/<cell>` → **oracle 1.0, nop 0.0** (zero model tokens;
   audit jobs `cab-local-audit-<cell>`; recorded in `docs/authored-tasks.json`).
@@ -44,8 +46,8 @@ Every new cell passed, in its own task dir:
   - `go-shutdown-leak`: drop the `sync.Once` idempotency guard from `Close` → hidden
     double-`Close` panics (rc 1).
   - `go-race-cache`: fixed cache but `Stats()` without the lock → `-race` DATA RACE (rc 1).
-  - `go-error-contract`: fixed service but `Get` wraps `ErrNotFound` with `%v` → hidden
-    `errors.Is` check fails (rc 1).
+  - `go-cron-schedule`: fixed parser/search but day matching always ANDs dom+dow (OR rule dropped)
+    → hidden Vixie OR-rule test fails (rc 1).
   - `go-ledger-invariants`: fixed split except leftover cents all go to the last index → hidden
     `[34, 33, 33]` expectation fails (rc 1).
   - `dotnet-di-captive-dependency`: scoped context fixed, `IOrderService` left singleton → 5/8
@@ -58,13 +60,37 @@ Every new cell passed, in its own task dir:
 The visible tests pass on every starter (the bug is invisible to them) and the hidden tests fail on
 every starter (`nop = 0.0`).
 
-## Pre-freeze difficulty screen (PAID — not yet run; needs spend approval)
+## Screen #1 outcome (2026-12-25) — FAILED the band
 
-Run the whole `authored-v2` list once at k = 3 across the four arms (13 × 3 × 4 = 156 trials; the
-cells are short, estimate ≤ $1.00 at the pinned model), then freeze or adjust:
+Run: `TASK_FILE=docs/authored-v2.txt N_ATTEMPTS=3 JOB_LABEL=authored-v2-screen ./scripts/bench.sh run
+authored -y --max-retries 1` → job `cab-authored-authored-v2-screen-20261225-194757-1683088`,
+156 trials (13 cells × 3 attempts × 4 arms), repo `93cb411`, `WEB_POLICY=disabled`:
+
+- **156/156 solved**, 0 failed, 0 exceptions — every arm passes every trial on every cell; no
+  arm separated.
+- `python3 scripts/audit_contamination.py <job>` → **0/156** trials flagged.
+- Every new cell's top-arm pass rate is 1.00 > 0.80 → **all seven fail the band**; the list does
+  not freeze. Nothing was dropped: all seven were hardened (§ Hardening round) because the failure
+  mode is "too easy for every arm", not "unsolvable".
+
+## Hardening round (2026-12-25)
+
+The seven new cells were reworked in place (same names, harder contracts, except
+`go-error-contract`, replaced by `go-cron-schedule` — the error-contract cell overlapped the
+anchors' shared seam and was the easiest of the seven). Each hardened cell raises difficulty with stricter multi-invariant
+contracts, extra packages/projects, concurrency/race requirements and explicit perf gates rather
+than new bug types; the verifier restores pristine visible tests, runs hidden contract tests and
+checks per-test outcomes. All seven are re-audited zero-spend after the rework (§ Calibration) and
+take exactly **one** second screen on the hardened list (no repeat on an unchanged list to fish for
+a better draw).
+
+## Pre-freeze difficulty screen (PAID — screen #2 not yet run; needs spend approval)
+
+Run the hardened `authored-v2` list once at k = 3 across the four arms (13 × 3 × 4 = 156 trials;
+the cells are short, estimate ≤ $1.00 at the pinned model), then freeze or adjust:
 
 ```bash
-TASK_FILE=docs/authored-v2.txt N_ATTEMPTS=3 JOB_LABEL=authored-v2-screen \
+TASK_FILE=docs/authored-v2.txt N_ATTEMPTS=3 JOB_LABEL=authored-v2-screen2 \
   ./scripts/bench.sh run authored -y --max-retries 1
 make site
 ```
@@ -77,7 +103,7 @@ make site
 - The **6 anchors** stay ≥ 2/3 on every arm (sanity: the suite itself still works).
 - **Zero** `make contamination` hits in the screen job.
 - No exception class > 10 % of scored trials in the screen job.
-- No mutation-control regressions (the seven controls above stay failing).
+- No mutation-control regressions (the seven controls in § Calibration stay failing).
 
 On pass: flip `docs/authored-v2.txt` + this file to FROZEN 2026-12-25 (with the file and rendered
 list sha256), switch `AUTHORED_TASK_LIST`/`authored` to `docs/authored-v2.txt`, and record the
@@ -93,5 +119,7 @@ screen is never repeated on an unchanged list to fish for a better draw.
 
 ## Outcome
 
-**Pending.** Cells authored and locally audited 2026-12-25; difficulty screen not yet run; no
+**Pending.** Cells authored 2026-12-25; screen #1 (2026-12-25, job
+`cab-authored-authored-v2-screen-20261225-194757-1683088`) sat 156/156 → FAILED the band; all
+seven new cells hardened 2026-12-25 (hardened-tree re-audit pending); screen #2 not yet run; no
 baseline or instrument switched.

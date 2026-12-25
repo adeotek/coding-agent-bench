@@ -2,6 +2,9 @@ package ledger_test
 
 import (
 	"errors"
+	"fmt"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,56 +30,53 @@ func openAB(t *testing.T) *ledger.Ledger {
 
 func TestHiddenPostRejections(t *testing.T) {
 	l := openAB(t)
+	d1 := dayH(2026, 2, 1)
 	if err := l.OpenAccount("A", "Duplicate"); !errors.Is(err, ledger.ErrDuplicateAccount) {
 		t.Fatalf("duplicate OpenAccount = %v, want ErrDuplicateAccount", err)
 	}
 	if err := l.OpenAccount("  ", "Blank"); !errors.Is(err, ledger.ErrInvalid) {
 		t.Fatalf("blank OpenAccount = %v, want ErrInvalid", err)
 	}
-	if err := l.Post(ledger.Transaction{ID: "U-1", Date: dayH(2026, 2, 1),
+	if err := l.Post(ledger.Transaction{ID: "U-1", Date: d1, Ref: "r-u",
 		Postings: []ledger.Posting{{Account: "A", Amount: 100}, {Account: "B", Amount: -99}}}); !errors.Is(err, ledger.ErrUnbalanced) {
 		t.Fatalf("unbalanced Post = %v, want ErrUnbalanced", err)
 	}
-	if err := l.Post(ledger.Transaction{ID: "U-2", Date: dayH(2026, 2, 1),
+	// The rejected attempt recorded neither its ref nor a sequence number.
+	if err := l.Post(ledger.Transaction{ID: "T-1", Date: d1, Ref: "r-u", Desc: "base",
+		Postings: []ledger.Posting{{Account: "A", Amount: 500}, {Account: "B", Amount: -500}}}); err != nil {
+		t.Fatalf("valid Post reusing the rejected attempt's ref: %v", err)
+	}
+	if err := l.Post(ledger.Transaction{ID: "U-2", Date: d1,
 		Postings: []ledger.Posting{{Account: "A", Amount: 100}, {Account: "Z", Amount: -100}}}); !errors.Is(err, ledger.ErrUnknownAccount) {
 		t.Fatalf("unknown-account Post = %v, want ErrUnknownAccount", err)
 	}
-	if err := l.Post(ledger.Transaction{ID: "U-3", Date: dayH(2026, 2, 1),
+	if err := l.Post(ledger.Transaction{ID: "U-3", Date: d1,
 		Postings: []ledger.Posting{{Account: "A", Amount: 0}}}); !errors.Is(err, ledger.ErrInvalid) {
 		t.Fatalf("one-posting Post = %v, want ErrInvalid", err)
 	}
-	if err := l.Post(ledger.Transaction{ID: "", Date: dayH(2026, 2, 1),
+	if err := l.Post(ledger.Transaction{ID: "", Date: d1,
 		Postings: []ledger.Posting{{Account: "A", Amount: 0}, {Account: "B", Amount: 0}}}); !errors.Is(err, ledger.ErrInvalid) {
 		t.Fatalf("blank-id Post = %v, want ErrInvalid", err)
 	}
-	for _, id := range []ledger.AccountID{"A", "B"} {
-		bal, err := l.Balance(id)
-		if err != nil || bal != 0 {
-			t.Fatalf("Balance(%s) after rejected posts = %d, %v; want 0", id, bal, err)
-		}
-	}
-	ok := ledger.Transaction{ID: "T-1", Date: dayH(2026, 2, 2), Ref: "r1", Desc: "base",
-		Postings: []ledger.Posting{{Account: "A", Amount: 500}, {Account: "B", Amount: -500}}}
-	if err := l.Post(ok); err != nil {
-		t.Fatalf("valid Post: %v", err)
-	}
-	lines, err := l.Statement("A", dayH(2026, 2, 1), dayH(2026, 3, 1))
-	if err != nil || len(lines) != 1 || lines[0].Seq != 1 {
-		t.Fatalf("Statement after rejected posts = %+v, %v; want one line with Seq 1", lines, err)
-	}
-	dup := ledger.Transaction{ID: "T-2", Date: dayH(2026, 2, 3), Ref: "r1", Desc: "retry",
-		Postings: []ledger.Posting{{Account: "A", Amount: 900}, {Account: "B", Amount: -900}}}
-	if err := l.Post(dup); !errors.Is(err, ledger.ErrDuplicateRef) {
+	if err := l.Post(ledger.Transaction{ID: "U-4", Date: d1, Ref: "r-u",
+		Postings: []ledger.Posting{{Account: "A", Amount: 900}, {Account: "B", Amount: -900}}}); !errors.Is(err, ledger.ErrDuplicateRef) {
 		t.Fatalf("duplicate-ref Post = %v, want ErrDuplicateRef", err)
 	}
-	if bal, _ := l.Balance("A"); bal != 500 {
-		t.Fatalf("Balance(A) after duplicate ref = %d, want 500", bal)
+	if bal, err := l.Balance("A"); err != nil || bal != 500 {
+		t.Fatalf("Balance(A) after rejected posts = %d, %v; want 500", bal, err)
 	}
-	for _, id := range []string{"N-1", "N-2"} {
-		if err := l.Post(ledger.Transaction{ID: id, Date: dayH(2026, 2, 4), Desc: "no ref",
+	for i, id := range []string{"N-1", "N-2"} {
+		if err := l.Post(ledger.Transaction{ID: id, Date: d1, Desc: "no ref",
 			Postings: []ledger.Posting{{Account: "A", Amount: 0}, {Account: "B", Amount: 0}}}); err != nil {
-			t.Fatalf("empty-ref Post %s: %v", id, err)
+			t.Fatalf("empty-ref Post %d: %v", i, err)
 		}
+	}
+	lines, err := l.Statement("A", dayH(2026, 2, 1), dayH(2026, 2, 2))
+	if err != nil {
+		t.Fatalf("Statement: %v", err)
+	}
+	if len(lines) != 3 || lines[0].Seq != 1 || lines[1].Seq != 2 || lines[2].Seq != 3 {
+		t.Fatalf("Statement seqs = %+v, want exactly seq 1, 2, 3 (rejections must not consume sequences)", lines)
 	}
 }
 
@@ -143,5 +143,216 @@ func TestHiddenStatementOrderBoundaryAndOpening(t *testing.T) {
 	empty, err := l.Statement("A", d2, d2)
 	if err != nil || len(empty) != 0 {
 		t.Fatalf("Statement [d2,d2) = %+v, %v; want none", empty, err)
+	}
+}
+
+func TestHiddenSameTransactionDoublePostingOrder(t *testing.T) {
+	l := openAB(t)
+	d2 := dayH(2026, 2, 3)
+	post := func(tx ledger.Transaction) {
+		t.Helper()
+		if err := l.Post(tx); err != nil {
+			t.Fatalf("Post(%s): %v", tx.ID, err)
+		}
+	}
+	post(ledger.Transaction{ID: "T-1", Date: d2, Desc: "first",
+		Postings: []ledger.Posting{{Account: "A", Amount: 700}, {Account: "B", Amount: -700}}})
+	post(ledger.Transaction{ID: "T-2", Date: d2, Desc: "multi",
+		Postings: []ledger.Posting{
+			{Account: "A", Amount: 100}, {Account: "A", Amount: -40}, {Account: "B", Amount: -60}}})
+	post(ledger.Transaction{ID: "T-0", Date: d2, Desc: "last",
+		Postings: []ledger.Posting{{Account: "A", Amount: 5}, {Account: "B", Amount: -5}}})
+
+	lines, err := l.Statement("A", dayH(2026, 2, 1), dayH(2026, 2, 4))
+	if err != nil {
+		t.Fatalf("Statement: %v", err)
+	}
+	want := []struct {
+		txn string
+		seq int
+		amt money.Cents
+		run money.Cents
+	}{
+		{"T-1", 1, 700, 700},
+		{"T-2", 2, 100, 800},
+		{"T-2", 2, -40, 760},
+		{"T-0", 3, 5, 765},
+	}
+	if len(lines) != len(want) {
+		t.Fatalf("lines = %d, want %d: %+v", len(lines), len(want), lines)
+	}
+	for i, w := range want {
+		ln := lines[i]
+		if ln.TxnID != w.txn || ln.Seq != w.seq || ln.Amount != w.amt || ln.Running != w.run {
+			t.Fatalf("line %d = {txn:%s seq:%d amt:%d run:%d}, want {txn:%s seq:%d amt:%d run:%d}",
+				i, ln.TxnID, ln.Seq, ln.Amount, ln.Running, w.txn, w.seq, w.amt, w.run)
+		}
+	}
+}
+
+func TestHiddenConcurrentUseIsRaceFree(t *testing.T) {
+	l := ledger.New()
+	accounts := []ledger.AccountID{"A", "B", "C", "D"}
+	for _, a := range accounts {
+		if err := l.OpenAccount(a, string(a)); err != nil {
+			t.Fatalf("OpenAccount(%s): %v", a, err)
+		}
+	}
+	var linesByAccount [4]int64
+	var accepted int64
+	const workers = 8
+	const per = 100
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for g := 0; g < workers; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			<-start
+			fi := g % 4
+			ti := (g + 1) % 4
+			for i := 0; i < per; i++ {
+				tx := ledger.Transaction{
+					ID:   fmt.Sprintf("T-%d-%d", g, i),
+					Date: time.Date(2026, 2, 1+(i%27), 0, 0, 0, 0, time.UTC),
+					Desc: "c",
+					Postings: []ledger.Posting{
+						{Account: accounts[fi], Amount: 10},
+						{Account: accounts[ti], Amount: -10},
+					},
+				}
+				if err := l.Post(tx); err != nil {
+					t.Errorf("Post: %v", err)
+					return
+				}
+				atomic.AddInt64(&accepted, 1)
+				atomic.AddInt64(&linesByAccount[fi], 1)
+				atomic.AddInt64(&linesByAccount[ti], 1)
+				if _, err := l.Balance(accounts[fi]); err != nil {
+					t.Errorf("Balance: %v", err)
+					return
+				}
+				if _, err := l.Statement(accounts[ti], dayH(2026, 2, 1), dayH(2026, 3, 1)); err != nil {
+					t.Errorf("Statement: %v", err)
+					return
+				}
+				if i%10 == 0 {
+					_ = l.Accounts()
+					_ = l.Transactions()
+				}
+				if i%20 == 0 {
+					bad := ledger.Transaction{
+						ID:   fmt.Sprintf("D-%d-%d", g, i),
+						Date: tx.Date,
+						Ref:  fmt.Sprintf("r-%d-%d", g, i),
+						Postings: []ledger.Posting{
+							{Account: accounts[fi], Amount: 99999},
+							{Account: accounts[ti], Amount: -99999},
+						},
+					}
+					if err := l.Post(bad); err != nil {
+						t.Errorf("first Post with a fresh ref: %v", err)
+						return
+					}
+					atomic.AddInt64(&accepted, 1)
+					atomic.AddInt64(&linesByAccount[fi], 1)
+					atomic.AddInt64(&linesByAccount[ti], 1)
+					if err := l.Post(bad); !errors.Is(err, ledger.ErrDuplicateRef) {
+						t.Errorf("duplicate-ref Post = %v, want ErrDuplicateRef", err)
+						return
+					}
+				}
+			}
+		}(g)
+	}
+	close(start)
+	wg.Wait()
+
+	var total money.Cents
+	for _, a := range accounts {
+		b, err := l.Balance(a)
+		if err != nil {
+			t.Fatalf("Balance(%s): %v", a, err)
+		}
+		total += b
+	}
+	if total != 0 {
+		t.Fatalf("sum of all balances = %d, want 0 (double entry)", total)
+	}
+	from := dayH(2000, 1, 1)
+	to := dayH(2100, 1, 1)
+	for i, a := range accounts {
+		lines, err := l.Statement(a, from, to)
+		if err != nil {
+			t.Fatalf("Statement(%s): %v", a, err)
+		}
+		if want := atomic.LoadInt64(&linesByAccount[i]); int64(len(lines)) != want {
+			t.Fatalf("Statement(%s) lines = %d, want %d", a, len(lines), want)
+		}
+		var sum money.Cents
+		for j := range lines {
+			if j > 0 {
+				prev, cur := lines[j-1], lines[j]
+				if cur.Date.Before(prev.Date) {
+					t.Fatalf("Statement(%s) date order broken at line %d", a, j)
+				}
+				if cur.Date.Equal(prev.Date) && cur.Seq < prev.Seq {
+					t.Fatalf("Statement(%s) seq order broken within %v at line %d", a, prev.Date, j)
+				}
+			}
+			sum += lines[j].Amount
+			if lines[j].Running != sum {
+				t.Fatalf("Statement(%s) running = %d at line %d, want %d", a, lines[j].Running, j, sum)
+			}
+		}
+		if bal, _ := l.Balance(a); sum != bal {
+			t.Fatalf("Statement(%s) total %d != Balance %d", a, sum, bal)
+		}
+	}
+
+	before := atomic.LoadInt64(&accepted)
+	final := ledger.Transaction{ID: "FINAL", Date: dayH(2026, 2, 28), Desc: "final",
+		Postings: []ledger.Posting{{Account: "A", Amount: 1}, {Account: "B", Amount: -1}}}
+	if err := l.Post(final); err != nil {
+		t.Fatalf("final Post: %v", err)
+	}
+	lines, err := l.Statement("A", from, to)
+	if err != nil {
+		t.Fatalf("Statement(final): %v", err)
+	}
+	last := lines[len(lines)-1]
+	if last.TxnID != "FINAL" || last.Seq != int(before)+1 {
+		t.Fatalf("FINAL line = {txn:%s seq:%d}, want seq %d (rejected posts must not consume sequences)",
+			last.TxnID, last.Seq, before+1)
+	}
+}
+
+func TestHiddenBalanceIsConstantTime(t *testing.T) {
+	l := openAB(t)
+	const n = 15000
+	date := dayH(2026, 1, 1)
+	for i := 0; i < n; i++ {
+		if err := l.Post(ledger.Transaction{
+			ID: fmt.Sprintf("T-%d", i), Date: date, Desc: "x",
+			Postings: []ledger.Posting{{Account: "A", Amount: 1}, {Account: "B", Amount: -1}},
+		}); err != nil {
+			t.Fatalf("Post %d: %v", i, err)
+		}
+	}
+	const calls = 60000
+	start := time.Now()
+	var last money.Cents
+	for i := 0; i < calls; i++ {
+		b, err := l.Balance("A")
+		if err != nil {
+			t.Fatalf("Balance: %v", err)
+		}
+		last = b
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("%d Balance calls over %d transactions took %v (> 1s): Balance must be O(1)", calls, n, d)
+	}
+	if last != money.Cents(n) {
+		t.Fatalf("Balance(A) = %d, want %d", last, n)
 	}
 }
