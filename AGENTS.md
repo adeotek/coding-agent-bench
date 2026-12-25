@@ -198,8 +198,9 @@ make -n <target>             # show what a target would run, without running it
   the note that it enters the overall score, never a Terminal-Bench number; pairwise-vs-baseline table
   with the TB2-only delta in small print when the union is paired; solve-rate/tokens charts),
   `overall.html` (all comparison + authored runs pooled per agent, same tables/scoring/authored section),
-  `history.html` (moca **core-v1 release timeline**: one row per version — overall + CI, TB2 core,
-  authored-v1, tokens/solved, median/p90, run links, incomplete marker — and a line + CI-whisker SVG
+  `history.html` (moca **release timeline, instrument-aware**: one row per (version, core instrument)
+  — overall + CI, TB2 core, authored, tokens/solved, median/p90, run links, incomplete marker — with
+  `core-v1`/`core-v2` never pooled, `-confirm` subset jobs skipped, and a line + CI-whisker SVG
   trend), `runs.html` and `runs/<job>.html` (per-run summary, per-task table, charts; notes for core and
   authored kinds). Job kinds come from the job-name profile: `comparison` (`subset`/`full`), `core`,
   `authored`, `smoke`, `other`; `core`/`authored` never appear as comparison arms on the summary, only as
@@ -258,6 +259,9 @@ make -n <target>             # show what a target would run, without running it
   `comparable()` and **warns** when two jobs differ in toolchain, knobs or task list, and when a
   job predates manifests. Jobs from before 2026-10-26 have no manifest; the warning is the
   honest record of that.
+- **`docs/task-notes.json`** — cells with a non-defect note (ambiguous prompt, known noise); a
+  curation aid for the next frozen list, never scored from — only `docs/task-side.json` excludes a
+  cell from scores.
 - **`docs/task-side.json`** — the registry of cells with a *demonstrated* verifier defect (not
   "hard", not "flaky"). `report`/`export` exclude them from scores and print them under
   "Excluded", because the history must stay comparable; `--include-task-side` puts them back.

@@ -51,6 +51,7 @@ docs/moca-baseline.json      accepted moca release baseline for the regression g
 docs/tb2-screen-candidates.txt the 51 measurable cells outside the 27-cell set (screen input)
 docs/tb2-meta.json           task category + difficulty per cell (from each task's task.toml; powers the site's per-category score split)
 docs/task-side.json          cells with a demonstrated verifier defect — excluded from every score
+docs/task-notes.json         cells with a non-defect note (ambiguous prompt / known noise) — a curation aid, nothing is excluded automatically
 docs/task-repairs.json       evidence for the repaired cells under tasks/repairs
 docs/bench-2026-12-22-full-v2.md  full-v2 parity round write-up: base leg + adaptive top-up, final pooled outcome (2026-12-21/24)
 archive/                superseded docs, scripts and the pre-round notes (see archive/README.md)
@@ -193,7 +194,7 @@ A difference whose CI includes zero is not a finding. Secondary axes (tokens rat
 
 ### History page
 
-`site/history.html` is moca's release timeline on `core-v1`: one row per version with the overall score + 95 % CI, the `TB2 core` and `authored-v1` components, tokens/solved, median/p90 agent time and links to the two run pages, plus a line + CI-whisker SVG trend. A version missing either job is marked `incomplete`; the page states that core cannot resolve below ~20 pts at k=3.
+`site/history.html` is moca's release timeline, **instrument-aware**: one row per (version, core instrument) with the overall score + 95 % CI, the `TB2 core` and `authored` components, tokens/solved, median/p90 agent time and links to the two run pages, plus a line + CI-whisker SVG trend. A job's instrument comes from its frozen task list (`core-v1` 12 cells, `core-v2` 14 cells; unrecognised sets are labelled `core`), `core-v1` and `core-v2` rows never pool, and a Stage-2 `-confirm` subset job is skipped (it re-measures a cell, it is not a release). A version missing either job is marked `incomplete`; the page states that core cannot resolve below ~20 pts at k=3.
 
 ### Release gate
 
@@ -232,7 +233,7 @@ make net-view       # same viewer bound to 0.0.0.0 (network access — mind your
 
 - `site/index.html` — the **summary**: moca vs OpenCode, Pi and Hermes on each agent's latest release, with a table, the **overall score** (TB2 ∪ authored-v1 cells, equal weight per cell, components always shown), a **bench score** (100 points divided across the axes: correctness 50, speed 25, token efficiency 25 — see [Scoring](#scoring-on-the-site)), a per-task-category correctness split, a solve-rate chart and a tokens/solved chart, the **Authored Go/.NET cells section** (per-cell table + authored-only totals, local-only), **verdict chips** (`better` / `worse` / `on par (±5 pts)` / `undetermined (underpowered)`), plus a pairwise table vs baseline (paired per cell: Δ score + task-bootstrap CI + exact McNemar) and a card for any arm not yet measured;
 - `site/overall.html` — the **overall comparison** compiled from every comparison and authored run in `results/jobs` (all versions pooled per agent), same tables, scoring, authored section and charts;
-- `site/history.html` — moca's **core-v1 release timeline**: one row per version (overall, TB2 core, authored-v1, tokens/solved, median/p90, run links) with a CI trend chart; incomplete versions are marked;
+- `site/history.html` — moca's **release timeline by core instrument**: one row per (version, core-v1/core-v2) (overall, TB2 core, authored, tokens/solved, median/p90, run links) with a CI trend chart; instruments never pool, `-confirm` subset jobs are skipped, incomplete versions are marked;
 - `site/runs.html` + `site/runs/<job>.html` — every run (comparison, core, authored, smoke) with its own summary, per-task table and two charts;
 - `site/` is committed; the job store is not, so the pages are the published record. Pushing to `main` deploys `site/` to GitHub Pages via `.github/workflows/pages.yml` — the live site is <https://adeotek.github.io/coding-agent-bench/>.
 

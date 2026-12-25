@@ -275,6 +275,44 @@ def main() -> int:
               "cab-core-v0.9.3-20261218-000001-1" in runs_txt
               and "cab-authored-v0.9.3-20261218-000002-2" in runs_txt)
 
+    # history page: core instruments are labelled and never pooled into one row
+    def frozen_names(path: Path) -> list[str]:
+        return [line.split()[0] for line in path.read_text().splitlines()
+                if line.strip() and not line.lstrip().startswith("#")]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "jobs"
+        out = Path(tmp) / "site"
+        root.mkdir()
+        model = "opencode-go/deepseek-v4.1-flash"
+        core_v1 = frozen_names(REPO / "docs" / "tb2-core-v1.txt")
+        core_v2 = frozen_names(REPO / "docs" / "tb2-core-v2.txt")
+        make_job(root, "cab-core-v0.9.5-20261220-000001-1", agent="moca", version="v0.9.5",
+                 model=model, tasks=core_v1,
+                 trials=[(t, 1.0) for t in core_v1 for _ in range(3)])
+        make_job(root, "cab-core-v0.9.8-20261225-000002-2", agent="moca", version="v0.9.8",
+                 model=model, tasks=core_v2,
+                 trials=[(t, 1.0) for t in core_v2 for _ in range(3)])
+        # a Stage-2 confirmation subset re-measures cells; it is not a history row
+        make_job(root, "cab-core-v0.9.8-core2-confirm-20261225-000003-3", agent="moca",
+                 version="v0.9.8", model=model, tasks=["dna-assembly"],
+                 trials=[("dna-assembly", 0.0)] * 3)
+        jobs = bs.load_jobs(root)
+        rows = bs.moca_history(jobs, {})
+        check("history classifies core jobs by frozen instrument",
+              [(r["version"], r["instrument"]) for r in rows]
+              == [("v0.9.5", "core-v1"), ("v0.9.8", "core-v2")],
+              str([(r["version"], r["instrument"]) for r in rows]))
+        bs.build(root, out)
+        hist = (out / "history.html").read_text()
+        check("history labels each instrument and never pools them",
+              'class="chip">core-v1</span>' in hist and 'class="chip">core-v2</span>' in hist
+              and "core-v2 (14 cells × 3 attempts)" in hist
+              and "v0.9.8 · v2" in hist, hist[:600])
+        check("history ignores a Stage-2 confirmation subset job",
+              "cab-core-v0.9.8-core2-confirm" not in hist
+              and "core-v2" in hist, hist[:600])
+
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "jobs"
         out = Path(tmp) / "site"

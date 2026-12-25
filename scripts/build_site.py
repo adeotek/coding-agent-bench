@@ -12,7 +12,7 @@ Pages
                     scoring split, the authored-v1 cells and charts
   overall.html      the overall comparison compiled from every comparison and
                     authored run in results/jobs (all versions pooled per agent)
-  history.html      moca's core-v1 release timeline (overall, components, CI)
+  history.html      moca's release timeline by core instrument (overall, components, CI)
   runs.html         every run in the store (comparison, core, authored, smoke)
   runs/<job>.html   one run: summary table, per-task table, two charts
 
@@ -220,6 +220,7 @@ def load_jobs(jobs_dir: Path) -> list[dict]:
         for row in rows:
             row["_instrument"] = "authored" if kind == "authored" else "tb2"
         datasets = config.get("datasets") or [{}]
+        task_names = list(datasets[0].get("task_names") or [])
         jobs.append(
             {
                 "name": job_dir.name,
@@ -231,6 +232,7 @@ def load_jobs(jobs_dir: Path) -> list[dict]:
                 "kind": kind,
                 "started_at": job_started(job_dir, manifest),
                 "tasks": len(datasets[0].get("task_names") or []) or datasets[0].get("n_tasks"),
+                "task_names": task_names,
                 "agents": sorted(agents),
             }
         )
@@ -1306,7 +1308,32 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     return page("Overall", "overall", "", "\n".join(body))
 
 
-# --- history page (moca core-v1 version timeline) -----------------------------
+# --- history page (moca release timeline, instrument-aware) -------------------
+
+# Frozen core instruments the history page can recognise from a job's task list.
+# A core job whose name carries `-confirm` is a Stage-2 confirmation subset, never
+# a release row; an unrecognised task set (e.g. a legacy or synthetic job) is
+# labelled simply `core` rather than guessed into one of the instruments.
+_CORE_INSTRUMENTS: list[tuple[str, frozenset[str]]] = []
+for _label, _list_path in (("core-v2", REPO / "docs" / "tb2-core-v2.txt"),
+                           ("core-v1", REPO / "docs" / "tb2-core-v1.txt")):
+    if _list_path.is_file():
+        _names = frozenset(
+            line.split()[0] for line in _list_path.read_text().splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        )
+        _CORE_INSTRUMENTS.append((_label, _names))
+_CORE_INSTRUMENT_SIZES = {label: len(names) for label, names in _CORE_INSTRUMENTS}
+
+
+def core_instrument(task_names: list[str] | None) -> str:
+    """The frozen core instrument a job's task list matches, else `core`."""
+    names = frozenset(task_names or [])
+    for label, known in _CORE_INSTRUMENTS:
+        if names and names == known:
+            return label
+    return "core"
+
 
 def job_label(name: str) -> str:
     """The JOB_LABEL slug inside a job name (cab-<profile>[-s<k>of<n>][-<label>]-<stamp>-<pid>)."""
@@ -1350,8 +1377,11 @@ def _pair_core_authored(core: dict | None, authored: list[dict]) -> dict | None:
 
 
 def moca_history(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
-    """One row per moca version on the core-v1 instrument: overall (core ∪ authored), core
-    and authored components, tokens/time, jobs. A version missing either job is incomplete."""
+    """One row per (moca version, core instrument): overall (core ∪ authored), core and
+    authored components, tokens/time, jobs. A version missing either job is incomplete.
+    Core-v1 and core-v2 rows never pool — they are different frozen instruments and a
+    version re-measured on the new one gets its own row; `-confirm` subset jobs are
+    skipped (they re-measure a cell, they are not a release)."""
     core_jobs: list[dict] = []
     auth_jobs: list[dict] = []
     for job in jobs:
@@ -1360,6 +1390,8 @@ def moca_history(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
         if {r["agent"] for r in job["rows"]} != {"moca"}:
             continue
         if len({r.get("version") or "?" for r in job["rows"]}) != 1:
+            continue
+        if job["kind"] == "core" and "confirm" in job_label(job["name"]).split("-"):
             continue
         (core_jobs if job["kind"] == "core" else auth_jobs).append(job)
 
@@ -1371,42 +1403,50 @@ def moca_history(jobs: list[dict], task_side: dict[str, str]) -> list[dict]:
     for version in versions:
         cs = [j for j in core_jobs if ver(j) == version]
         as_ = [j for j in auth_jobs if ver(j) == version]
-        core = max(cs, key=lambda j: (j["started_at"], j["name"])) if cs else None
-        auth = _pair_core_authored(core, as_)
-
-        def arm_of(job: dict | None) -> dict | None:
-            if job is None:
-                return None
-            arms = arms_from_jobs([job], task_side)
-            return arms[0] if arms else None
-
-        c_arm, a_arm = arm_of(core), arm_of(auth)
-        complete = c_arm is not None and a_arm is not None
-        if complete:
-            merged = ca.merge_arm_cells([c_arm, a_arm], task_side)
-            stats = ca.arm_stats(merged, merged["cells"], task_side)
-        else:
-            stats = (c_arm or a_arm)["stats"] if (c_arm or a_arm) else None
-        started = next((j["started_at"] for j in (core, auth) if j and j.get("started_at")), "")
-        rows.append(
-            {
-                "version": version,
-                "date": started[:10] if started else "—",
-                "complete": complete,
-                "overall": (stats["score"], stats["ci"]) if (complete and stats is not None) else None,
-                "tb2": (c_arm["stats"]["score"], c_arm["stats"]["ci"]) if c_arm else None,
-                "authored": (a_arm["stats"]["score"], a_arm["stats"]["ci"]) if a_arm else None,
-                "tokens_per_solved": stats.get("tokens_per_solved") if stats else None,
-                "median_agent_seconds": stats.get("median_agent_seconds") if stats else None,
-                "p90_agent_seconds": stats.get("p90_agent_seconds") if stats else None,
-                "solved": stats.get("solved") if stats else None,
-                "attempts": stats.get("attempts") if stats else None,
-                "exceptions": stats.get("exceptions") if stats else {},
-                "core_job": core["name"] if core else None,
-                "authored_job": auth["name"] if auth else None,
-            }
-        )
+        instruments = sorted({core_instrument(j.get("task_names")) for j in cs}) or [""]
+        for instr in instruments:
+            group = [j for j in cs if core_instrument(j.get("task_names")) == instr]
+            core = max(group, key=lambda j: (j["started_at"], j["name"])) if group else None
+            if core is None and cs:
+                continue
+            auth = _pair_core_authored(core, as_)
+            rows.append(_history_row(version, instr, core, auth, task_side))
     return rows
+
+
+def _history_row(version: str, instr: str, core: dict | None, auth: dict | None,
+                 task_side: dict[str, str]) -> dict:
+    def arm_of(job: dict | None) -> dict | None:
+        if job is None:
+            return None
+        arms = arms_from_jobs([job], task_side)
+        return arms[0] if arms else None
+
+    c_arm, a_arm = arm_of(core), arm_of(auth)
+    complete = c_arm is not None and a_arm is not None
+    if complete:
+        merged = ca.merge_arm_cells([c_arm, a_arm], task_side)
+        stats = ca.arm_stats(merged, merged["cells"], task_side)
+    else:
+        stats = (c_arm or a_arm)["stats"] if (c_arm or a_arm) else None
+    started = next((j["started_at"] for j in (core, auth) if j and j.get("started_at")), "")
+    return {
+        "version": version,
+        "instrument": instr or "—",
+        "date": started[:10] if started else "—",
+        "complete": complete,
+        "overall": (stats["score"], stats["ci"]) if (complete and stats is not None) else None,
+        "tb2": (c_arm["stats"]["score"], c_arm["stats"]["ci"]) if c_arm else None,
+        "authored": (a_arm["stats"]["score"], a_arm["stats"]["ci"]) if a_arm else None,
+        "tokens_per_solved": stats.get("tokens_per_solved") if stats else None,
+        "median_agent_seconds": stats.get("median_agent_seconds") if stats else None,
+        "p90_agent_seconds": stats.get("p90_agent_seconds") if stats else None,
+        "solved": stats.get("solved") if stats else None,
+        "attempts": stats.get("attempts") if stats else None,
+        "exceptions": stats.get("exceptions") if stats else {},
+        "core_job": core["name"] if core else None,
+        "authored_job": auth["name"] if auth else None,
+    }
 
 
 def svg_trend(rows: list[dict]) -> str:
@@ -1415,11 +1455,12 @@ def svg_trend(rows: list[dict]) -> str:
     left, right, top, bottom = 58, 24, 54, 42
     plot_w, plot_h = width - left - right, height - top - bottom
     n = len(rows)
+    multiple = len({r.get("instrument") for r in rows}) > 1
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
         'font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">',
-        f'<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">{esc("moca core-v1 score by version")}</text>',
-        f'<text x="8" y="40" font-size="11.5" fill="#94a3b8">{esc("overall = TB2 core ∪ authored-v1 cells, equal weight per cell (D11) · whiskers: 95 % task-bootstrap CI")}</text>',
+        f'<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">{esc("moca score by version")}</text>',
+        f'<text x="8" y="40" font-size="11.5" fill="#94a3b8">{esc("overall = TB2 core ∪ authored cells, equal weight per cell (D11) · whiskers: 95 % task-bootstrap CI")}</text>',
     ]
     for i in range(5):
         val = i * 25
@@ -1433,7 +1474,10 @@ def svg_trend(rows: list[dict]) -> str:
     prev: tuple[float, float] | None = None
     for idx, row in enumerate(rows):
         x = x_at(idx)
-        out.append(f'<text x="{x:.1f}" y="{height - 12}" font-size="11" fill="#cbd5e1" text-anchor="middle">{esc(row["version"])}</text>')
+        label = row["version"]
+        if multiple and row.get("instrument") not in ("", "—", None):
+            label += f" · {str(row['instrument']).replace('core-', '')}"
+        out.append(f'<text x="{x:.1f}" y="{height - 12}" font-size="11" fill="#cbd5e1" text-anchor="middle">{esc(label)}</text>')
         if not row["overall"]:
             out.append(f'<circle cx="{x:.1f}" cy="{top + plot_h - 6:.1f}" r="3.5" fill="none" stroke="#94a3b8" stroke-width="1.5"/>')
             prev = None
@@ -1456,17 +1500,26 @@ def svg_trend(rows: list[dict]) -> str:
 
 def render_history_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     rows = moca_history(jobs, task_side)
-    body: list[str] = ["<h1>moca release history — core-v1</h1>"]
+    body: list[str] = ["<h1>moca release history</h1>"]
     if not rows:
         body.append(
             '<div class="note">No core runs yet. Run <code>AGENTS=moca JOB_LABEL=vX ./scripts/bench.sh run core -y</code> '
             "(and the matching authored job, <code>make authored</code>) and rebuild the site (<code>make site</code>).</div>"
         )
         return page("History", "history", "", "\n".join(body))
+    instruments = []
+    for r in rows:
+        if r["instrument"] != "—" and r["instrument"] not in instruments:
+            instruments.append(r["instrument"])
+    detail = ", ".join(
+        f"{label} ({_CORE_INSTRUMENT_SIZES[label]} cells × 3 attempts)"
+        if label in _CORE_INSTRUMENT_SIZES else label
+        for label in instruments
+    ) or "core"
     body.append(
-        '<div class="sub">moca release timeline on the frozen core-v1 instrument (12 cells × 3 attempts, '
-        "<code>AGENTS=moca</code>); overall = TB2 core ∪ authored-v1 cells, equal weight per cell (D11). "
-        "A version without both jobs is marked incomplete.</div>"
+        f'<div class="sub">moca release timeline on the frozen core instruments ({esc(detail)}, '
+        "<code>AGENTS=moca</code>); overall = TB2 core ∪ authored cells, equal weight per cell (D11). "
+        "Rows never pool across instruments, and a version without both jobs is marked incomplete.</div>"
     )
     body.append('<div class="chart">' + svg_trend(rows) + "</div>")
     trows = []
@@ -1486,6 +1539,7 @@ def render_history_page(jobs: list[dict], task_side: dict[str, str]) -> str:
         trows.append(
             [
                 f'<strong>{esc(r["version"])}</strong>{status}',
+                f'<span class="chip">{esc(r["instrument"])}</span>',
                 esc(r["date"]),
                 pair_txt(r["overall"]),
                 pair_txt(r["tb2"]),
@@ -1499,15 +1553,15 @@ def render_history_page(jobs: list[dict], task_side: dict[str, str]) -> str:
         )
     body.append(
         table(
-            ["version", "date", "overall (95 % CI)", "TB2 core", "authored-v1", "tokens / solved",
-             "median / p90 agent time", "solved", "exceptions", "runs"],
+            ["version", "instrument", "date", "overall (95 % CI)", "TB2 core", "authored",
+             "tokens / solved", "median / p90 agent time", "solved", "exceptions", "runs"],
             trows,
-            num_cols={5, 6, 7},
+            num_cols={6, 7, 8},
         )
     )
     body.append(
         '<div class="sub">Core cannot resolve below ~20 pts at k = 3 — read a flat row as '
-        '"no regression detected at core-v1 resolution", not as equality.</div>'
+        '\"no regression detected at core resolution\", not as equality.</div>'
     )
     return page("History", "history", "", "\n".join(body))
 
