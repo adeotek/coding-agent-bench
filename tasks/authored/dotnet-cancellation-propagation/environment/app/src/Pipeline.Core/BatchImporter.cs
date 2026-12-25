@@ -6,17 +6,20 @@ public sealed class BatchImporter
     private readonly IBatchSource _source;
     private readonly IEnricher _enricher;
     private readonly IBatchWriter _writer;
+    private readonly int _parallelism;
 
-    public BatchImporter(IBatchSource source, IEnricher enricher, IBatchWriter writer)
+    public BatchImporter(IBatchSource source, IEnricher enricher, IBatchWriter writer, int parallelism = 1)
     {
         _source = source;
         _enricher = enricher;
         _writer = writer;
+        _parallelism = parallelism;
     }
 
     /// <summary>Imports one batch and returns the number of enriched items written.</summary>
     public async Task<int> ImportAsync(CancellationToken cancellationToken = default)
     {
+        _ = _parallelism;
         var items = await _source.ReadAsync(CancellationToken.None);
         var enriched = new List<EnrichedItem>(items.Count);
         foreach (var item in items)

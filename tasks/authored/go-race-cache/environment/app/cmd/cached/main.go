@@ -10,12 +10,12 @@ import (
 )
 
 func main() {
-	c := cache.New(5*time.Second, nil)
+	c := cache.New(16, 5*time.Second, nil)
 	for i, arg := range os.Args[1:] {
 		key := fmt.Sprintf("k%d", i)
 		c.Set(key, arg)
 		fmt.Printf("%s=%s\n", key, arg)
 	}
 	st := c.Stats()
-	fmt.Printf("entries=%d sets=%d\n", st.Entries, st.Sets)
+	fmt.Printf("entries=%d sets=%d live=%d\n", st.Entries, st.Sets, st.Live)
 }

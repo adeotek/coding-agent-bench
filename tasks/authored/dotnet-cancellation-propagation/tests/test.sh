@@ -18,7 +18,7 @@ out=$(dotnet build "$proj" -c Release --no-restore --nologo 2>&1) || fail "dotne
 out=$(dotnet test "$proj" -c Release --no-restore --no-build --nologo 2>&1) || fail "dotnet test failed: $out"
 grep -q "Passed!" <<<"$out" || fail "dotnet test did not report a passing run: $out"
 grep -Eq "Failed:[[:space:]]+0([^0-9]|$)" <<<"$out" || fail "test failures were reported: $out"
-grep -Eq "Total:[[:space:]]+7([^0-9]|$)" <<<"$out" || fail "unexpected test count (want 7 = 3 visible + 4 hidden): $out"
+grep -Eq "Total:[[:space:]]+11([^0-9]|$)" <<<"$out" || fail "unexpected test count (want 11 = 4 visible + 7 hidden): $out"
 
 if [ "$ok" = 1 ]; then
   echo 1 > /logs/verifier/reward.txt

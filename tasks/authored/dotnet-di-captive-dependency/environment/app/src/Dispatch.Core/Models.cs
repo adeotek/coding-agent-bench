@@ -22,3 +22,18 @@ public sealed class RequestContext : IRequestContext
 
 /// <summary>An order stamped with the tenant that created it.</summary>
 public sealed record Order(string Id, string Tenant, decimal Amount);
+
+/// <summary>Counts created and disposed tracked resources.</summary>
+public interface IScopeAudit
+{
+    int Created { get; }
+    int Disposed { get; }
+    void RecordCreated();
+    void RecordDisposed();
+}
+
+/// <summary>A scoped disposable resource used to observe scope lifetimes.</summary>
+public interface ITrackedResource : IDisposable
+{
+    string Name { get; }
+}

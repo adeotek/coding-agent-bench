@@ -10,21 +10,25 @@ rm -f /logs/verifier/reward.txt
 
 export GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod GOCACHE=/tmp/gocache CGO_ENABLED=1
 
-# Restore the pristine visible tests and add the hidden concurrency tests.
+# Restore the pristine visible tests and add the hidden contract tests.
 cp /tests/cache_test.go internal/cache/cache_test.go
 cp /tests/hidden_test.go internal/cache/hidden_test.go
 
 out=$(go vet ./... 2>&1) || fail "go vet failed: $out"
-out=$(go test -v -race -timeout 25s ./internal/cache 2>&1) || fail "go test -race failed: $out"
-grep -q -- "--- PASS: TestSetGetAndTTL" <<<"$out" || fail "visible TTL test did not run/pass: $out"
-grep -q -- "--- PASS: TestDeleteRemovesKey" <<<"$out" || fail "visible delete test did not run/pass: $out"
-grep -q -- "--- PASS: TestHiddenConcurrentAccessKeepsCountersExact" <<<"$out" \
-  || fail "hidden concurrency/counters test did not run/pass: $out"
-grep -q -- "--- PASS: TestHiddenExpiryAndCounters" <<<"$out" \
-  || fail "hidden expiry/counters test did not run/pass: $out"
+out=$(go test -v -race -timeout 40s -skip 'TestHiddenPerf' ./internal/cache 2>&1) \
+  || fail "go test -race failed: $out"
+for t in TestSetGetAndTTL TestDeleteReportsRemoval TestPeekReturnsLiveValue \
+         TestHiddenEvictionCountersTimeline TestHiddenLRUEvictionOrder \
+         TestHiddenConcurrentExactCounters TestHiddenConcurrentEvictionStress; do
+  grep -q -- "--- PASS: $t " <<<"$out" || fail "test $t did not run/pass: $out"
+done
 if grep -q "DATA RACE" <<<"$out"; then
   fail "race detector reported a data race: $out"
 fi
+
+out=$(go test -v -timeout 20s -run 'TestHiddenPerf' ./internal/cache 2>&1) \
+  || fail "perf test failed: $out"
+grep -q -- "--- PASS: TestHiddenPerf " <<<"$out" || fail "perf test did not run/pass: $out"
 
 if [ "$ok" = 1 ]; then
   echo 1 > /logs/verifier/reward.txt

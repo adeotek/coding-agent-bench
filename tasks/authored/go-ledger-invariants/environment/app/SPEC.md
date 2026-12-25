@@ -1,62 +1,88 @@
 # Ledger specification
 
-The ledger is a small double-entry bookkeeping module used by `cmd/ledgerctl`. This file is the
-contract; the tests in `internal/*/hidden` (not visible here) check it directly.
+This file is the contract for the `example.test/ledger` module. The hidden grading tests check it
+directly, beyond the happy-path visible tests.
 
-## Invariants
+## 1. Money
 
-### 1. Exact split allocation
+`money.Cents` is a signed 64-bit cent amount.
 
-`money.Split(amount Cents, weights []int) ([]Cents, error)` divides `amount` across `weights`
-proportionally:
+- `Cents.String()` renders the amount with exactly two decimals and a leading `-` for negative
+  values: `12.34`, `-0.05`, `0.00`. Zero never renders as `-0.00`.
+- `money.Parse(text)` accepts, after trimming surrounding whitespace: an optional `-` sign, one or
+  more decimal digits (leading zeros allowed), optionally followed by `.` and exactly two digits.
+  No `+` sign, no grouping separators, no spaces inside the number. It returns `money.ErrInvalid`
+  for anything else, and also when the value does not fit in an `int64` of cents.
+  `Parse("-0.00")` returns `0`.
+- `money.Split(amount Cents, weights []int) ([]Cents, error)` divides `amount` across `weights`:
 
-- `sum(parts) == amount` — never lose or gain a cent;
-- every part is the floor or the ceiling of its exact quota `amount * w_i / total` (so equal
-  weights differ by at most one cent);
-- leftover cents (the gap between `amount` and the sum of the floors) go to the largest fractional
-  remainders (`amount * w_i mod total`), ties broken by the earlier index;
-- a negative `amount` splits symmetrically and every part carries the sign;
-- no weights, all-zero weights or any negative weight return `money.ErrInvalidWeights` (no panic).
+  - `sum(parts) == amount` — never lose or gain a cent;
+  - every part is the floor or the ceiling of its exact quota `amount * w_i / total` (so equal
+    weights differ by at most one cent);
+  - the leftover cents (the gap between `amount` and the sum of the floors) go to the largest
+    fractional remainders (`amount * w_i mod total`), ties broken by the earlier index;
+  - a negative `amount` splits symmetrically and every part carries the sign;
+  - empty weights, all-zero weights or any negative weight return `money.ErrInvalidWeights`
+    (never panic).
 
-### 2. Posting order
+## 2. Accounts and posting
 
-A transaction gets the next posting sequence (`Seq`, starting at 1) when `Post` accepts it.
-`Ledger.Statement` orders lines by `Date` ascending and, for equal dates, by `Seq` ascending.
+- `Ledger.OpenAccount(id, name)` rejects a blank id with `ErrInvalid` and a duplicate id with
+  `ErrDuplicateAccount`.
+- `Ledger.Post(tx)` validates in this order and rejects with the given sentinel (errors.Is must
+  match):
+  1. blank `ID` or fewer than two postings → `ErrInvalid`;
+  2. any posting on an account that was never opened → `ErrUnknownAccount`;
+  3. postings that do not sum to zero → `ErrUnbalanced`;
+  4. a non-empty `Ref` that was already used by an accepted transaction → `ErrDuplicateRef`.
+  An empty `Ref` is allowed and never counts as a duplicate.
+- A rejected `Post` changes no state: no balance, no statement line, no consumed sequence number,
+  no recorded reference.
+- An accepted `Post` gets the next sequence number (`Seq`, starting at 1), stores a copy of the
+  transaction, records its non-empty `Ref`, and updates balances.
+- Multiple postings on the same account inside one transaction are allowed and keep their posting
+  order.
+- `Ledger.Balance(id)` returns the sum of all postings on the account, or `ErrUnknownAccount` for an
+  unknown id. It must be fast with respect to the number of accepted transactions: tens of
+  thousands of postings followed by tens of thousands of `Balance` calls complete in well under a
+  second.
+- `Ledger.Accounts()` returns the opened accounts ordered by id. `Ledger.Transactions()` returns the
+  accepted transactions in acceptance order.
 
-### 3. Half-open period
+## 3. Statements
 
-`Ledger.Statement(id, from, to)` selects postings with `from <= Date < to`. A posting dated exactly
-`to` is excluded; one dated exactly `from` is included.
+`Ledger.Statement(id, from, to)` returns the account's postings inside the **half-open** period
+`[from, to)` — a posting dated exactly `to` is excluded, one dated exactly `from` is included — or
+`ErrUnknownAccount` for an unknown id.
 
-### 4. Running balance
+- Ordering: `Date` ascending, then `Seq` ascending, then posting order within a transaction (a
+  transaction may contribute several lines for the same account on the same date).
+- `Running` is the account balance after each line, starting from the **opening balance**: the sum
+  of all postings on that account dated strictly before `from`.
+- An empty period (or `from == to`) returns no lines without error.
 
-Each `StatementLine.Running` is the account's balance after that line, starting from the balance
-of all postings dated strictly before `from` (the opening balance).
+## 4. Statement CSV
 
-### 5. Strict posting and account validation
-
-- `Ledger.Post` rejects a transaction whose postings do not sum to zero (`ledger.ErrUnbalanced`),
-  that uses an account that was never opened (`ledger.ErrUnknownAccount`), that has a blank `ID` or
-  fewer than two postings (`ledger.ErrInvalid`), or whose non-empty `Ref` was already used
-  (`ledger.ErrDuplicateRef`, errors.Is must match).
-- A rejected `Post` changes no state: no balance, no statement line, no consumed `Seq`, no recorded
-  `Ref`.
-- `Ledger.OpenAccount` rejects a duplicate id (`ledger.ErrDuplicateAccount`) and a blank id
-  (`ledger.ErrInvalid`).
-- An empty `Ref` is allowed and never counts as a duplicate.
-
-### 6. Statement CSV
-
-`report.FormatStatement` writes the header
+`report.FormatStatement(lines)` produces RFC 4180 CSV with a header row
 
 ```
 date,txn,seq,desc,amount,running
 ```
 
-and one row per line with `date` as `YYYY-MM-DD`, `seq` decimal, and `amount`/`running` rendered by
-`money.Cents.String()` (`12.34`, `-0.05`).
+and one row per line: `date` as `YYYY-MM-DD`, `seq` decimal, `amount` and `running` rendered by
+`money.Cents.String()`. Any field containing a comma, a double quote, or a line break must be
+quoted, and embedded double quotes doubled. Rows end with `\n`.
 
-## Example
+## 5. Concurrency
 
-Posting two transactions on account `A` (opening 10.00 before the period, then 2.00 in the period)
-yields a statement whose first in-period line has `Running = 12.00`.
+A `Ledger` is safe for concurrent use: `OpenAccount`, `Post`, `Balance`, `Statement`, `Accounts`
+and `Transactions` may be called from many goroutines at once without data races, and each call
+observes a consistent state. `go test -race ./...` must pass.
+
+## 6. Adapters
+
+`internal/api` (`Service`) is a context-aware facade over the ledger: every method first checks
+`ctx.Err()` and returns it when done; `AllocateAndPost` builds one balanced transaction from
+`money.Split` (a negative posting of the full amount on the source account and one positive posting
+per target, in target order), posts it, and returns it — nothing is stored when posting fails.
+`internal/store` saves and reloads a ledger snapshot as JSON; `internal/audit` renders a journal.

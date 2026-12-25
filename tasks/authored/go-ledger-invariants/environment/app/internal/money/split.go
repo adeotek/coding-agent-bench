@@ -5,7 +5,7 @@ import "errors"
 // ErrInvalidWeights marks a weights slice that cannot be split across.
 var ErrInvalidWeights = errors.New("money: invalid weights")
 
-// Split divides amount across weights proportionally. See SPEC.md invariant 1.
+// Split divides amount across weights proportionally. See SPEC.md section 1.
 func Split(amount Cents, weights []int) ([]Cents, error) {
 	total := 0
 	for _, w := range weights {

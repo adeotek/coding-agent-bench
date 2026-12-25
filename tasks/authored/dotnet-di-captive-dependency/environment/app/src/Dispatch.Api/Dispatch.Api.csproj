@@ -11,5 +11,6 @@
   <ItemGroup>
     <ProjectReference Include="../Dispatch.Core/Dispatch.Core.csproj" />
     <ProjectReference Include="../Dispatch.Infra/Dispatch.Infra.csproj" />
+    <ProjectReference Include="../Dispatch.Runtime/Dispatch.Runtime.csproj" />
   </ItemGroup>
 </Project>
