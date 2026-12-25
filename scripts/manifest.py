@@ -65,13 +65,34 @@ def run(cmd: list[str], cwd: Path | None = None) -> str | None:
 
 def repo_state(repo: Path) -> dict:
     commit = run(["git", "-C", str(repo), "rev-parse", "HEAD"])
-    status = run(["git", "-C", str(repo), "status", "--porcelain"])
     branch = run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"])
+    status: str | None = None
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), "status", "--porcelain"],
+            capture_output=True, text=True, timeout=30,
+        )
+        if proc.returncode == 0:
+            status = proc.stdout.rstrip("\r\n")
+    except Exception:
+        status = None
+    dirty_non_site: list[str] = []
+    if status is not None:
+        for line in status.splitlines():
+            if len(line) < 4:
+                continue
+            path = line[3:].strip()
+            if " -> " in path:
+                path = path.split(" -> ", 1)[1].strip()
+            if path != "site" and not path.startswith("site/"):
+                dirty_non_site.append(path)
     return {
         "commit": commit,
         "short": commit[:7] if commit else None,
         "branch": branch,
         "dirty": None if status is None else bool(status.strip()),
+        "dirty_bench": None if status is None else bool(dirty_non_site),
+        "dirty_non_site": dirty_non_site[:10],
     }
 
 

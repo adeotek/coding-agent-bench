@@ -61,6 +61,24 @@ def main() -> int:
           plain.default_tools is None and plain.reasoning_effort is None and plain.max_turns is None,
           str(plain))
     check("custom adapter keeps the upstream agent name", p.Pi.name() == "pi", p.Pi.name())
+    check("Pi declares no native web tools (structurally web-less)", p.Pi.capabilities.native_web_tools is False)
+
+    # web-tool guard: no web/browser name may enter the default-tools whitelist
+    check("web_capable_tools flags web*/browser* names",
+          p.web_capable_tools(["read", "web", "web_search", "browser_exec", "bash"])
+          == ["web", "web_search", "browser_exec"],
+          str(p.web_capable_tools(["read", "web", "web_search", "browser_exec", "bash"])))
+    check("the parity seven are not web-capable", p.web_capable_tools(tools) == [])
+    try:
+        p.PiOptions(default_tools=["read", "webfetch"])
+        check("PiOptions rejects a web tool in default_tools", False, "no ValidationError")
+    except ValueError as exc:
+        check("PiOptions rejects a web tool in default_tools", "webfetch" in str(exc), str(exc))
+    try:
+        p.PiOptions(default_tools=["browser_exec"])
+        check("PiOptions rejects a browser tool in default_tools", False, "no ValidationError")
+    except ValueError as exc:
+        check("PiOptions rejects a browser tool in default_tools", "browser_exec" in str(exc), str(exc))
 
     print()
     if FAILS:

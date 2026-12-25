@@ -22,7 +22,7 @@ spec.loader.exec_module(rc)
 FAILS: list[str] = []
 KNOBS = ("MOCA_VERSION", "MOCA_MODE", "MOCA_MAX_STEPS", "AGENTS",
          "ZEN_MODEL", "ZEN_EFFORT", "TASK_NAMES", "TASK_FILE", "LOCAL_TASKS", "SHARD", "N_ATTEMPTS",
-         "HERMES_VERSION", "HERMES_BASE_URL")
+         "HERMES_VERSION", "HERMES_BASE_URL", "OPENCODE_VERSION", "PI_VERSION", "WEB_POLICY")
 
 
 def check(name: str, cond: bool, detail: str = "") -> None:
@@ -136,6 +136,54 @@ def main() -> int:
     check("HERMES_VERSION overrides the pin", (h.get("kwargs") or {}).get("version") == "v1.0.6", str(h))
     check("HERMES_BASE_URL overrides the gateway", h.get("base_url") == "https://zen.example.test/v1", str(h))
     check("AGENTS=hermes renders one arm", len(cfg["agents"]) == 1, str(cfg["agents"]))
+
+    # --- WEB_POLICY=disabled is the default (core-v2 / full-v3 parity) ------
+    cfg, err = build_with(TASK_NAMES="fix-git")
+    oc_kw = by_import(cfg, "agents.opencode_v2:OpenCodeV2").get("kwargs") or {}
+    pi_kw = by_import(cfg, "agents.pi:Pi").get("kwargs") or {}
+    h_kw = by_import(cfg, "agents.hermes:Hermes").get("kwargs") or {}
+    check("web default: opencode + hermes get disable_web_search",
+          oc_kw.get("disable_web_search") is True and h_kw.get("disable_web_search") is True,
+          str((oc_kw, h_kw)))
+    check("web default: moca and pi carry no disable flag (moca has no switch; pi has no web tool)",
+          "disable_web_search" not in moca_kwargs(cfg) and "disable_web_search" not in pi_kw,
+          str((moca_kwargs(cfg), pi_kw)))
+    check("web default: render warns that moca keeps its built-in web tool",
+          "moca has no config/CLI switch" in err and "make contamination" in err, err)
+    check("web default: opencode kwargs also keep version + parity overlay",
+          set(oc_kw) == {"version", "opencode_config", "disable_web_search"}
+          and oc_kw["opencode_config"] == {"agent": {"build": {"reasoningEffort": "low", "steps": 250}}},
+          str(oc_kw))
+    check("web default: hermes kwargs are the parity set + disable flag",
+          set(h_kw) == {"version", "reasoning_effort", "max_turns", "disable_web_search"}, str(h_kw))
+
+    cfg, err = build_with(TASK_NAMES="fix-git", AGENTS="opencode,pi")
+    check("web default: AGENTS without moca prints no moca web warning",
+          "moca has no config/CLI switch" not in err, err)
+    check("web default: opencode arm alone still gets the deny",
+          (by_import(cfg, "agents.opencode_v2:OpenCodeV2").get("kwargs") or {}).get("disable_web_search") is True)
+
+    cfg, err = build_with(TASK_NAMES="fix-git", WEB_POLICY="default")
+    check("WEB_POLICY=default leaves opencode/hermes untouched",
+          "disable_web_search" not in (by_import(cfg, "agents.opencode_v2:OpenCodeV2").get("kwargs") or {})
+          and "disable_web_search" not in (by_import(cfg, "agents.hermes:Hermes").get("kwargs") or {})
+          and "moca has no config/CLI switch" not in err,
+          str(cfg["agents"]) + err)
+    check("WEB_POLICY=default still keeps the parity knobs",
+          (by_import(cfg, "agents.opencode_v2:OpenCodeV2").get("kwargs") or {}).get("opencode_config")
+          == {"agent": {"build": {"reasoningEffort": "low", "steps": 250}}}
+          and (by_import(cfg, "agents.hermes:Hermes").get("kwargs") or {}).get("max_turns") == 250)
+
+    cfg, err = build_with(TASK_NAMES="fix-git", WEB_POLICY="Disabled")
+    check("WEB_POLICY is case-insensitive",
+          (by_import(cfg, "agents.opencode_v2:OpenCodeV2").get("kwargs") or {}).get("disable_web_search") is True,
+          err)
+    try:
+        build_with(TASK_NAMES="fix-git", WEB_POLICY="bogus")
+    except SystemExit as exc:
+        check("unknown WEB_POLICY fails at render", "WEB_POLICY" in str(exc), str(exc))
+    else:
+        check("unknown WEB_POLICY fails at render", False, "no SystemExit raised")
 
     print()
     if FAILS:

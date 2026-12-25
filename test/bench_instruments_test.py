@@ -2,7 +2,7 @@
 """Contract tests for the core/full/all instrument profiles (no spend).
 
 Pins what scripts/render_config.py renders for the frozen instruments:
-  * core  -> docs/tb2-core-v1.txt: 12 cells, k=3, no watch/task-side cell, all 8 categories;
+  * core  -> docs/tb2-core-v2.txt: 14 cells (6 anchors + 8 signals), k=3, no watch/task-side cell;
   * full  -> docs/tb2-full-v2.txt: 41 rendered cells (build-cython-ext dropped), k=3;
   * all   -> terminal-bench@2.0 with no task_names (89 tasks), k=3;
   * subset stays legacy; TASK_FILE overrides every profile; bad input exits before a job.
@@ -26,7 +26,8 @@ spec.loader.exec_module(rc)
 FAILS: list[str] = []
 KNOBS = ("MOCA_VERSION", "MOCA_MODE", "MOCA_MAX_STEPS", "AGENTS",
          "ZEN_MODEL", "ZEN_EFFORT", "TASK_NAMES", "TASK_FILE", "LOCAL_TASKS", "SHARD", "N_ATTEMPTS",
-         "N_CONCURRENT", "HERMES_VERSION", "HERMES_BASE_URL", "ALLOW_DEFECTIVE", "N_TASKS")
+         "N_CONCURRENT", "HERMES_VERSION", "HERMES_BASE_URL", "ALLOW_DEFECTIVE", "N_TASKS",
+         "WEB_POLICY", "OPENCODE_VERSION", "PI_VERSION")
 
 
 def check(name: str, cond: bool, detail: str = "") -> None:
@@ -76,7 +77,8 @@ def main_exits(argv: list[str]) -> str | None:
 
 
 def main() -> int:
-    core_names = task_names(REPO / "docs" / "tb2-core-v1.txt")
+    core_names = task_names(REPO / "docs" / "tb2-core-v2.txt")
+    core_v1_names = task_names(REPO / "docs" / "tb2-core-v1.txt")
     full_names = task_names(REPO / "docs" / "tb2-full-v2.txt")
     v1_names = task_names(REPO / "docs" / "tb2-full-v1.txt")
 
@@ -85,13 +87,49 @@ def main() -> int:
     if cfg:
         ds = cfg["datasets"][0]
         check("core job is cab-core-…", cfg["job_name"].startswith("cab-core-"), cfg["job_name"])
-        check("core renders the frozen 12 cells", len(ds.get("task_names") or []) == 12, str(ds))
-        check("core list matches docs/tb2-core-v1.txt", ds.get("task_names") == core_names)
+        check("core renders the frozen 14 cells", len(ds.get("task_names") or []) == 14, str(ds))
+        check("core list matches docs/tb2-core-v2.txt", ds.get("task_names") == core_names)
         check("core attempts default to 3", cfg["n_attempts"] == 3, str(cfg["n_attempts"]))
+        check("core-v2 renders no drop warning (all cells measurable)",
+              "dropping" not in err, err[:200])
+        check("render warns that moca keeps its built-in web tool under WEB_POLICY=disabled",
+              "moca has no config/CLI switch" in err, err[:300])
+
+    check("core-v1 stays frozen (12 cells, extract-elf present)",
+          len(core_v1_names) == 12 and "extract-elf" in core_v1_names, str(core_v1_names))
+    check("core-v2 replaces extract-elf", "extract-elf" not in core_names, str(core_names))
+    check("core-v2 swaps mteb-retrieve for torch-pipeline-parallelism (21.5 GB image)",
+          "torch-pipeline-parallelism" in core_names and "mteb-retrieve" not in core_names,
+          str(core_names))
+    import hashlib as _hashlib
+    core_file_sha = _hashlib.sha256((REPO / "docs" / "tb2-core-v2.txt").read_bytes()).hexdigest()
+    core_list_sha = _hashlib.sha256(json.dumps(sorted(core_names), sort_keys=True,
+                                                separators=(",", ":")).encode()).hexdigest()
+    check("core-v2 file is frozen (sha256 matches the prereg)",
+          core_file_sha == "d185587379c12c352cf16056bbc2380350051893193fabe3176fcc3764811b5a",
+          core_file_sha)
+    check("core-v2 rendered list sha256 matches the prereg",
+          core_list_sha == "9cc69b55d8c6ea1a05bf8baac9cb23bf13569886e951e31bcaef9c268e40b870",
+          core_list_sha)
+    roles = {}
+    for line in (REPO / "docs" / "tb2-core-v2.txt").read_text().splitlines():
+        parts = line.split()
+        if line.strip() and not line.lstrip().startswith("#") and len(parts) >= 2:
+            roles[parts[0]] = parts[1]
+    check("core-v2 has 6 anchors + 8 signals matching its cells",
+          sum(1 for r in roles.values() if r == "anchor") == 6
+          and sum(1 for r in roles.values() if r == "signal") == 8
+          and set(roles) == set(core_names), str(roles))
+    check("core-v2 anchors are the documented six",
+          {t for t, r in roles.items() if r == "anchor"}
+          == {"fix-git", "mailman", "overfull-hbox", "multi-source-data-merger",
+              "password-recovery", "custom-memory-heap-crash"},
+          str(sorted(t for t, r in roles.items() if r == "anchor")))
 
     meta = json.loads((REPO / "docs" / "tb2-meta.json").read_text())["tasks"]
     cats = {meta[t]["category"] for t in core_names if t in meta}
-    check("core spans all 8 categories", len(cats) == 8, str(sorted(cats)))
+    check("core-v2 spans 11 categories",
+          len(cats) == 11 and cats == {meta[t]["category"] for t in core_names}, str(sorted(cats)))
     measurable = numbers(REPO / "docs" / "tb2-measurable.txt")
     watch = numbers(REPO / "docs" / "tb2-watch.txt")
     task_side = set(json.loads((REPO / "docs" / "task-side.json").read_text()).get("tasks") or {})
@@ -129,7 +167,16 @@ def main() -> int:
 
     cfg, _, exc = build_with("full", TASK_FILE="docs/tb2-core-v1.txt")
     check("TASK_FILE overrides a profile's frozen list",
-          exc is None and cfg is not None and cfg["datasets"][0].get("task_names") == core_names, str(exc))
+          exc is None and cfg is not None and cfg["datasets"][0].get("task_names") == core_v1_names, str(exc))
+
+    cfg, err, exc = build_with("core", TASK_NAMES="pytorch-model-cli,fix-git")
+    check("TASK_NAMES narrows a frozen list (Stage-2 confirmation run)",
+          exc is None and cfg is not None
+          and cfg["datasets"][0].get("task_names") == ["fix-git", "pytorch-model-cli"]
+          and "narrows the core list to 2 of 14" in err, str(exc or (cfg or {}).get("datasets")) + err)
+    cfg, _, exc = build_with("core", TASK_NAMES="not-a-core-cell")
+    check("TASK_NAMES rejects a name outside the frozen list",
+          cfg is None and exc is not None and "not in the core frozen list" in exc, str(exc))
 
     authored_names = task_names(REPO / "docs" / "authored-v1.txt")
     check("authored-v1 list has the six Go/.NET cells",
@@ -167,9 +214,11 @@ def main() -> int:
     check("authored list check rejects names missing from tasks/authored",
           msg is not None and "missing from tasks/authored" in msg, str(msg))
     check("Makefile has authored target", "authored: ## run the authored-v1" in mk and "run authored" in mk)
-    check("Makefile has release target running core then authored",
-          "release: ## run core-v1 + authored-v1" in mk
+    check("Makefile has release target running core-v2 then authored",
+          "release: ## run core-v2 + authored-v1" in mk
           and "run core && ./scripts/bench.sh run authored" in mk)
+    check("Makefile core/regress targets name core-v2",
+          "core: ## run the core-v2 instrument" in mk and "gate a core-v2 + authored-v1 release" in mk)
 
     msg = main_exits(["bogus"])
     check("unknown profile exits with the profile list",
