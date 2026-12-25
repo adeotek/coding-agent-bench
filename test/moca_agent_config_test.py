@@ -19,7 +19,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
-from agents.moca import agent_config, effort_supported, permission_flags  # noqa: E402
+from agents.moca import MocaOptions, agent_config, effort_supported, permission_flags  # noqa: E402
 
 FAILS: list[str] = []
 
@@ -56,6 +56,15 @@ def main() -> int:
     expect_error("missing provider/model is refused", lambda: agent_config("deepseek-v4.1-flash"))
     expect_error("unknown effort value is refused",
                  lambda: agent_config("opencode-go/x", effort="ultra"))
+
+    # moca v0.9.7 has no switch for its built-in `web` tool (fetch/search is
+    # unconditional); Harbor's shared disable_web_search option is refused
+    # rather than recording a config that claims a policy it cannot enforce.
+    check("options accept the supported knobs",
+          MocaOptions(version="v0.9.7", max_steps=250, mode="yolo", effort="low").effort == "low")
+    check("options default disable_web_search to False", MocaOptions().disable_web_search is False)
+    expect_error("disable_web_search=true is refused (no moca web toggle)",
+                 lambda: MocaOptions(disable_web_search=True))
 
     # modelEffort arrived in v0.7.11; older pins strict-decode the config and
     # would reject the key, so run() drops it for them (bisect-friendly).

@@ -21,7 +21,7 @@ scripts/bench.sh        main entry point (setup | doctor | probe | dry-run | run
 scripts/render_config.py renders the effective Harbor JobConfig JSON per profile
 scripts/bench_report.py re-derives the report tables from results/jobs (runs|summary|matrix|steps|compare|json)
 scripts/compare_arms.py paired multi-arm comparison from results/jobs: tables + SVG charts (make arms)
-scripts/regress.py      core-v1 + authored-v1 release gate against docs/moca-baseline.json
+scripts/regress.py      core-v2 + authored-v1 two-stage release gate against docs/moca-baseline.json (schema 2)
 scripts/topup_cells.py  adaptive top-up selector for a full/authored base job or pooled shards (second leg to k=10)
 scripts/screen_cells.py candidate cells from a screen job (band/spread; watch/task-side excluded)
 scripts/build_site.py   builds the static site in site/ from results/jobs (make site; run after every run)
@@ -34,12 +34,14 @@ docs/tb2-measurable.txt      the 78 cells whose oracle passes here (derived; mak
 docs/tb2-watch.txt           the 11 cells that are not healthy (derived; make runlist)
 docs/tb2-subset-24.txt       the comparison set: the fixed 12 + 12 cells moca cannot pass cheaply
 docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 round (subset-24 + 4 never-run cells)
-docs/tb2-core-v1.txt         core-v1 frozen instrument: 12 cells (5 anchors + 7 signal), frozen 2026-12-19
+docs/tb2-core-v1.txt         core-v1 frozen instrument: 12 cells (5 anchors + 7 signal), frozen 2026-12-19 (history)
+docs/tb2-core-v2.txt         core-v2 frozen instrument: 14 cells (6 anchors + 8 signals), frozen 2026-12-25; replaces extract-elf, roles drive the two-stage gate
 docs/tb2-full-v1.txt         full-v1 frozen instrument: content-identical to tb2-comparison-27 (stock baseline)
 docs/tb2-full-v2.txt         full-v2 frozen instrument: full-v1 + 14 screened candidate cells (41 rendered → 39 scoreable)
 docs/topup-full-v2.txt        full-v2 adaptive top-up cells selected from the base round (22 cells; executed 2026-12-22/24)
 docs/screen-2026-12-20.md    generated 51-cell screen report (moca + opencode, k=3) behind full-v2
 docs/prereg-core-v1.md       pre-registration of core-v1 and the release-regression thresholds
+docs/prereg-core-v2.md       pre-registration of core-v2 (frozen 2026-12-25): cell roles, two-stage gate, web policy, k=6 baseline
 docs/prereg-full-v1.md       pre-registration of full-v1 (arms, top-up rule, delta = 5 pts)
 docs/prereg-full-v2.md       pre-registration of full-v2 (task list + parity arm configuration, frozen 2026-12-21)
 docs/authored-v1.txt         authored-v1 Go/.NET suite: 6 cells (3 Go, 3 .NET 11), frozen 2026-12-19
@@ -124,25 +126,25 @@ This pulls a small task image, installs each agent CLI inside the container, run
 
 ### 2. Two instruments — core and full (plus all)
 
-Two frozen Terminal-Bench lists drive the sized instruments (`docs/prereg-core-v1.md`, `docs/prereg-full-v2.md`), plus the local authored suite:
+Two frozen Terminal-Bench lists drive the sized instruments (`docs/prereg-core-v2.md`, `docs/prereg-full-v2.md`), plus the local authored suite:
 
 | profile | list | cells | what it is for |
 |---|---|---|---|
-| `core` | `docs/tb2-core-v1.txt` | 12 (5 anchors + 7 signal) | moca release gate + version timeline (`AGENTS=moca`, ~1.4 h, ~$0.45) |
+| `core` | `docs/tb2-core-v2.txt` | 14 (6 anchors + 8 signals) | moca release gate + version timeline (`AGENTS=moca`, ~1.6 h, ~$0.50 at k=3) |
 | `full` | `docs/tb2-full-v2.txt` | 41 rendered → 39 scoreable | four-arm comparison milestone (all arms) |
 | `all` | Terminal-Bench 2.0 | 89 | screening / audits (expensive: hours, GBs of images) |
 | `authored` | `docs/authored-v1.txt` | 6 (3 Go, 3 .NET 11) | local-only Go/.NET suite, run for core and full |
 | `subset` | Terminal-Bench 2.0 | `N_TASKS` (20) | legacy fixed-size subset |
 | `audit` | `TASK_FILE` | — | Harbor oracle/nop pair (zero tokens) |
 
-- **core** is the cheap, frozen release instrument: run it with `AGENTS=moca` on every moca release to gate against `docs/moca-baseline.json` (see Release gate below) and fill the History page. It cannot resolve swings below ~20 pts at k=3; "no regression detected at core-v1 resolution" is its honest flat answer.
-- **full** is the milestone comparison arm set: all four agents, top-up rule from `docs/prereg-full-v2.md`. `full-v2` was frozen 2026-12-21 from the 51-cell screen (`docs/screen-2026-12-20.md`, 14 candidates ≥ 8 gate): full-v1 plus the 14 screened cells. `full-v1` stays the frozen stock-config baseline. `full-v2` runs the **parity contract** (same model, `ZEN_EFFORT=low`, permissive execution, a 250 step/turn cap wherever the adapter exposes one, all built-in code tools exposed, no optional packages/MCP/skills provisioned; native skills/web/MCP/prompt differences are declared residuals in `docs/prereg-full-v2.md` and `docs/plans/2026-12-21-agent-parity.md`). The contract is applied by `render_config.py` to every newly rendered arm config; stock results already in `results/jobs/` were rendered before it and stay labeled stock. `all` is the 89-cell registry for screening and audits.
+- **core** is the cheap, frozen release instrument: run it with `AGENTS=moca` on every moca release to gate against `docs/moca-baseline.json` (see Release gate below) and fill the History page. **core-v2 is frozen 2026-12-25**: it replaces `extract-elf` (ambiguous PIE prompt + solution-fetch magnet) with 6 anchors and 8 signals, and splits the gate in two stages so a noisy signal cell asks for confirmation instead of failing a release. (`mteb-retrieve` was swapped out before freezing for its 21.5 GB image; `torch-pipeline-parallelism` takes the slot.) It cannot resolve swings below ~20 pts at k=3; "no regression detected at core-v2 resolution" is its honest flat answer. `docs/tb2-core-v1.txt` stays frozen for the v0.9.2–v0.9.7 history.
+- **full** is the milestone comparison arm set: all four agents, top-up rule from `docs/prereg-full-v2.md`. `full-v2` was frozen 2026-12-21 from the 51-cell screen (`docs/screen-2026-12-20.md`, 14 candidates ≥ 8 gate): full-v1 plus the 14 screened cells. `full-v1` stays the frozen stock-config baseline. `full-v2` runs the **parity contract** (same model, `ZEN_EFFORT=low`, permissive execution, a 250 step/turn cap wherever the adapter exposes one, all built-in code tools exposed, no optional packages/MCP/skills provisioned; native skills/web/MCP/prompt differences are declared residuals in `docs/prereg-full-v2.md` and `docs/plans/2026-12-21-agent-parity.md`). New renders also run `WEB_POLICY=disabled` (below). Stock results already in `results/jobs/` were rendered before these contracts and stay labeled stock. `all` is the 89-cell registry for screening and audits.
 - **authored** runs the Go/.NET suite (below) as its own local dataset job, never mixed into a `terminal-bench` job — once per core, once per full.
 - Runs take **hours**, not minutes at `N_CONCURRENT=2`; API cost is real. All comparison profiles default to **`N_ATTEMPTS=3`** because one attempt is one draw from a cell's own rate — set `N_ATTEMPTS=1` only for a wiring check, and expect `bench_report.py matrix` to refuse the job.
-- Prefer a **fixed task list** for comparability across runs: `TASK_FILE=docs/tb2-core-v1.txt make dry-run ARGS=core` (TASK_FILE overrides any profile's list, and is how top-ups and screens are run).
+- Prefer a **fixed task list** for comparability across runs: `TASK_FILE=docs/tb2-core-v1.txt make dry-run ARGS=core` (TASK_FILE overrides any profile's list, and is how top-ups and screens are run). `TASK_NAMES=a,b` narrows a frozen-list profile (`core`/`full`/`authored`) to a subset of its own list — that is how a Stage-2 confirmation run re-measures only the flagged signal cells.
 
 ```bash
-make core           # core-v1 instrument (12 cells × 3 attempts; moca release gate)
+make core           # core-v2 instrument (14 cells × 3 attempts; moca release gate)
 make full           # full-v2 comparison instrument (41 rendered cells × 3 attempts)
 make authored       # authored-v1 Go/.NET cells (local-only; 6 × 3 attempts)
 make release        # core then authored — the two release-gate inputs (D12)
@@ -195,20 +197,25 @@ A difference whose CI includes zero is not a finding. Secondary axes (tokens rat
 
 ### Release gate
 
-A moca release is two finished jobs from the same repo commit — `core` and `authored` — gated against `docs/moca-baseline.json`:
+A moca release is two slots from the same repo commit — a `core` slot (one `cab-core-*` job, or a `+`-pooled set such as base + Stage-2 confirmation) and one `cab-authored-*` job — gated against `docs/moca-baseline.json` (schema 2, seeded at k ≥ 6 per core cell):
 
 ```bash
-AGENTS=moca MOCA_VERSION=v0.9.3 JOB_LABEL=v0.9.3 ./scripts/bench.sh run core -y --max-retries 1
-AGENTS=moca MOCA_VERSION=v0.9.3 JOB_LABEL=v0.9.3 ./scripts/bench.sh run authored -y --max-retries 1
-make regress ARGS="<core-job> <authored-job>"   # PASS / WARN / FAIL
+AGENTS=moca MOCA_VERSION=v0.9.8 JOB_LABEL=v0.9.8 ./scripts/bench.sh run core -y --max-retries 1
+AGENTS=moca MOCA_VERSION=v0.9.8 JOB_LABEL=v0.9.8 ./scripts/bench.sh run authored -y --max-retries 1
+make regress ARGS="<core-job> <authored-job>"   # PASS / WARN / CONFIRM_NEEDED / FAIL
 make site
 ```
 
-`scripts/regress.py` (exit 1 on FAIL, 0 on PASS/WARN, 2 on usage/baseline refusal) applies the thresholds fixed in `docs/prereg-core-v1.md`: **FAIL** = missing/unfinished job, anchor < 2/3 where baseline ≥ 2/3, any cell down ≥ 2 of 3 attempts, authored failure where baseline passed 3/3, new exception class > 10 % of trials, score drop CI upper ≤ 0 with McNemar p < 0.10 (per instrument and overall), tokens/solved > 1.25× baseline, p90 agent time > 1.5× baseline; **WARN** = one-attempt slip on an anchor or authored cell, small non-significant score dip, tokens/solved or median-time ratio 1.10–1.25×, overall drop with p ≥ 0.10; **PASS** prints "no regression detected at core-v1 resolution (~20 pts)". A baseline list-sha mismatch, wrong agents/version or different repo commits between the two jobs exits 2. Seed or update the baseline only on acceptance — explicit, in the same PR as the release:
+`scripts/regress.py` (exit 1 FAIL, **3 CONFIRM_NEEDED**, 0 PASS/WARN, 2 refusal) applies the two-stage rules fixed in `docs/prereg-core-v2.md`. **Stage 1** (`core` at k=3): an **anchor** or **authored** cell fails immediately on rate < 2/3 where the baseline is ≥ 80 %, or a ≥ 2-attempt drop (expected = `floor(k × baseline rate)`); a one-attempt slip is a WARN. A **signal** cell with a ≥ 2-attempt drop at k < 6 is not a FAIL: it emits **CONFIRM_NEEDED (exit 3)** and prints the exact Stage-2 command (`TASK_NAMES=<flagged> N_ATTEMPTS=7 AGENTS=moca JOB_LABEL=<version>-core2-confirm ./scripts/bench.sh run core`) plus the pooled re-gate line. **Stage 2** pools the base and confirmation jobs (`make regress ARGS="<core-job>+<confirm-job> <authored-job>"`, k=10): a signal cell FAILs only when a one-sided Fisher exact test vs the baseline cell has p < 0.05 **and** the rate dropped ≥ 25 pts, or it hits 0/10 where the baseline was ≥ 50 %; otherwise the drop is a WARN. Always FAIL: unfinished job, any new exception class > 10 % of scored trials, timeout rate > baseline + 10 pts, score drop with CI upper ≤ 0 and McNemar p < 0.10 (per instrument and overall), `tokens/solved > 1.25×` **and** paired per-task median token ratio CI lower > 1.10×, p90 agent time > 1.5× baseline, and **any contaminated candidate trial**. WARN also covers tokens/solved or median-time ratio 1.10–1.25×, fresh input tokens/solved or estimated $/solved > 1.25×, a confirmation-sample signal drop that does not pass Fisher, an overall drop with p ≥ 0.10, and a contaminated baseline. Refusals (exit 2): wrong slots, a baseline schema ≠ 2 (the core-v1 schema-1 baseline cannot gate core-v2), `model`/`effort`/`web_policy` mismatch between baseline and candidate, task-list sha/tasks mismatch, jobs from different repo commits, or a baseline seed with any core cell below k=6.
+
+A baseline is seeded at **k = 6** per core cell (one `N_ATTEMPTS=6` job, or two pooled k=3 jobs) and records per-cell rates, medians, fresh tokens, estimated cost, roles, model/effort/`web_policy` and `schema: 2`. Seed or update it only on acceptance — explicit, in the same PR as the release:
 
 ```bash
+N_ATTEMPTS=6 AGENTS=moca MOCA_VERSION=v0.9.8 JOB_LABEL=v0.9.8 ./scripts/bench.sh run core
 python3 scripts/regress.py <core-job> <authored-job> --baseline docs/moca-baseline.json --update-baseline
 ```
+
+**Web policy.** `WEB_POLICY=disabled` is the default for every rendered job: OpenCode and Hermes receive Harbor's shared `disable_web_search` option (OpenCode writes `permission: {websearch, webfetch}: "deny"` into `opencode.json`; the Hermes subclass writes `agent.disabled_toolsets: [web, browser]` into `config.yaml`), and Pi ships no native web tool (its `default_tools` whitelist refuses a web/browser name). **moca v0.9.7 has no config or CLI switch for its built-in `web` tool** — the moca arm keeps live web access, a declared residual; `MocaOptions` refuses `disable_web_search=true` rather than pretending, the renderer warns when moca is selected, and the guard is detection (`make contamination` + the gate's FAIL on any contaminated trial). `WEB_POLICY=default` is the recorded escape hatch for reproducing legacy runs.
 
 ### Viewing results
 
@@ -239,6 +246,7 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 |---|---|---|
 | `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca, OpenCode, Pi and Hermes |
 | `ZEN_EFFORT` | `low` | reasoning effort pinned for all four arms in the parity contract (moca `modelEffort`, OpenCode `build.reasoningEffort`, Pi `--thinking`, Hermes `agent.reasoning_effort`); one of `off,minimal,low,medium,high,xhigh,max` — validated at render; moca pins below v0.7.11 predate the key and drop it, Hermes spells `off` as `none` |
+| `WEB_POLICY` | `disabled` | `disabled` turns off native web search/fetch where the agent exposes a switch (OpenCode/Hermes `disable_web_search`; Pi has none; moca v0.9.7 has no switch — declared residual, render warns); `default` leaves the arms untouched (legacy reproduction). Recorded in the manifest knobs and checked by `regress.py` |
 | `MOCA_VERSION` | `v0.9.7` | pinned moca release package (latest; the accepted gate baseline is v0.9.5 in `docs/moca-baseline.json`) |
 | `MOCA_MAX_STEPS` | `250` | shared step/turn cap of the parity contract: moca `context.maxSteps` (moca's own default is 40), OpenCode `build.steps`, Pi `max_turns`, Hermes `agent.max_turns` (cap semantics differ; declared residual) |
 | `MOCA_MODE` | `yolo` | moca permission mode, rendered into the job config (v0.7.2 made `auto` moca's default) |
@@ -248,7 +256,7 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 | `HERMES_VERSION` | `v1.1.0` | pinned Hermes Agent release (installed by the `agents/hermes.py` adapter from `NousResearch/hermes-agent` at that tag) |
 | `HERMES_BASE_URL` | `https://opencode.ai/zen/go/v1` | the gateway the Hermes arm is pointed at (Hermes has no built-in `opencode-go` route) |
 | `N_TASKS` | `20` | legacy `subset` size |
-| `TASK_NAMES` | — | comma-separated task names (overrides `N_TASKS` in `subset`) |
+| `TASK_NAMES` | — | comma-separated task names: overrides `N_TASKS` in `subset`; narrows a frozen-list profile (`core`/`full`/`authored`) to a subset of its own list (Stage-2 confirmation runs) |
 | `N_CONCURRENT` | `2` | concurrent trials (raise on a bigger machine) |
 | `N_ATTEMPTS` | `3` | attempts per task × agent — 3 for `subset`/`core`/`full`/`all`/`authored`, 1 for `smoke`/`audit`; a per-cell verdict needs ≥3 (see [Determinism](#determinism-and-the-instrument-s-floor)) |
 | `AGENTS` | all four | comma-separated subset |
@@ -440,7 +448,7 @@ python3 scripts/bench_report.py diff <job> <task>      # why one cell went diffe
 make audit                                            # oracle/nop: is every task a task?
 make sharded PROFILE=subset SHARDS=4                  # same set, N sequential jobs, images pruned between
 SHARD=2/5 TASK_FILE=docs/tb2-all.txt make dry-run ARGS=full   # what one shard would run
-make regress ARGS="<core-job> <authored-job>"         # release gate vs docs/moca-baseline.json
+make regress ARGS="<core-job[+core-job…]> <authored-job>"  # release gate vs docs/moca-baseline.json (exit 3 = CONFIRM_NEEDED)
 python3 scripts/topup_cells.py <full-job> ...          # adaptive top-up list (pass all pooled base shards; --shards N for the sharded commands)
 python3 scripts/screen_cells.py --label=moca=<job> --label=opencode=<job>  # screen candidates
 python3 scripts/bench_report.py audit $(cat results/audit/jobs/*.job | sort -u)  # the findings (audit jobs resolve from results/archive/jobs)
@@ -507,7 +515,7 @@ matrix, paired verdicts, flip rate) and **excludes cells listed in
 
 ## Status & history
 
-Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.7 · OpenCode 2.6.7 · Pi 1.11.0 · Hermes Agent v1.1.0 · dataset `terminal-bench@2.0`, full-v2 comparison set (41 rendered → 39 scoreable cells). The accepted regression-gate baseline remains moca v0.9.5 (`docs/moca-baseline.json`).
+Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.7 · OpenCode 2.6.7 · Pi 1.11.0 · Hermes Agent v1.1.0 · dataset `terminal-bench@2.0`, full-v2 comparison set (41 rendered → 39 scoreable cells). `docs/moca-baseline.json` is still the schema-1 `core-v1` baseline for moca v0.9.5 (k=3); `core-v2`'s schema-2 baseline must be seeded at k=6 (~$0.90) before the first `core-v2` gate; `docs/tb2-core-v2.txt` is frozen 2026-12-25.
 
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).

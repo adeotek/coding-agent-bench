@@ -94,6 +94,42 @@ def main() -> int:
     totals = h.session_totals(json.dumps({**record, "actual_cost_usd": 0.25}) + "\n")
     check("actual cost is used when present", totals is not None and totals["cost"] == 0.25, str(totals))
 
+    # web-tool policy: disable_web_search → agent.disabled_toolsets [web, browser]
+    check("Hermes declares native_web_tools", h.Hermes.capabilities.native_web_tools is True)
+    check("web toolsets cover search+fetch and the browser",
+          set(h.WEB_TOOLSETS) == {"web", "browser"}, str(h.WEB_TOOLSETS))
+    off = h.with_web_tools_disabled(base, False)
+    check("with_web_tools_disabled(False) is a no-op", off == base)
+    disabled = yaml.safe_load(h.with_web_tools_disabled(base, True))
+    check("with_web_tools_disabled adds agent.disabled_toolsets",
+          disabled["agent"]["disabled_toolsets"] == ["web", "browser"]
+          and disabled["agent"]["max_turns"] == 250 and disabled["toolsets"] == ["hermes-cli"],
+          str(disabled))
+    preset = yaml.safe_dump({"toolsets": ["hermes-cli"], "agent": {"disabled_toolsets": ["web", "cronjob"]}},
+                            sort_keys=False)
+    merged = yaml.safe_load(h.with_web_tools_disabled(preset, True))
+    check("existing disabled_toolsets entries are kept, no duplicates",
+          merged["agent"]["disabled_toolsets"] == ["web", "cronjob", "browser"], str(merged))
+    str_preset = yaml.safe_dump({"toolsets": ["hermes-cli"], "agent": {"disabled_toolsets": "web"}},
+                                sort_keys=False)
+    merged_str = yaml.safe_load(h.with_web_tools_disabled(str_preset, True))
+    check("a scalar disabled_toolsets string is normalised to a list",
+          merged_str["agent"]["disabled_toolsets"] == ["web", "browser"], str(merged_str))
+    opts_web = h.HermesOptions(reasoning_effort="low", max_turns=250, disable_web_search=True)
+    check("HermesOptions accepts Harbor's disable_web_search",
+          opts_web.disable_web_search is True, str(opts_web))
+    inst_web = h.Hermes.__new__(h.Hermes)
+    inst_web.options = opts_web
+    pinned_web = yaml.safe_load(inst_web._build_config_yaml("deepseek-v4.1-flash", 250))
+    check("Hermes._build_config_yaml writes disabled_toolsets from the option",
+          pinned_web["agent"]["disabled_toolsets"] == ["web", "browser"]
+          and pinned_web["agent"]["reasoning_effort"] == "low", str(pinned_web))
+    inst_plain = h.Hermes.__new__(h.Hermes)
+    inst_plain.options = h.HermesOptions(reasoning_effort="low", max_turns=250)
+    plain_yaml = yaml.safe_load(inst_plain._build_config_yaml("deepseek-v4.1-flash", 250))
+    check("without the option Hermes keeps its full toolset",
+          "disabled_toolsets" not in plain_yaml["agent"], str(plain_yaml))
+
     print()
     if FAILS:
         print(f"{len(FAILS)} check(s) failed: {', '.join(FAILS)}")

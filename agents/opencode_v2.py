@@ -7,6 +7,13 @@ and the CLI surface moved (``--model`` is a ``run`` flag now — a global
 ``--auto``; headless runs need ``--standalone`` so ``run`` starts a private
 server instead of attaching to the background service).
 
+Web-tool policy (WEB_POLICY=disabled): Harbor 0.25.0 declares OpenCode's
+``native_web_tools`` and its ``disable_web_search`` option writes
+``permission: {"websearch": "deny", "webfetch": "deny"}`` into
+``~/.config/opencode/opencode.json``. ``run()`` below calls the inherited
+``_build_register_config_command()`` before launching the CLI, so the deny is
+written on every run with no override needed.
+
 This subclass overrides exactly ``install()`` and ``run()`` to close that
 gap. Everything else is inherited from
 ``harbor.agents.installed.opencode.OpenCode`` and required no change —
