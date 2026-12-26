@@ -192,10 +192,11 @@
     },
     "authored-v2": {
       "file": "docs/authored-v2.txt",
-      "status": "PROPOSED 2026-12-25 \u2014 screen #1 saturated 156/156; cells hardened 2026-12-25 (audit 1.0/0.0 + mutation control); screen #2 2026-12-26 145/156 with all 11 failures = 2 verifier defects (fixed, re-audited 1.0/0.0) -> corrected reading: all 7 hardened cells 3/3 on all arms, no cell in the 30-80 % band; freeze decision pending"
+      "status": "SHELVED 2026-12-26 (never frozen) \u2014 screen #1 156/156; hardened 2026-12-25; screen #2 145/156 with all 11 failures = 2 verifier defects fixed (6d1b66a), corrected reading all 7 hardened cells 3/3 on all arms -> decision (b)+(c): dropped from the authored instrument, parked in tasks/authored/ as audit-green regression assets; authored-v1 remains the authored instrument; authored-v3 may follow"
     }
   },
   "authored_v2_at": "2026-12-25",
   "authored_v2_hardened_at": "2026-12-25",
-  "authored_v2_screened_at": "2026-12-26"
+  "authored_v2_screened_at": "2026-12-26",
+  "authored_v2_decision": "shelved (b)+(c) 2026-12-26"
 }

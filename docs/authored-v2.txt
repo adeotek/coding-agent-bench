@@ -1,17 +1,18 @@
-# docs/authored-v2.txt — authored-v2, PROPOSED 2026-12-25 (not frozen).
+# docs/authored-v2.txt — authored-v2, SHELVED 2026-12-26 (never frozen).
 # Change = new version file, never a hand edit. docs/authored-v1.txt stays frozen
-# for the authored-v1 round / core-v2 gates.
+# and remains the authored instrument for the core-v2 gates and full-v3.
 #
-# authored-v2 = the 6 authored-v1 cells kept as anchors + 7 new cells authored
-# 2026-12-25 and HARDENED 2026-12-25 after the first pre-freeze difficulty screen
-# saturated (156/156 across all four arms: screen #1 failed the 30-80 % band, see
+# authored-v2 = the 6 authored-v1 cells + 7 new cells authored 2026-12-25 and
+# hardened the same day after screen #1 saturated (156/156, see
 # docs/prereg-authored-v2.md). Screen #2 (2026-12-26, 145/156) reported every
 # failure as a verifier defect (hidden helper-name collision; hidden-test
-# submit/Close race) — both fixed and re-audited (oracle 1.0 / nop 0.0) — so
-# after the fixes all 7 hardened cells are 3/3 on all four arms: no cell meets
-# the band; all 7 saturate. List stays PROPOSED pending the maintainer's freeze
-# decision (demote to anchors / drop / authored-v3). Every cell passes
-# ./scripts/audit-local.sh oracle 1.0 / nop 0.0 and a mutated-solution control.
+# submit/Close race) — both fixed (6d1b66a) and re-audited (oracle 1.0 / nop
+# 0.0) — so after the fixes all 7 hardened cells are 3/3 on all four arms: no
+# cell meets the 30-80 % band. Decision 2026-12-26 (b)+(c): the 7 hardened
+# cells are dropped from the authored instrument and parked in tasks/authored/
+# as audit-green regression assets (oracle 1.0 / nop 0.0 + mutation control
+# each); authored-v1 stays the instrument; a future authored-v3 may target
+# harder failure classes. This list is NOT rendered by the authored profile.
 #
 # anchors (frozen authored-v1 cells; also the authored regression anchors of core-v2)
 goos-suffix-trap anchor            # inner/perm auto_windows.go suffix drops the Linux classifier

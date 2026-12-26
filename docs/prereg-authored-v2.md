@@ -1,11 +1,30 @@
-# authored-v2 — pre-registration (DRAFT, 2026-12-25; not frozen)
+# authored-v2 — pre-registration (SHELVED 2026-12-26; not frozen)
 
-**Status: DRAFT / PROPOSED.** The seven new `authored-v2` cells were authored 2026-12-25 and
-hardened the same day after the first pre-freeze screen saturated (§ Screen #1 outcome). They are
-re-audited zero-spend (`./scripts/audit-local.sh` oracle 1.0 / nop 0.0 + a mutated-solution
-negative control each — § Calibration / § Hardening round) and await a second pre-freeze screen.
-The list is **not frozen**; the `authored` profile still renders `docs/authored-v1.txt`, and
-`docs/moca-baseline.json` is untouched by this work.
+**Status: SHELVED 2026-12-26 — not frozen.** The seven new `authored-v2` cells were authored
+2026-12-25 and hardened the same day after screen #1 saturated; screen #2 (2026-12-26, 145/156)
+reported every failure as a verifier defect (both fixed, § Screen #2 outcome), so all seven
+hardened cells are 3/3 on every arm and **none meets the 30–80 % band**. **Decision 2026-12-26
+(options (b)+(c)):** the seven hardened cells are dropped from the authored instrument and parked
+in `tasks/authored/` as audit-green regression assets (oracle 1.0 / nop 0.0, mutation control
+each); `authored-v1` (6 cells, frozen 2026-12-19) **stays the authored instrument** for the
+core-v2 gates and full-v3; `docs/authored-v2.txt` is never frozen, the `authored` profile keeps
+rendering `docs/authored-v1.txt`, and a future `authored-v3` may target genuinely harder failure
+classes.
+
+## Decision (2026-12-26): (b) drop from the instrument + (c) defer to authored-v3
+
+- **(b)** The seven hardened cells leave the instrument: they are parked in `tasks/authored/` as
+  audit-green regression assets (useful as a difficulty bench for weaker models), not part of
+  `AUTHORED_TASK_LIST` or any gate slot. Freezing a list that is 100 % on every arm would buy no
+  arm discrimination while doubling the authored gate slot (18 → 39 trials per release).
+- **(c)** No authored instrument change now. A future `authored-v3` should open with failure
+  classes these arms have not mastered (the screened families — ordered pool shutdown, cron+DST,
+  multi-package ledger invariants, DI scopes, bounded-parallel cancellation, MSBuild
+  incrementality — are solved by all four arms even in hardened form); it gets its own
+  pre-registration and its own pre-freeze screen before any freeze.
+- Unchanged: `docs/authored-v1.txt` is the authored instrument; `docs/authored-tasks.json` keeps
+  the parked cells' provenance (audit 1.0/0.0, mutation control); the seeded schema-2 core-v2
+  baseline and site are untouched by this decision.
 
 ## Why authored-v2
 
@@ -156,12 +175,14 @@ screen is never repeated on an unchanged list to fish for a better draw.
 
 ## Outcome
 
-**Pending — no freeze.** Cells authored 2026-12-25; screen #1 (2026-12-25, job
-`cab-authored-authored-v2-screen-20261225-194757-1683088`) sat 156/156 → FAILED the band; all
-seven new cells hardened 2026-12-25; screen #2 (2026-12-26, job
-`cab-authored-authored-v2-screen2-20261226-115129-3741696`) scored 145/156 with **all 11 failures
-traced to two verifier defects** (helper-name collision, hidden-test submit/Close race), both
-fixed and re-audited afterwards — corrected reading: all seven hardened cells are 3/3 on every
-arm, i.e. **no cell meets the 30–80 % band** (anchors 3/3, 0 contamination, 0 exceptions). All
-seven saturate and are candidates for demotion to anchors; `docs/authored-v2.txt` stays PROPOSED,
-no baseline or instrument switched.
+**Shelved 2026-12-26 — never frozen; cells parked as audit-green assets.** Cells authored
+2026-12-25; screen #1 (2026-12-25, job `cab-authored-authored-v2-screen-20261225-194757-1683088`)
+sat 156/156 → FAILED the band; all seven new cells hardened 2026-12-25; screen #2 (2026-12-26,
+job `cab-authored-authored-v2-screen2-20261226-115129-3741696`) scored 145/156 with **all 11
+failures traced to two verifier defects** (helper-name collision, hidden-test submit/Close race),
+both fixed (`6d1b66a`) and re-audited afterwards — corrected reading: all seven hardened cells are
+3/3 on every arm, i.e. **no cell meets the 30–80 % band** (anchors 3/3, 0 contamination, 0
+exceptions). Decision (b)+(c): the seven cells are dropped from the authored instrument and
+parked in `tasks/authored/`; `authored-v1` remains the authored instrument;
+`docs/authored-v2.txt` stays unfrozen and the `authored` profile keeps rendering
+`docs/authored-v1.txt`; no baseline or instrument switched.
