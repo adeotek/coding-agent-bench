@@ -525,7 +525,7 @@ matrix, paired verdicts, flip rate) and **excludes cells listed in
 
 ## Status & history
 
-Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.7 · OpenCode 2.6.7 · Pi 1.11.0 · Hermes Agent v1.1.0 · dataset `terminal-bench@2.0`, full-v2 comparison set (41 rendered → 39 scoreable cells). `docs/moca-baseline.json` is still the schema-1 `core-v1` baseline for moca v0.9.5 (k=3); `core-v2`'s schema-2 baseline must be seeded at k=6 (~$0.90) before the first `core-v2` gate; `docs/tb2-core-v2.txt` is frozen 2026-12-25.
+Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.7 · OpenCode 2.6.7 · Pi 1.11.0 · Hermes Agent v1.1.0 · dataset `terminal-bench@2.0`, full-v2 comparison set (41 rendered → 39 scoreable cells). `docs/moca-baseline.json` is the schema-2 `core-v2` baseline, seeded 2026-12-26 at k=6 on moca v0.9.5 (`cab-core-v0.9.5-core2-baseline-20261225-231936-3100343` + `cab-authored-v0.9.5-core2-baseline-20261225-230932-2988054`): TB2 72.6 %, authored 100.0 %, overall 80.8 %, k_min 6, with 3 contaminated moca trials recorded (WARN; two passing on `torch-pipeline-parallelism`); `docs/tb2-core-v2.txt` is frozen 2026-12-25.
 
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).
