@@ -10,7 +10,10 @@ rm -f /logs/verifier/reward.txt
 
 export GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod GOCACHE=/tmp/gocache CGO_ENABLED=1
 
-# Restore the pristine visible tests and add the hidden lifecycle/ordering tests.
+# Drop every agent-supplied test file so grading only runs the pristine visible
+# tests plus the hidden contract tests (a leftover agent test must not break the
+# package build or the run).
+find . -name '*_test.go' -delete
 cp /tests/pool_test.go internal/pool/pool_test.go
 cp /tests/hidden_test.go internal/pool/hidden_test.go
 

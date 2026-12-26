@@ -10,7 +10,9 @@ rm -f /logs/verifier/reward.txt
 
 export GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod GOCACHE=/tmp/gocache CGO_ENABLED=1
 
-# Restore the pristine visible tests and add the hidden contract tests.
+# Drop every agent-supplied test file so grading only runs the pristine visible
+# tests plus the hidden contract tests.
+find . -name '*_test.go' -delete
 cp /tests/cache_test.go internal/cache/cache_test.go
 cp /tests/hidden_test.go internal/cache/hidden_test.go
 

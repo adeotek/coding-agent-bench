@@ -84,6 +84,43 @@ checks per-test outcomes. All seven are re-audited zero-spend after the rework (
 take exactly **one** second screen on the hardened list (no repeat on an unchanged list to fish for
 a better draw).
 
+## Screen #2 outcome (2026-12-26) — no cell in the band
+
+Run: `TASK_FILE=docs/authored-v2.txt N_ATTEMPTS=3 JOB_LABEL=authored-v2-screen2 ./scripts/bench.sh run
+authored -y --max-retries 1` → job `cab-authored-authored-v2-screen2-20261226-115129-3741696`,
+156 trials, 4 h 08 m, repo `8bbcb7d`:
+
+- **145/156 solved, 0 exceptions, 0 contamination** (`audit_contamination.py` → 0/156).
+- The 6 anchors: 3/3 on every arm (sanity ✓).
+- Per-cell (moca / opencode / pi / hermes):
+  `go-shutdown-leak` 2/3 / 0/3 / 1/3 / 0/3; `go-cron-schedule` 1/3 / 3/3 / 3/3 / 3/3;
+  `go-race-cache`, `go-ledger-invariants`, `dotnet-di-captive-dependency`,
+  `dotnet-cancellation-propagation`, `dotnet-msbuild-incremental-target`: 3/3 on every arm.
+- **All 11 failures trace to two verifier defects, not agent failures** and were fixed after the
+  screen:
+  1. `go-cron-schedule` (2 moca fails): the agent's own extra test file declared a helper
+     `mustParse`, colliding with the hidden test's `mustParse` → package build failure. Fix: hidden
+     helpers renamed (`hiddenMustParse`, `hiddenUTC`, `hiddenDay`, `hiddenOpenAB`, `hiddenSumParts`)
+     and every Go/.NET verifier now **deletes agent-supplied test files** (`find -name '*_test.go'
+     -delete` / `rm -f tests/*/*.cs`) before restoring the pristine visible tests + hidden tests.
+  2. `go-shutdown-leak` (9 fails across all four arms): hidden test
+     `TestHiddenCloseFromWorkDoesNotDeadlock` submitted its jobs while a worker could already run
+     `stop-here` and call `Close()` → `Submit(4): pool: closed` (timing-dependent; the same test
+     passed on moca 2/3 and pi 1/3). Fix: the test gates the `stop-here` worker on a `picked` /
+     `release` channel pair so every job is accepted before `Close` runs, then checks order/length.
+- All six changed verifiers were re-audited zero-spend (**oracle 1.0 / nop 0.0**) and the two
+  affected mutation controls re-run (both still fail). A noisy-agent test file (failing test +
+  duplicate `mustParse`) no longer breaks grading.
+- **Corrected reading:** once the two verifier defects are removed, no arm failed any new cell for
+  a genuine reason — **all 7 hardened cells are 3/3 on all four arms**. So no new cell meets the
+  30–80 % band; by the pre-registered rule ("a cell whose best arm is > 0.80 on every arm is
+  hardened or demoted (anchor)") **all seven saturate**. The failure families (ordered pool
+  shutdown, cron parsing+DST, multi-package ledger invariants, DI scopes, bounded-parallel
+  cancellation, MSBuild incrementality) are solved by every arm even in hardened form.
+- **No freeze.** The list stays PROPOSED; the freeze decision (demote all seven to anchors /
+  drop them from the authored instrument / open an `authored-v3` with harder failure classes)
+  belongs to the maintainer.
+
 ## Pre-freeze difficulty screen (PAID — screen #2 not yet run; needs spend approval)
 
 Run the hardened `authored-v2` list once at k = 3 across the four arms (13 × 3 × 4 = 156 trials;
@@ -119,7 +156,12 @@ screen is never repeated on an unchanged list to fish for a better draw.
 
 ## Outcome
 
-**Pending.** Cells authored 2026-12-25; screen #1 (2026-12-25, job
+**Pending — no freeze.** Cells authored 2026-12-25; screen #1 (2026-12-25, job
 `cab-authored-authored-v2-screen-20261225-194757-1683088`) sat 156/156 → FAILED the band; all
-seven new cells hardened 2026-12-25 (hardened-tree re-audit pending); screen #2 not yet run; no
-baseline or instrument switched.
+seven new cells hardened 2026-12-25; screen #2 (2026-12-26, job
+`cab-authored-authored-v2-screen2-20261226-115129-3741696`) scored 145/156 with **all 11 failures
+traced to two verifier defects** (helper-name collision, hidden-test submit/Close race), both
+fixed and re-audited afterwards — corrected reading: all seven hardened cells are 3/3 on every
+arm, i.e. **no cell meets the 30–80 % band** (anchors 3/3, 0 contamination, 0 exceptions). All
+seven saturate and are candidates for demotion to anchors; `docs/authored-v2.txt` stays PROPOSED,
+no baseline or instrument switched.

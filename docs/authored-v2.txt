@@ -5,11 +5,13 @@
 # authored-v2 = the 6 authored-v1 cells kept as anchors + 7 new cells authored
 # 2026-12-25 and HARDENED 2026-12-25 after the first pre-freeze difficulty screen
 # saturated (156/156 across all four arms: screen #1 failed the 30-80 % band, see
-# docs/prereg-authored-v2.md). The hardened cells await a second pre-freeze
-# screen before any freeze: every new cell needs a top-arm pass-rate in the
-# 30-80 % band, zero contamination, no exception class > 10 %.
-# Probed (hardened 2026-12-25, re-audit pending): ./scripts/audit-local.sh
-# oracle 1.0 / nop 0.0 and a mutated-solution negative control per cell.
+# docs/prereg-authored-v2.md). Screen #2 (2026-12-26, 145/156) reported every
+# failure as a verifier defect (hidden helper-name collision; hidden-test
+# submit/Close race) — both fixed and re-audited (oracle 1.0 / nop 0.0) — so
+# after the fixes all 7 hardened cells are 3/3 on all four arms: no cell meets
+# the band; all 7 saturate. List stays PROPOSED pending the maintainer's freeze
+# decision (demote to anchors / drop / authored-v3). Every cell passes
+# ./scripts/audit-local.sh oracle 1.0 / nop 0.0 and a mutated-solution control.
 #
 # anchors (frozen authored-v1 cells; also the authored regression anchors of core-v2)
 goos-suffix-trap anchor            # inner/perm auto_windows.go suffix drops the Linux classifier

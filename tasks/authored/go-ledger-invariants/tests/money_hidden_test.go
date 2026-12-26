@@ -8,7 +8,7 @@ import (
 	"example.test/ledger/internal/money"
 )
 
-func sumParts(parts []money.Cents) money.Cents {
+func hiddenSumParts(parts []money.Cents) money.Cents {
 	var s money.Cents
 	for _, p := range parts {
 		s += p
@@ -77,7 +77,7 @@ func TestHiddenSplitIsExact(t *testing.T) {
 				t.Fatalf("Split(%d, %v) = %v, want %v", tc.amount, tc.weights, got, tc.want)
 			}
 		}
-		if s := sumParts(got); s != tc.amount {
+		if s := hiddenSumParts(got); s != tc.amount {
 			t.Fatalf("Split(%d, %v) sums to %d, want %d", tc.amount, tc.weights, s, tc.amount)
 		}
 	}

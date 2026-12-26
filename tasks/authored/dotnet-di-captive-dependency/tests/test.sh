@@ -10,6 +10,7 @@ rm -f /logs/verifier/reward.txt
 
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 
+rm -f tests/Dispatch.Tests/*.cs
 cp /tests/ServiceTests.cs tests/Dispatch.Tests/ServiceTests.cs
 cp /tests/HiddenTests.cs tests/Dispatch.Tests/HiddenTests.cs
 

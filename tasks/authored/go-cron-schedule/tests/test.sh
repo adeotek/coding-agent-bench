@@ -10,6 +10,7 @@ rm -f /logs/verifier/reward.txt
 
 export GOPROXY=off GOTOOLCHAIN=local GOFLAGS=-mod=mod GOCACHE=/tmp/gocache CGO_ENABLED=1
 
+find . -name '*_test.go' -delete
 cp /tests/cronsched_test.go cronsched_test.go
 cp /tests/hidden_test.go hidden_test.go
 

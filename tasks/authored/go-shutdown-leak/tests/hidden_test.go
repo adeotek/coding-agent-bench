@@ -295,13 +295,17 @@ func TestHiddenSubmitHonoursContext(t *testing.T) {
 func TestHiddenCloseFromWorkDoesNotDeadlock(t *testing.T) {
 	var p *pool.Pool
 	closeErr := make(chan error, 3)
+	picked := make(chan struct{})
+	release := make(chan struct{})
 	work := func(_ context.Context, payload string) (string, error) {
 		if payload == "stop-here" {
+			close(picked)
+			<-release
 			closeErr <- p.Close()
 		}
 		return "out:" + payload, nil
 	}
-	p = pool.New(2, 4, work)
+	p = pool.New(2, 8, work)
 	runDone := make(chan error, 1)
 	go func() { runDone <- p.Run(context.Background()) }()
 
@@ -320,6 +324,13 @@ func TestHiddenCloseFromWorkDoesNotDeadlock(t *testing.T) {
 			t.Fatalf("Submit(%d): %v", i, err)
 		}
 	}
+	// All jobs are accepted before the worker holding "stop-here" calls Close.
+	select {
+	case <-picked:
+	case <-time.After(3 * time.Second):
+		t.Fatal("worker never picked up the stop-here job")
+	}
+	close(release)
 	select {
 	case err := <-runDone:
 		if err != nil {

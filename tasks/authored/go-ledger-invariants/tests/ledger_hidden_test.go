@@ -12,11 +12,11 @@ import (
 	"example.test/ledger/internal/money"
 )
 
-func dayH(y int, m time.Month, d int) time.Time {
+func hiddenDay(y int, m time.Month, d int) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
-func openAB(t *testing.T) *ledger.Ledger {
+func hiddenOpenAB(t *testing.T) *ledger.Ledger {
 	t.Helper()
 	l := ledger.New()
 	if err := l.OpenAccount("A", "Cash"); err != nil {
@@ -29,8 +29,8 @@ func openAB(t *testing.T) *ledger.Ledger {
 }
 
 func TestHiddenPostRejections(t *testing.T) {
-	l := openAB(t)
-	d1 := dayH(2026, 2, 1)
+	l := hiddenOpenAB(t)
+	d1 := hiddenDay(2026, 2, 1)
 	if err := l.OpenAccount("A", "Duplicate"); !errors.Is(err, ledger.ErrDuplicateAccount) {
 		t.Fatalf("duplicate OpenAccount = %v, want ErrDuplicateAccount", err)
 	}
@@ -71,7 +71,7 @@ func TestHiddenPostRejections(t *testing.T) {
 			t.Fatalf("empty-ref Post %d: %v", i, err)
 		}
 	}
-	lines, err := l.Statement("A", dayH(2026, 2, 1), dayH(2026, 2, 2))
+	lines, err := l.Statement("A", hiddenDay(2026, 2, 1), hiddenDay(2026, 2, 2))
 	if err != nil {
 		t.Fatalf("Statement: %v", err)
 	}
@@ -81,16 +81,16 @@ func TestHiddenPostRejections(t *testing.T) {
 }
 
 func TestHiddenStatementOrderBoundaryAndOpening(t *testing.T) {
-	l := openAB(t)
+	l := hiddenOpenAB(t)
 	post := func(tx ledger.Transaction) {
 		t.Helper()
 		if err := l.Post(tx); err != nil {
 			t.Fatalf("Post(%s): %v", tx.ID, err)
 		}
 	}
-	d1 := dayH(2026, 2, 1)
-	d2 := dayH(2026, 2, 3)
-	d3 := dayH(2026, 2, 5)
+	d1 := hiddenDay(2026, 2, 1)
+	d2 := hiddenDay(2026, 2, 3)
+	d3 := hiddenDay(2026, 2, 5)
 	post(ledger.Transaction{ID: "T-1", Date: d1, Desc: "open",
 		Postings: []ledger.Posting{{Account: "A", Amount: 10000}, {Account: "B", Amount: -10000}}})
 	post(ledger.Transaction{ID: "Z-9", Date: d2, Desc: "second",
@@ -147,8 +147,8 @@ func TestHiddenStatementOrderBoundaryAndOpening(t *testing.T) {
 }
 
 func TestHiddenSameTransactionDoublePostingOrder(t *testing.T) {
-	l := openAB(t)
-	d2 := dayH(2026, 2, 3)
+	l := hiddenOpenAB(t)
+	d2 := hiddenDay(2026, 2, 3)
 	post := func(tx ledger.Transaction) {
 		t.Helper()
 		if err := l.Post(tx); err != nil {
@@ -163,7 +163,7 @@ func TestHiddenSameTransactionDoublePostingOrder(t *testing.T) {
 	post(ledger.Transaction{ID: "T-0", Date: d2, Desc: "last",
 		Postings: []ledger.Posting{{Account: "A", Amount: 5}, {Account: "B", Amount: -5}}})
 
-	lines, err := l.Statement("A", dayH(2026, 2, 1), dayH(2026, 2, 4))
+	lines, err := l.Statement("A", hiddenDay(2026, 2, 1), hiddenDay(2026, 2, 4))
 	if err != nil {
 		t.Fatalf("Statement: %v", err)
 	}
@@ -232,7 +232,7 @@ func TestHiddenConcurrentUseIsRaceFree(t *testing.T) {
 					t.Errorf("Balance: %v", err)
 					return
 				}
-				if _, err := l.Statement(accounts[ti], dayH(2026, 2, 1), dayH(2026, 3, 1)); err != nil {
+				if _, err := l.Statement(accounts[ti], hiddenDay(2026, 2, 1), hiddenDay(2026, 3, 1)); err != nil {
 					t.Errorf("Statement: %v", err)
 					return
 				}
@@ -279,8 +279,8 @@ func TestHiddenConcurrentUseIsRaceFree(t *testing.T) {
 	if total != 0 {
 		t.Fatalf("sum of all balances = %d, want 0 (double entry)", total)
 	}
-	from := dayH(2000, 1, 1)
-	to := dayH(2100, 1, 1)
+	from := hiddenDay(2000, 1, 1)
+	to := hiddenDay(2100, 1, 1)
 	for i, a := range accounts {
 		lines, err := l.Statement(a, from, to)
 		if err != nil {
@@ -311,7 +311,7 @@ func TestHiddenConcurrentUseIsRaceFree(t *testing.T) {
 	}
 
 	before := atomic.LoadInt64(&accepted)
-	final := ledger.Transaction{ID: "FINAL", Date: dayH(2026, 2, 28), Desc: "final",
+	final := ledger.Transaction{ID: "FINAL", Date: hiddenDay(2026, 2, 28), Desc: "final",
 		Postings: []ledger.Posting{{Account: "A", Amount: 1}, {Account: "B", Amount: -1}}}
 	if err := l.Post(final); err != nil {
 		t.Fatalf("final Post: %v", err)
@@ -328,9 +328,9 @@ func TestHiddenConcurrentUseIsRaceFree(t *testing.T) {
 }
 
 func TestHiddenBalanceIsConstantTime(t *testing.T) {
-	l := openAB(t)
+	l := hiddenOpenAB(t)
 	const n = 15000
-	date := dayH(2026, 1, 1)
+	date := hiddenDay(2026, 1, 1)
 	for i := 0; i < n; i++ {
 		if err := l.Post(ledger.Transaction{
 			ID: fmt.Sprintf("T-%d", i), Date: date, Desc: "x",

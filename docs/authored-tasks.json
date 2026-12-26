@@ -88,7 +88,7 @@
       "list": "authored-v2",
       "difficulty": "medium",
       "failure_class": "ordered worker pool: results delivered in completion order (no per-item Err), workers block on the queue after cancel, Results never closes or double-closes, Close not idempotent and not callable from inside Work, Submit ignores ctx",
-      "verifier": "hidden 5 tests: submission-order delivery with per-item Err values, cancel stops workers and closes Results within the deadline, idempotent/re-entrant Close + ErrClosed on Submit, Submit honours ctx, Close-from-Work does not deadlock; go vet + go test -v -race -timeout 45s, per-test PASS greps + DATA RACE check",
+      "verifier": "hidden 5 tests: submission-order delivery with per-item Err values, cancel stops workers and closes Results within the deadline, idempotent/re-entrant Close + ErrClosed on Submit, Submit honours ctx, Close-from-Work does not deadlock; go vet + go test -v -race -timeout 45s, per-test PASS greps + DATA RACE check; verifier drops agent-supplied *_test.go files before restoring pristine visible + hidden tests; H5 gates the stop-here worker on picked/release so all jobs are accepted before Close runs (screen #2 race fixed)",
       "audit": {
         "job": "cab-local-audit-go-shutdown-leak",
         "oracle": 1.0,
@@ -102,7 +102,7 @@
       "list": "authored-v2",
       "difficulty": "medium",
       "failure_class": "bounded TTL+LRU cache: Get/Stats read maps and counters off the mutex, eviction is by insertion age (no recency), expiry/delete accounting wrong; hardened contract adds LRU+Peek/Cap, injectable clock, exact Stats counters, -race safety and an O(1) hot loop",
-      "verifier": "hidden tests: deterministic timeline pinning all Stats counters incl. eviction vs expiration, LRU order (Get/Set promote, Peek does not), exact counters under concurrent access (-race), concurrent eviction stress invariants, O(1) perf gate (400k Set/Get < 2s); plus pristine visible tests; go vet + go test -v -race + perf run",
+      "verifier": "hidden tests: deterministic timeline pinning all Stats counters incl. eviction vs expiration, LRU order (Get/Set promote, Peek does not), exact counters under concurrent access (-race), concurrent eviction stress invariants, O(1) perf gate (400k Set/Get < 2s); plus pristine visible tests; go vet + go test -v -race + perf run; verifier drops agent-supplied *_test.go files before restoring pristine visible + hidden tests",
       "audit": {
         "job": "cab-local-audit-go-race-cache",
         "oracle": 1.0,
@@ -116,7 +116,7 @@
       "list": "authored-v2",
       "difficulty": "hard",
       "failure_class": "23-file seven-package double-entry ledger violates SPEC.md: truncating Split (negative weights accepted), Post without balance/ref/duplicate-account checks, no mutex + O(n) Balance, statement inclusive of `to`/TxnID-tiebreak order/zero opening, naive CSV, concurrency-unsafe adapters",
-      "verifier": "pristine visible tests restored across 6 packages; hidden tests: Parse edge/overflow table, Split exact/quotas/bad-weights, atomic post rejections (no seq/ref/balance state), statement order (Date,Seq,posting order) + half-open boundary + opening balance + empty window, same-transaction double-posting order, 8-goroutine -race stress with counter/statement reconciliation and seq-leak check, O(1) Balance perf gate (60k calls over 15k txns < 1s), RFC 4180 CSV money/quoting, AllocateAndPost invariants; go build + vet + go test -v -race + perf run",
+      "verifier": "pristine visible tests restored across 6 packages; hidden tests: Parse edge/overflow table, Split exact/quotas/bad-weights, atomic post rejections (no seq/ref/balance state), statement order (Date,Seq,posting order) + half-open boundary + opening balance + empty window, same-transaction double-posting order, 8-goroutine -race stress with counter/statement reconciliation and seq-leak check, O(1) Balance perf gate (60k calls over 15k txns < 1s), RFC 4180 CSV money/quoting, AllocateAndPost invariants; go build + vet + go test -v -race + perf run; hidden helpers prefixed (hiddenDay/hiddenOpenAB/hiddenSumParts); verifier drops agent-supplied *_test.go files before restoring pristine visible + hidden tests",
       "audit": {
         "job": "cab-local-audit-go-ledger-invariants",
         "oracle": 1.0,
@@ -131,7 +131,7 @@
       "framework": "net11.0 / xUnit v3 3.2.2 / Microsoft.Extensions.DependencyInjection (Microsoft.AspNetCore.App framework reference)",
       "difficulty": "hard",
       "failure_class": "four-project composition root + runtime: singleton request context/service (tenant bleed), never-disposed request scopes (audit created != disposed), captive scoped resource behind a singleton (ValidateScopes/ValidateOnBuild fail), background pump without its own scope or cancellation",
-      "verifier": "pristine visible tests restored; hidden 5 tests: container builds with ValidateScopes+ValidateOnBuild and resolves the runtime, RunRequest scopes isolated/disposed (also when the handler throws), 40 concurrent requests keep their own tenant, pump uses and disposes one scope per batch (15) + pre-cancelled token throws before creating a scope, lifetimes per contract; dotnet build + dotnet test, Total: 9 check",
+      "verifier": "pristine visible tests restored; hidden 5 tests: container builds with ValidateScopes+ValidateOnBuild and resolves the runtime, RunRequest scopes isolated/disposed (also when the handler throws), 40 concurrent requests keep their own tenant, pump uses and disposes one scope per batch (15) + pre-cancelled token throws before creating a scope, lifetimes per contract; dotnet build + dotnet test, Total: 9 check; verifier removes agent-supplied tests/Dispatch.Tests/*.cs before restoring pristine visible + hidden tests",
       "audit": {
         "job": "cab-local-audit-dotnet-di-captive-dependency",
         "oracle": 1.0,
@@ -146,7 +146,7 @@
       "framework": "net11.0 / xUnit v3 3.2.2",
       "difficulty": "hard",
       "failure_class": "bounded-parallel batch importer: caller token dropped (CancellationToken.None everywhere), OperationCanceledException swallowed, parallelism ignored; hardened contract adds forwarded token to every stage, bounded concurrent enrichment with input-order results, original exception preserved, writer skipped on failure/cancel, no stray tasks",
-      "verifier": "pristine visible tests restored; hidden 7 tests: pre-cancelled token throws before any stage runs, caller token forwarded unchanged to source/enricher/writer, bounded parallelism actually reaches 2..4 with 12 items/limit 4, input order preserved under reversed completion order, enrichment failure preserves the original exception and skips the writer with no active tasks left, cancellation during enrichment propagates and skips the writer, writer cancellation propagates; dotnet build + dotnet test, Total: 11 check",
+      "verifier": "pristine visible tests restored; hidden 7 tests: pre-cancelled token throws before any stage runs, caller token forwarded unchanged to source/enricher/writer, bounded parallelism actually reaches 2..4 with 12 items/limit 4, input order preserved under reversed completion order, enrichment failure preserves the original exception and skips the writer with no active tasks left, cancellation during enrichment propagates and skips the writer, writer cancellation propagates; dotnet build + dotnet test, Total: 11 check; verifier removes agent-supplied tests/Pipeline.Tests/*.cs before restoring pristine visible + hidden tests",
       "audit": {
         "job": "cab-local-audit-dotnet-cancellation-propagation",
         "oracle": 1.0,
@@ -175,7 +175,7 @@
       "list": "authored-v2",
       "difficulty": "medium",
       "failure_class": "5-field cron engine: step/wrap/name/macro syntax ignored, dom+dow always ANDed (Vixie OR rule missing), DST gap/repeat mishandled, minute-by-minute scan; hardened contract adds full field grammar, Vixie dom/dow OR rule, DST skip + single fire on fall-back repeat, leap/century rules and a field-wise search perf gate",
-      "verifier": "hidden tests: invalid-expression table (ErrInvalid), all field forms + wrap/step boundaries + names + 7=Sunday, Vixie dom/dow OR rule by brute-force day comparison, NY DST spring-forward skip, fall-back single fire at the earlier instant (and from mid-repeat), strict-after/sub-minute boundaries, @macro expansion, impossible Feb 31 -> zero time fast, 2100 century leap, 1000 yearly occurrences < 1s; go vet + go test -v",
+      "verifier": "hidden tests: invalid-expression table (ErrInvalid), all field forms + wrap/step boundaries + names + 7=Sunday, Vixie dom/dow OR rule by brute-force day comparison, NY DST spring-forward skip, fall-back single fire at the earlier instant (and from mid-repeat), strict-after/sub-minute boundaries, @macro expansion, impossible Feb 31 -> zero time fast, 2100 century leap, 1000 yearly occurrences < 1s; go vet + go test -v; hidden helpers prefixed (hiddenMustParse/hiddenUTC); verifier drops agent-supplied *_test.go files before restoring pristine visible + hidden tests (screen #2 mustParse collision fixed)",
       "audit": {
         "job": "cab-local-audit-go-cron-schedule",
         "oracle": 1.0,
@@ -192,9 +192,10 @@
     },
     "authored-v2": {
       "file": "docs/authored-v2.txt",
-      "status": "PROPOSED 2026-12-25 \u2014 screen #1 saturated 156/156; all 7 new cells hardened 2026-12-25 (re-audited zero-spend: oracle 1.0 / nop 0.0 + mutation control); second pre-freeze screen pending (docs/prereg-authored-v2.md)"
+      "status": "PROPOSED 2026-12-25 \u2014 screen #1 saturated 156/156; cells hardened 2026-12-25 (audit 1.0/0.0 + mutation control); screen #2 2026-12-26 145/156 with all 11 failures = 2 verifier defects (fixed, re-audited 1.0/0.0) -> corrected reading: all 7 hardened cells 3/3 on all arms, no cell in the 30-80 % band; freeze decision pending"
     }
   },
   "authored_v2_at": "2026-12-25",
-  "authored_v2_hardened_at": "2026-12-25"
+  "authored_v2_hardened_at": "2026-12-25",
+  "authored_v2_screened_at": "2026-12-26"
 }
