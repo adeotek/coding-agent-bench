@@ -1,153 +1,310 @@
 {
-  "schema": 1,
+  "schema": 2,
+  "instrument": "core-v2",
+  "core_list": "docs/tb2-core-v2.txt",
   "version": "v0.9.5",
-  "set_at": "2026-12-20T01:03:25+00:00",
-  "repo_commit": "1c034b11b3ce768efd4358c25db06abd6cb1ca92",
-  "core_job": "cab-core-v0.9.5-20261220-015759-1619822",
-  "authored_job": "cab-authored-v0.9.5-20261220-025249-1739476",
+  "set_at": "2026-12-26T00:04:34+00:00",
+  "repo_commit": "93cb411cef197fc30128e30672d8df203b6fb844",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "effort": "low",
+  "web_policy": "disabled",
+  "core_jobs": [
+    "cab-core-v0.9.5-core2-baseline-20261225-231936-3100343"
+  ],
+  "authored_job": "cab-authored-v0.9.5-core2-baseline-20261225-230932-2988054",
   "tb2": {
-    "job": "cab-core-v0.9.5-20261220-015759-1619822",
-    "list_sha": "df4ce27163fba0efc8a08035cb34d252faaab91f4b4e3d5b0621ef81346b1671",
-    "n_tasks": 12,
-    "score": 0.8888888888888888,
-    "ci": [
-      0.8055555555555555,
-      0.9722222222222222
+    "jobs": [
+      "cab-core-v0.9.5-core2-baseline-20261225-231936-3100343"
     ],
-    "tokens_per_solved": 328089.09375,
-    "median_agent_seconds": 87.6551125,
-    "p90_agent_seconds": 290.451934,
+    "list_sha": "9cc69b55d8c6ea1a05bf8baac9cb23bf13569886e951e31bcaef9c268e40b870",
+    "tasks": [
+      "custom-memory-heap-crash",
+      "dna-assembly",
+      "fix-git",
+      "large-scale-text-editing",
+      "mailman",
+      "model-extraction-relu-logits",
+      "multi-source-data-merger",
+      "overfull-hbox",
+      "password-recovery",
+      "pytorch-model-cli",
+      "query-optimize",
+      "sanitize-git-repo",
+      "torch-pipeline-parallelism",
+      "video-processing"
+    ],
+    "n_tasks": 14,
+    "k_min": 6,
+    "k_max": 6,
+    "score": 0.7261904761904762,
+    "ci": [
+      0.5476190476190477,
+      0.880952380952381
+    ],
+    "tokens_per_solved": 657619.7049180327,
+    "fresh_tokens_per_solved": 43388.311475409835,
+    "est_cost_per_solved": 0.02222438901639344,
+    "median_tokens_per_trial": 211028.0,
+    "median_agent_seconds": 105.32125049999999,
+    "p90_agent_seconds": 334.21467960000007,
+    "timeout_rate": 0.0,
+    "contaminated_trials": 3,
     "cells": {
-      "db-wal-recovery": {
-        "solved": 3,
-        "attempts": 3,
+      "custom-memory-heap-crash": {
+        "solved": 6,
+        "attempts": 6,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 396631.0,
+        "fresh_tokens": 226247,
+        "est_cost_usd": 0.07200652199999999,
+        "exceptions": {},
+        "contaminated": 0
       },
       "dna-assembly": {
-        "solved": 2,
-        "attempts": 3,
-        "rate": 0.6666666666666666,
-        "exceptions": {}
-      },
-      "extract-elf": {
-        "solved": 3,
-        "attempts": 3,
-        "rate": 1.0,
-        "exceptions": {}
+        "solved": 1,
+        "attempts": 6,
+        "rate": 0.16666666666666666,
+        "median_tokens_per_trial": 534609.5,
+        "fresh_tokens": 290813,
+        "est_cost_usd": 0.22011446999999998,
+        "exceptions": {},
+        "contaminated": 1
       },
       "fix-git": {
-        "solved": 3,
-        "attempts": 3,
+        "solved": 6,
+        "attempts": 6,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 54883.0,
+        "fresh_tokens": 43411,
+        "est_cost_usd": 0.013081842,
+        "exceptions": {},
+        "contaminated": 0
       },
       "large-scale-text-editing": {
-        "solved": 2,
-        "attempts": 3,
+        "solved": 4,
+        "attempts": 6,
         "rate": 0.6666666666666666,
-        "exceptions": {}
+        "median_tokens_per_trial": 41587.0,
+        "fresh_tokens": 32046,
+        "est_cost_usd": 0.020995572,
+        "exceptions": {},
+        "contaminated": 0
       },
       "mailman": {
-        "solved": 3,
-        "attempts": 3,
+        "solved": 6,
+        "attempts": 6,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 1190303.5,
+        "fresh_tokens": 367890,
+        "est_cost_usd": 0.128419524,
+        "exceptions": {},
+        "contaminated": 0
+      },
+      "model-extraction-relu-logits": {
+        "solved": 5,
+        "attempts": 6,
+        "rate": 0.8333333333333334,
+        "median_tokens_per_trial": 211028.0,
+        "fresh_tokens": 200756,
+        "est_cost_usd": 0.224266728,
+        "exceptions": {},
+        "contaminated": 0
       },
       "multi-source-data-merger": {
-        "solved": 3,
-        "attempts": 3,
+        "solved": 6,
+        "attempts": 6,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 30354.5,
+        "fresh_tokens": 41428,
+        "est_cost_usd": 0.014688984,
+        "exceptions": {},
+        "contaminated": 0
       },
       "overfull-hbox": {
-        "solved": 3,
-        "attempts": 3,
+        "solved": 6,
+        "attempts": 6,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 624527.0,
+        "fresh_tokens": 223989,
+        "est_cost_usd": 0.100449702,
+        "exceptions": {},
+        "contaminated": 0
       },
       "password-recovery": {
-        "solved": 3,
-        "attempts": 3,
+        "solved": 6,
+        "attempts": 6,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 306578.5,
+        "fresh_tokens": 202032,
+        "est_cost_usd": 0.07007011199999999,
+        "exceptions": {},
+        "contaminated": 0
       },
       "pytorch-model-cli": {
         "solved": 2,
-        "attempts": 3,
-        "rate": 0.6666666666666666,
-        "exceptions": {}
+        "attempts": 6,
+        "rate": 0.3333333333333333,
+        "median_tokens_per_trial": 156447.0,
+        "fresh_tokens": 111675,
+        "est_cost_usd": 0.047031161999999994,
+        "exceptions": {},
+        "contaminated": 0
+      },
+      "query-optimize": {
+        "solved": 1,
+        "attempts": 6,
+        "rate": 0.16666666666666666,
+        "median_tokens_per_trial": 49431.0,
+        "fresh_tokens": 43773,
+        "est_cost_usd": 0.018482382,
+        "exceptions": {},
+        "contaminated": 0
       },
       "sanitize-git-repo": {
-        "solved": 2,
-        "attempts": 3,
+        "solved": 4,
+        "attempts": 6,
         "rate": 0.6666666666666666,
-        "exceptions": {}
+        "median_tokens_per_trial": 281539.0,
+        "fresh_tokens": 242918,
+        "est_cost_usd": 0.069673212,
+        "exceptions": {},
+        "contaminated": 0
       },
-      "torch-tensor-parallelism": {
-        "solved": 3,
-        "attempts": 3,
-        "rate": 1.0,
-        "exceptions": {}
+      "torch-pipeline-parallelism": {
+        "solved": 4,
+        "attempts": 6,
+        "rate": 0.6666666666666666,
+        "median_tokens_per_trial": 149764.5,
+        "fresh_tokens": 115804,
+        "est_cost_usd": 0.09621023999999999,
+        "exceptions": {},
+        "contaminated": 2
+      },
+      "video-processing": {
+        "solved": 4,
+        "attempts": 6,
+        "rate": 0.6666666666666666,
+        "median_tokens_per_trial": 1886167.0,
+        "fresh_tokens": 503905,
+        "est_cost_usd": 0.260197278,
+        "exceptions": {},
+        "contaminated": 0
       }
+    },
+    "roles": {
+      "custom-memory-heap-crash": "anchor",
+      "dna-assembly": "signal",
+      "fix-git": "anchor",
+      "large-scale-text-editing": "signal",
+      "mailman": "anchor",
+      "model-extraction-relu-logits": "signal",
+      "multi-source-data-merger": "anchor",
+      "overfull-hbox": "anchor",
+      "password-recovery": "anchor",
+      "pytorch-model-cli": "signal",
+      "query-optimize": "signal",
+      "sanitize-git-repo": "signal",
+      "torch-pipeline-parallelism": "signal",
+      "video-processing": "signal"
     }
   },
   "authored": {
-    "job": "cab-authored-v0.9.5-20261220-025249-1739476",
+    "jobs": [
+      "cab-authored-v0.9.5-core2-baseline-20261225-230932-2988054"
+    ],
     "list_sha": "4322b637fbea4492be22d99f2d68f3b489d00a5c2806cae5683f20d05fa49a91",
+    "tasks": [
+      "casefold-relative-path",
+      "dotnet-culture-invariant-report",
+      "dotnet-pack-staticwebassets",
+      "dotnet-stale-test-gate",
+      "goos-suffix-trap",
+      "lockfile-single-writer"
+    ],
     "n_tasks": 6,
+    "k_min": 3,
+    "k_max": 3,
     "score": 1.0,
     "ci": [
       1.0,
       1.0
     ],
-    "tokens_per_solved": 51857.22222222222,
-    "median_agent_seconds": 39.464468,
-    "p90_agent_seconds": 51.105192200000005,
+    "tokens_per_solved": 44390.166666666664,
+    "fresh_tokens_per_solved": 7576.333333333333,
+    "est_cost_per_solved": 0.002125443333333333,
+    "median_tokens_per_trial": 45876.0,
+    "median_agent_seconds": 35.071852500000006,
+    "p90_agent_seconds": 43.8223068,
+    "timeout_rate": 0.0,
+    "contaminated_trials": 0,
     "cells": {
       "casefold-relative-path": {
         "solved": 3,
         "attempts": 3,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 43339,
+        "fresh_tokens": 20840,
+        "est_cost_usd": 0.006181055999999999,
+        "exceptions": {},
+        "contaminated": 0
       },
       "dotnet-culture-invariant-report": {
         "solved": 3,
         "attempts": 3,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 26871,
+        "fresh_tokens": 17424,
+        "est_cost_usd": 0.004951104,
+        "exceptions": {},
+        "contaminated": 0
       },
       "dotnet-pack-staticwebassets": {
         "solved": 3,
         "attempts": 3,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 66427,
+        "fresh_tokens": 32022,
+        "est_cost_usd": 0.009286355999999999,
+        "exceptions": {},
+        "contaminated": 0
       },
       "dotnet-stale-test-gate": {
         "solved": 3,
         "attempts": 3,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 47339,
+        "fresh_tokens": 24660,
+        "est_cost_usd": 0.006999696,
+        "exceptions": {},
+        "contaminated": 0
       },
       "goos-suffix-trap": {
         "solved": 3,
         "attempts": 3,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 26845,
+        "fresh_tokens": 17773,
+        "est_cost_usd": 0.004335965999999999,
+        "exceptions": {},
+        "contaminated": 0
       },
       "lockfile-single-writer": {
         "solved": 3,
         "attempts": 3,
         "rate": 1.0,
-        "exceptions": {}
+        "median_tokens_per_trial": 46942,
+        "fresh_tokens": 23655,
+        "est_cost_usd": 0.0065038019999999995,
+        "exceptions": {},
+        "contaminated": 0
       }
     }
   },
   "overall": {
-    "score": 0.925925925925926,
+    "score": 0.8083333333333333,
     "ci": [
-      0.8518518518518517,
-      0.9814814814814815
+      0.675,
+      0.9166666666666666
     ]
   }
 }

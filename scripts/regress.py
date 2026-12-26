@@ -718,7 +718,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--update-baseline", action="store_true")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--jobs-dir", default=str(DEFAULT_JOBS))
-    ap.add_argument("--core-list", default=str(CORE_LIST))
+    ap.add_argument("--core-list", default="docs/tb2-core-v2.txt")
     args = ap.parse_args(argv)
 
     if len(args.jobs) != 2:
