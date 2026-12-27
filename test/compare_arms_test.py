@@ -120,6 +120,20 @@ def main() -> int:
     check("mcnemar(5,0)=0.0625", abs(ca.mcnemar_exact(5, 0) - 0.0625) < 1e-9)
     check("mcnemar(4,0)=0.125", abs(ca.mcnemar_exact(4, 0) - 0.125) < 1e-9)
     check("mcnemar(0,0)=1.0", ca.mcnemar_exact(0, 0) == 1.0)
+    # verdict v2 (full-v3): paired sign-flip permutation p on per-cell rate differences is
+    # the primary test; hierarchical bootstrap is a sensitivity check.
+    check("permutation_p: no difference (all-zero diffs) → p = 1.0",
+          ca.permutation_p([0.0] * 8, iters=500) == 1.0)
+    check("permutation_p: consistent differences are extreme",
+          ca.permutation_p([1.0] * 8, iters=2000) < 0.01, str(ca.permutation_p([1.0] * 8, iters=2000)))
+    check("permutation_p: balanced noise is not significant",
+          ca.permutation_p([0.1, -0.1] * 8, iters=2000) > 0.5,
+          str(ca.permutation_p([0.1, -0.1] * 8, iters=2000)))
+    check("permutation_p: deterministic for a fixed seed",
+          ca.permutation_p([0.2] * 6 + [-0.1] * 4, iters=400)
+          == ca.permutation_p([0.2] * 6 + [-0.1] * 4, iters=400))
+    h_lo, h_hi = ca.hierarchical_ci([([1.0, 1.0, 0.0], [1.0, 0.0, 0.0])] * 6, iters=300)
+    check("hierarchical_ci brackets the point delta (1/3)", h_lo <= 1 / 3 <= h_hi, f"{h_lo:.3f}..{h_hi:.3f}")
     v = [0.1, 0.2, 0.3, 0.4, 0.5]
     check("bootstrap is deterministic for a fixed seed", ca.boot_ci(v) == ca.boot_ci(v), str((ca.boot_ci(v), ca.boot_ci(v))))
 

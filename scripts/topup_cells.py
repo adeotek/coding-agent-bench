@@ -9,7 +9,13 @@ those cells from the job store and prints the commands for each arm.
 Usage
 -----
   scripts/topup_cells.py <full-job> [<full-job> ...] [--target-k 10] [--out results/topup-<job>.txt]
-      [--jobs-dir results/jobs] [--shards N]
+      [--jobs-dir results/jobs] [--shards N] [--max-cells N]
+
+`--max-cells N` is the priority-ranked budget mode (pre-registered for full-v3,
+docs/prereg-full-v3.md): when more than N cells are eligible, cells with a no-verdict
+trial are always kept and the rest are ranked by priority = cross-arm spread +
+Σ p(1−p) (cross-arm spread first, variance second), top N taken. Without it every
+eligible cell is topped up (the full-v1/full-v2 rule).
 
 Pass one finished base job (a single multi-arm round or one full shard), or several
 finished base jobs pooled across arm shards — the rule reads every arm's rate from
@@ -97,11 +103,15 @@ def base_k_of(job_dir: Path) -> int:
     return max(counts.values()) if counts else 0
 
 
-def select_from_rows(rows: list[dict], excluded: set[str] | frozenset[str] = frozenset()) -> tuple[list[str], list[str]]:
+def select_from_rows(rows: list[dict], excluded: set[str] | frozenset[str] = frozenset(),
+                     max_cells: int | None = None) -> tuple[list[str], list[str]]:
     """Return (selected cells, agents observed), deterministic order.
 
     `excluded` holds task-side cells: they stay in the store but never enter a
     top-up list (their verifier is broken, so extra attempts buy nothing).
+    `max_cells` (full-v3 priority budget): when more cells are eligible than the
+    cap, no-verdict cells are always kept and the rest are ranked by
+    priority = cross-arm spread + Σ p(1−p) (spread first, variance second).
     """
     stats: dict[tuple[str, str], dict[str, int]] = defaultdict(
         lambda: {"attempts": 0, "solved": 0, "no_verdict": 0}
@@ -122,7 +132,7 @@ def select_from_rows(rows: list[dict], excluded: set[str] | frozenset[str] = fro
         else:
             cell["attempts"] += 1
             cell["solved"] += 1 if v == "P" else 0
-    selected = []
+    eligible: list[tuple[str, float, bool]] = []
     for task in sorted(tasks):
         arms = [stats[(task, a)] for a in sorted(agents) if (task, a) in stats]
         rates = [a["solved"] / a["attempts"] for a in arms if a["attempts"]]
@@ -130,7 +140,15 @@ def select_from_rows(rows: list[dict], excluded: set[str] | frozenset[str] = fro
         disagree = any((ra >= 0.5) != (rb >= 0.5) for i, ra in enumerate(rates) for rb in rates[i + 1:])
         had_no_verdict = any(a["no_verdict"] > 0 for a in arms)
         if mixed or disagree or had_no_verdict:
-            selected.append(task)
+            spread = (max(rates) - min(rates)) if rates else 0.0
+            var = sum(r * (1 - r) for r in rates)
+            eligible.append((task, spread + var, had_no_verdict))
+    if max_cells is not None and len(eligible) > max_cells:
+        forced = [t for t, _, nv in eligible if nv]
+        rest = sorted((e for e in eligible if not e[2]), key=lambda e: (-e[1], e[0]))
+        selected = sorted((forced + [t for t, _, _ in rest])[:max_cells])
+    else:
+        selected = sorted(t for t, _, _ in eligible)
     return selected, sorted(agents)
 
 
@@ -155,12 +173,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", help="task-list output path (default results/topup-<job>.txt)")
     ap.add_argument("--jobs-dir", default=str(DEFAULT_JOBS))
     ap.add_argument("--shards", type=int, default=0, help="print sharded_run.sh with N shards instead of a single job")
+    ap.add_argument("--max-cells", type=int, default=0,
+                    help="priority-ranked budget: cap the top-up list at N cells (no-verdict cells always kept; 0 = no cap)")
     args = ap.parse_args(argv)
 
     if args.target_k < 1:
         fail("--target-k must be at least 1")
     if args.shards < 0:
         fail("--shards must be at least 0")
+    if args.max_cells < 0:
+        fail("--max-cells must be at least 0")
 
     jobs_dir = Path(args.jobs_dir)
     profile = ""
@@ -198,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     excluded = set(br.task_side_tasks(REPO))
-    selected, agents = select_from_rows(all_rows, excluded)
+    selected, agents = select_from_rows(all_rows, excluded, args.max_cells or None)
     if not selected:
         print(f"topup_cells: no cell selected from {desc} — the base round decided every cell")
         return 0
@@ -213,7 +235,8 @@ def main(argv: list[str] | None = None) -> int:
     out.write_text("\n".join(selected) + "\n")
 
     tasks = {r["task"] for r in all_rows if r.get("task") and r["task"] not in excluded}
-    print(f"topup_cells: {len(selected)}/{len(tasks)} cell(s) selected from {desc} → {out}")
+    capped = f" (priority-ranked, cap {args.max_cells})" if args.max_cells else ""
+    print(f"topup_cells: {len(selected)}/{len(tasks)} cell(s) selected from {desc} → {out}{capped}")
     print(f"# base k={base_k}, top-up to k={args.target_k} → N_ATTEMPTS={extra}")
     run_cmd = (
         f"./scripts/sharded_run.sh {profile} {args.shards}"

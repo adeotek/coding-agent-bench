@@ -35,6 +35,7 @@ REPO = Path(__file__).resolve().parents[1]
 JOBS = REPO / "results" / "jobs"
 SEED = 20261217
 ITERS = 2000
+PERM_ITERS = 20000  # paired sign-flip permutation draws (primary correctness test)
 
 _spec = importlib.util.spec_from_file_location("bench_report", REPO / "scripts" / "bench_report.py")
 assert _spec and _spec.loader
@@ -99,6 +100,53 @@ def mcnemar_exact(a_only: int, b_only: int) -> float:
     return min(1.0, 2 * tail)
 
 
+def permutation_p(diffs: list[float], iters: int | None = None, seed: int | None = None) -> float:
+    """Two-sided paired sign-flip permutation p on per-cell rate differences.
+
+    Statistic |mean(diffs)|; each draw flips each cell difference's sign independently
+    (the null: the two arms are exchangeable on every cell). Monte-Carlo with a fixed seed
+    (the +1 correction keeps p > 0). Primary correctness test since full-v3 (prereg-full-v3).
+    """
+    if not diffs:
+        return 1.0
+    n = len(diffs)
+    obs = abs(sum(diffs)) / n
+    if obs == 0.0:
+        return 1.0
+    rng = random.Random(SEED if seed is None else seed)
+    m = PERM_ITERS if iters is None else iters
+    extreme = 0
+    for _ in range(m):
+        s = 0.0
+        for d in diffs:
+            s += d if rng.random() < 0.5 else -d
+        if abs(s) / n >= obs - 1e-12:
+            extreme += 1
+    return (extreme + 1) / (m + 1)
+
+
+def hierarchical_ci(task_attempts: list[tuple[list[float], list[float]]], iters: int | None = None,
+                    seed: int | None = None) -> tuple[float, float]:
+    """Two-level bootstrap of the paired mean cell-rate delta: resample tasks, then the
+    scored attempts inside each sampled task (sensitivity check; not a verdict input)."""
+    usable = [(a, b) for a, b in task_attempts if a and b]
+    if not usable:
+        return (0.0, 0.0)
+    rng = random.Random(SEED if seed is None else seed)
+    n = len(usable)
+    out = []
+    for _ in range(ITERS if iters is None else iters):
+        total = 0.0
+        for _ in range(n):
+            a, b = usable[rng.randrange(n)]
+            ra = sum(a[rng.randrange(len(a))] for _ in range(len(a))) / len(a)
+            rb = sum(b[rng.randrange(len(b))] for _ in range(len(b))) / len(b)
+            total += ra - rb
+        out.append(total / n)
+    out.sort()
+    return (percentile(out, 0.025), percentile(out, 0.975))
+
+
 # --- verdicts (one definition for compare_arms and the site) -----------------
 
 DELTA_EQUIVALENCE = 0.05  # pre-registered: correctness |Δ| ≤ 5 pts counts as on par
@@ -107,7 +155,9 @@ DELTA_EQUIVALENCE = 0.05  # pre-registered: correctness |Δ| ≤ 5 pts counts as
 def verdict(delta: float, lo: float, hi: float, p: float, delta_equiv: float = DELTA_EQUIVALENCE) -> str:
     """better/worse = significant difference on the house bar; on par = CI inside ±δ; else undetermined.
 
-    The house bar: a difference needs the 95 % CI clear of zero AND exact McNemar p < 0.10.
+    The house bar (v2, full-v3): a difference needs the 95 % CI clear of zero AND the paired
+    sign-flip permutation p on per-cell rate differences < 0.10. Exact McNemar on majority
+    flips is a secondary diagnostic only (passed here before v2; kept for history).
     """
     if (lo > 0 or hi < 0) and p < 0.10:
         return "better" if delta > 0 else "worse"
@@ -321,15 +371,18 @@ def pair_outcomes(arms: list[dict], cells_by_arm: dict[str, dict[str, dict]], ta
     correctness = []
     for i, la in enumerate(labels):
         for lb in labels[i + 1 :]:
-            deltas, a_only, b_only = [], 0, 0
+            deltas, task_attempts, a_only, b_only = [], [], 0, 0
             for t in shared:
-                ra, rb = cells_by_arm[la][t]["rate"], cells_by_arm[lb][t]["rate"]
+                ca, cb = cells_by_arm[la][t], cells_by_arm[lb][t]
+                ra, rb = ca["rate"], cb["rate"]
                 deltas.append(ra - rb)
+                task_attempts.append((ca["rates"], cb["rates"]))
                 if ra >= 0.5 and rb < 0.5:
                     a_only += 1
                 elif rb >= 0.5 and ra < 0.5:
                     b_only += 1
             lo, hi = boot_ci(deltas)
+            h_lo, h_hi = hierarchical_ci(task_attempts)
             correctness.append(
                 {
                     "a": la,
@@ -338,9 +391,12 @@ def pair_outcomes(arms: list[dict], cells_by_arm: dict[str, dict[str, dict]], ta
                     "delta": sum(deltas) / len(deltas) if deltas else 0.0,
                     "lo": lo,
                     "hi": hi,
+                    "hier_lo": h_lo,
+                    "hier_hi": h_hi,
                     "a_only": a_only,
                     "b_only": b_only,
-                    "p": mcnemar_exact(a_only, b_only),
+                    "p": permutation_p(deltas),
+                    "mcnemar_p": mcnemar_exact(a_only, b_only),
                 }
             )
 
@@ -615,13 +671,14 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
                 row.append(f"{int(round(sum(cell['rates'])))}/{cell['attempts']}")
         L.append(f"| `{t}` | " + " | ".join(row) + " |")
     L.append("")
-    L.append("| pair | Δ (pts) | 95 % CI (task bootstrap) | discordant (> / <) | McNemar p | reading |")
-    L.append("|---|---|---|---|---|---|")
+    L.append("| pair | Δ (pts) | 95 % CI (task bootstrap) | hierarchical CI | permutation p | McNemar p (2°) | discordant (> / <) | reading |")
+    L.append("|---|---|---|---|---|---|---|---|")
     for p in correctness:
         call = verdict_label(verdict(p["delta"], p["lo"], p["hi"], p["p"], delta_equiv), delta_equiv)
         L.append(
             f"| {p['a']} − {p['b']} | {p['delta'] * 100:+.1f} | {p['lo'] * 100:+.1f} … {p['hi'] * 100:+.1f} "
-            f"| {p['a_only']} / {p['b_only']} | {p['p']:.3f} | {call} |"
+            f"| {p['hier_lo'] * 100:+.1f} … {p['hier_hi'] * 100:+.1f} "
+            f"| {p['p']:.3f} | {p['mcnemar_p']:.3f} | {p['a_only']} / {p['b_only']} | {call} |"
         )
     L.append("")
 

@@ -3,7 +3,7 @@
 
 Pins what scripts/render_config.py renders for the frozen instruments:
   * core  -> docs/tb2-core-v2.txt: 14 cells (6 anchors + 8 signals), k=3, no watch/task-side cell;
-  * full  -> docs/tb2-full-v2.txt: 41 rendered cells (build-cython-ext dropped), k=3;
+  * full  -> docs/tb2-full-v3.txt: 28 cells (22 full-v2 discriminators + 6 anchors), k=3;
   * all   -> terminal-bench@2.0 with no task_names (89 tasks), k=3;
   * subset stays legacy; TASK_FILE overrides every profile; bad input exits before a job;
   * the authored arm was dropped 2026-12-26: no authored profile or target, the frozen
@@ -81,7 +81,7 @@ def main_exits(argv: list[str]) -> str | None:
 def main() -> int:
     core_names = task_names(REPO / "docs" / "tb2-core-v2.txt")
     core_v1_names = task_names(REPO / "docs" / "tb2-core-v1.txt")
-    full_names = task_names(REPO / "docs" / "tb2-full-v2.txt")
+    full_names = task_names(REPO / "docs" / "tb2-full-v3.txt")
     v1_names = task_names(REPO / "docs" / "tb2-full-v1.txt")
 
     cfg, err, exc = build_with("core")
@@ -146,14 +146,36 @@ def main() -> int:
         ds = cfg["datasets"][0]
         names = ds.get("task_names") or []
         check("full job is cab-full-…", cfg["job_name"].startswith("cab-full-"), cfg["job_name"])
-        check("full renders 41 cells", len(names) == 41, str(len(names)))
-        check("full drops build-cython-ext (watch list)", "build-cython-ext" not in names and "build-cython-ext" in full_names)
+        check("full renders 28 cells", len(names) == 28, str(len(names)))
         check("full attempts default to 3", cfg["n_attempts"] == 3, str(cfg["n_attempts"]))
-        check("full source list matches docs/tb2-full-v2.txt", full_names == task_names(REPO / "docs" / "tb2-full-v2.txt"))
-        check("full-v2 is full-v1 plus the 14 screened candidates",
-              full_names[:len(v1_names)] == v1_names and len(full_names) == len(v1_names) + 14,
-              f"{len(full_names)} vs {len(v1_names)}+14")
-    check("full stderr names the dropped watch cell", "build-cython-ext" in err, err[:200])
+        check("full source list matches docs/tb2-full-v3.txt", full_names == task_names(REPO / "docs" / "tb2-full-v3.txt"))
+        v2_names = task_names(REPO / "docs" / "tb2-full-v2.txt")
+        check("full-v3 is a de-saturated subset of full-v2 (28 of 42 names)",
+              len(full_names) == 28 and set(full_names) <= set(v2_names),
+              f"{len(full_names)} name(s), not in v2: {sorted(set(full_names) - set(v2_names))[:5]}")
+        check("full-v3 keeps the full-v2 discriminating cells + 6 anchors",
+              {"pytorch-model-recovery", "polyglot-c-py", "mteb-retrieve", "dna-insert",
+               "query-optimize", "db-wal-recovery", "install-windows-3.11", "sanitize-git-repo",
+               "gcode-to-text", "gpt2-codegolf", "raman-fitting", "video-processing",
+               "dna-assembly", "extract-elf", "large-scale-text-editing",
+               "model-extraction-relu-logits", "caffe-cifar-10", "torch-tensor-parallelism",
+               "pytorch-model-cli", "chess-best-move", "torch-pipeline-parallelism",
+               "nginx-request-logging"} <= set(full_names)
+              and {"fix-git", "mailman", "password-recovery", "multi-source-data-merger",
+                   "custom-memory-heap-crash", "bn-fit-modify"} <= set(full_names))
+        full_file_sha = _hashlib.sha256((REPO / "docs" / "tb2-full-v3.txt").read_bytes()).hexdigest()
+        full_list_sha = _hashlib.sha256(json.dumps(sorted(full_names), sort_keys=True,
+                                                   separators=(",", ":")).encode()).hexdigest()
+        check("full-v3 file is frozen (sha256 matches the prereg)",
+              full_file_sha == "a1d36bbdb3c2f5d91b903f41f162494d90c0d0e240f5d9bc34a7fffe9ba92aa9", full_file_sha)
+        check("full-v3 sorted-list sha256 matches the prereg",
+              full_list_sha == "964940e4c270e6f3d045ab4cbd367e38947deb1081876fbb8c6b037ab4ffe7f7", full_list_sha)
+        watch_names = numbers(REPO / "docs" / "tb2-watch.txt")
+        task_side_names = set(json.loads((REPO / "docs" / "task-side.json").read_text()).get("tasks") or {})
+        check("full-v3 has no watch or task-side cell",
+              not (set(full_names) & watch_names) and not (set(full_names) & task_side_names),
+              str(sorted((set(full_names) & watch_names) | (set(full_names) & task_side_names))))
+    check("full-v3 renders no drop warning (no watch cell in the list)", "dropping" not in err, err[:200])
 
     cfg, _, exc = build_with("all")
     check("all profile renders", exc is None and cfg is not None, str(exc))

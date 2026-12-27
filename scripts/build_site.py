@@ -360,7 +360,11 @@ def pair_against(baseline: dict, other: dict) -> dict:
     lo, hi = ca.boot_ci(deltas)
     o_only = sum(1 for t in shared if oc[t]["rate"] >= 0.5 and bc[t]["rate"] < 0.5)
     b_only = sum(1 for t in shared if bc[t]["rate"] >= 0.5 and oc[t]["rate"] < 0.5)
-    p = ca.mcnemar_exact(o_only, b_only)
+    # verdict v2: paired sign-flip permutation p on per-cell rate differences is the
+    # primary test; exact McNemar (majority flips) stays as a secondary diagnostic.
+    p = ca.permutation_p(deltas)
+    mcnemar_p = ca.mcnemar_exact(o_only, b_only)
+    hier_lo, hier_hi = ca.hierarchical_ci([(oc[t]["rates"], bc[t]["rates"]) for t in shared])
 
     tok_pairs, out_pairs, sec_pairs = [], [], []
     for t in shared:
@@ -392,6 +396,8 @@ def pair_against(baseline: dict, other: dict) -> dict:
         "other_only": o_only,
         "baseline_only": b_only,
         "p": p,
+        "mcnemar_p": mcnemar_p,
+        "hier_ci": (hier_lo, hier_hi),
         "reading": ca.verdict(delta, lo, hi, p),
         "tokens_ratio": tok_ratio,
         "tokens_ci": tok_ci,
@@ -653,9 +659,9 @@ def pairwise_table(pairs: list[dict], baseline_label: str, tb2_deltas: dict[str,
                 f'<strong>{esc(o["label"])}</strong>',
                 f'{pct(o["stats"]["score"])}',
                 delta_cell,
-                pct_ci(p["ci"]),
+                f'{pct_ci(p["ci"])}<br><span class="muted">hier. {pct_ci(p["hier_ci"])}</span>',
                 f'{p["other_only"]} / {p["baseline_only"]}',
-                f'{p["p"]:.3f}',
+                f'{p["p"]:.3f} <span class="muted">({p["mcnemar_p"]:.3f})</span>',
                 f'{p["tokens_ratio"]:.2f}× <span class="muted">({p["tokens_ci"][0]:.2f}–{p["tokens_ci"][1]:.2f})</span>',
                 f'{p["speed_ratio"]:.2f}× <span class="muted">({p["speed_ci"][0]:.2f}–{p["speed_ci"][1]:.2f})</span>',
                 verdict_chip(p["reading"]),
@@ -666,9 +672,9 @@ def pairwise_table(pairs: list[dict], baseline_label: str, tb2_deltas: dict[str,
             "arm",
             "score",
             f"Δ score vs {baseline_label}",
-            "95 % CI (task bootstrap)",
+            "95 % CI (task bootstrap · hierarchical)",
             "discordant cells (arm / moca)",
-            "McNemar p",
+            "perm p <span class=\"muted\">(McNemar)</span>",
             "tokens ratio",
             "median-time ratio",
             "correctness verdict",
@@ -835,9 +841,15 @@ def category_table(arms: list[dict]) -> str:
     return table(["task category"] + [f'<span style="color:{a["color"]}">{esc(a["short"])}</span>' for a in arms], rows)
 
 
-def score_section(arms: list[dict]) -> str:
-    """The scoring block: the 100-point split, its stacked chart and the category split."""
+def score_section(arms: list[dict], pairs: list[dict] | None = None) -> str:
+    """The scoring block: the 100-point split, its stacked chart and the category split.
+
+    v2: when the baseline comparison's correctness verdict is `undetermined`, the composite
+    is greyed with an explicit badge and the axis readings (correctness verdict chip in the
+    table, secondary-axis chips in the reliability strip) carry the reading instead.
+    """
     scores = bench_scores(arms)
+    readings = {p["other"]["label"]: p for p in (pairs or [])}
     out: list[str] = []
     out.append(
         '<div class="note"><strong>Bench score — 100 points divided across the measured axes:</strong> '
@@ -847,27 +859,41 @@ def score_section(arms: list[dict]) -> str:
         f'<strong>token efficiency {SCORE_POINTS["tokens"]:.0f} pts</strong> = {SCORE_POINTS["tokens"]:.0f} × (leanest tokens per solved ÷ arm tokens per solved). '
         "Speed and token points are relative to the best arm on this page; cost ($/solved) is shown but not scored "
         "(same model price for the arms, and not every harness reports it). The index is descriptive — the pre-registered "
-        "correctness verdict (95 % CI + exact McNemar) stays in the pairwise table.</div>"
+        "correctness verdict (95 % CI + paired sign-flip permutation p) stays in the pairwise table; when that verdict is "
+        "<strong>undetermined</strong> the composite is greyed with a badge and the axis readings carry the reading.</div>"
     )
     rows = []
     for row in scores:
         a = row["arm"]
         s = a["stats"]
+        p = readings.get(a["label"])
+        if p is None:
+            total_cell = f'<strong>{row["total"]:.1f}</strong>'
+            call_cell = '<span class="muted">baseline</span>'
+        elif p["reading"] == "undetermined":
+            total_cell = (f'<span class="muted" style="text-decoration:line-through">{row["total"]:.1f}</span>'
+                          '<br><span class="chip warn">correctness undetermined</span>')
+            call_cell = verdict_chip(p["reading"])
+        else:
+            total_cell = f'<strong>{row["total"]:.1f}</strong>'
+            call_cell = verdict_chip(p["reading"])
         rows.append(
             [
                 f'<strong>{esc(a["label"])}</strong>',
                 f'{row["correctness_pts"]:.1f} / {SCORE_POINTS["correctness"]:.0f} <span class="muted">({pct(s["score"])})</span>',
                 f'{row["speed_pts"]:.1f} / {SCORE_POINTS["speed"]:.0f} <span class="muted">({fmt_min(s["median_agent_seconds"])})</span>',
                 f'{row["tokens_pts"]:.1f} / {SCORE_POINTS["tokens"]:.0f} <span class="muted">({fmt_tok(s["tokens_per_solved"])} / solved)</span>',
-                f'<strong>{row["total"]:.1f}</strong>',
+                total_cell,
+                call_cell,
                 fmt_money_or_est(s["cost_per_solved"], s.get("est_cost_per_solved"), complete=s.get("cost_reported_complete", True)),
             ]
         )
     out.append(
         table(
-            ["arm", "correctness (50 pts)", "speed (25 pts)", "token efficiency (25 pts)", "bench score (/100)", "$ / solved"],
+            ["arm", "correctness (50 pts)", "speed (25 pts)", "token efficiency (25 pts)", "bench score (/100)",
+             "correctness verdict vs moca", "$ / solved"],
             rows,
-            num_cols={1, 2, 3, 4, 5},
+            num_cols={1, 2, 3, 4, 6},
         )
     )
     out.append('<div class="chart">' + score_stack_svg(scores) + "</div>")
@@ -881,6 +907,50 @@ def score_section(arms: list[dict]) -> str:
         )
         out.append(cat)
     return "\n".join(out)
+
+
+def reliability_section(arms: list[dict], pairs: list[dict] | None = None) -> str:
+    """Reliability strip (v2): descriptive only, not scored — no-verdict trials, exception
+    classes, mixed cells (0 < rate < 1), contaminated trials and the secondary-axis chips."""
+    readings = {p["other"]["label"]: p for p in (pairs or [])}
+    rows = []
+    for a in arms:
+        s = a["stats"]
+        exc = s.get("exceptions") or {}
+        exc_txt = ", ".join(f"{k} ×{v}" for k, v in sorted(exc.items(), key=lambda kv: -kv[1])[:3]) or "—"
+        cells_n = s.get("cells") or 0
+        mixed = s.get("mixed_cells") or 0
+        flake = s.get("flake_ratio")
+        mix_txt = (f"{mixed}/{cells_n} ({flake * 100:.0f} %)"
+                   if flake is not None and cells_n else "—")
+        contam = s.get("contaminated_trials") or 0
+        p = readings.get(a["label"])
+        if p is not None:
+            sec_txt = (f"time {verdict_chip(p['speed_reading'])} · tokens {verdict_chip(p['tokens_reading'])} "
+                       f'<span class="muted">({p["speed_ratio"]:.2f}× · {p["tokens_ratio"]:.2f}×)</span>')
+        else:
+            sec_txt = '<span class="muted">baseline</span>'
+        rows.append(
+            [
+                f'<strong>{esc(a["label"])}</strong>',
+                f'{s.get("trial_count", 0)}',
+                f'{s.get("no_verdict", 0)}',
+                esc(exc_txt),
+                mix_txt,
+                f'{contam}' if contam else "0",
+                sec_txt,
+            ]
+        )
+    return (
+        '<div class="sub">Reliability strip (v2) — descriptive only, never scored. A <em>mixed cell</em> has '
+        '0 &lt; rate &lt; 1; no-verdict trials leave the denominator; contaminated trials are excluded from '
+        'the gate’s clean score. Secondary axes: a ratio call needs its CI clear of 1.0 and ≥ 20 % separation.</div>'
+        + table(
+            ["arm", "trials", "no verdict", "exceptions", "mixed cells", "contaminated", "secondary axes (vs moca)"],
+            rows,
+            num_cols={1, 2, 5},
+        )
+    )
 
 
 # --- pages --------------------------------------------------------------------
@@ -941,7 +1011,7 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
         if decided:
             parts = [
                 f'{esc(p["other"]["label"])} vs {esc(baseline_label)}: {delta_txt(p["delta"])} ({pct_ci(p["ci"])}), '
-                f'McNemar p = {p["p"]:.3f} → {esc(ca.verdict_label(p["reading"]))}'
+                f'perm p = {p["p"]:.3f} (McNemar {p["mcnemar_p"]:.3f}) → {esc(ca.verdict_label(p["reading"]))}'
                 for p in decided
             ]
             body.append(f'<div class="note"><strong>Decided at this power:</strong> {"; ".join(parts)}.</div>')
@@ -957,7 +1027,7 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
         if unknown:
             parts = [
                 f'{esc(p["other"]["label"])} vs {esc(baseline_label)}: {delta_txt(p["delta"])} ({pct_ci(p["ci"])}), '
-                f'McNemar p = {p["p"]:.3f}'
+                f'perm p = {p["p"]:.3f} (McNemar {p["mcnemar_p"]:.3f})'
                 for p in unknown
             ]
             lead = "Undetermined (underpowered):" if decided else (
@@ -965,8 +1035,8 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
             )
             body.append(
                 f'<div class="note"><strong>{lead}</strong> {"; ".join(parts)}. '
-                "A difference needs the CI clear of zero and McNemar p &lt; 0.10; "
-                "read the table as one instrument, not a ranking.</div>"
+                "A difference needs the CI clear of zero and the paired sign-flip permutation p &lt; 0.10 "
+                "(McNemar kept as a secondary diagnostic); read the table as one instrument, not a ranking.</div>"
             )
 
     body.append("<h2>Arms</h2>")
@@ -977,7 +1047,9 @@ def render_summary_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     body.append(missing_notice(missing, hint="AGENTS=hermes TASK_FILE=docs/tb2-comparison-27.txt ./scripts/bench.sh run subset"))
 
     body.append("<h2>Scoring</h2>")
-    body.append(score_section(arms))
+    body.append(score_section(arms, pairs))
+    body.append("<h2>Reliability</h2>")
+    body.append(reliability_section(arms, pairs))
 
     body.append("<h2>Charts</h2>")
     score_rows = [
@@ -1089,7 +1161,9 @@ def render_overall_page(jobs: list[dict], task_side: dict[str, str]) -> str:
         body.append(c_note)
     cells_n = max((a["stats"]["cells"] for a in pools), default=0)
     body.append("<h2>Scoring</h2>")
-    body.append(score_section(pools))
+    body.append(score_section(pools, pairs))
+    body.append("<h2>Reliability</h2>")
+    body.append(reliability_section(pools, pairs))
     body.append("<h2>Charts</h2>")
     body.append(
         '<div class="chart">'
