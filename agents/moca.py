@@ -36,7 +36,7 @@ import json
 import logging
 import shlex
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from harbor.agents.installed.base import BaseInstalledAgent, with_prompt_template
 
@@ -133,6 +133,24 @@ class MocaOptions(InstalledAgentOptions):
             "medium|high|xhigh|max); empty omits the key."
         ),
     )
+
+    @field_validator("disable_web_search")
+    @classmethod
+    def _reject_disable_web_search(cls, value: bool) -> bool:
+        """moca has no switch for its built-in `web` tool (fetch + search is in
+        ``tools.Builtins()`` unconditionally, and the config decode is strict, so
+        there is no key to write). Harbor's shared ``disable_web_search`` option
+        is therefore refused rather than recording a config that looks
+        web-disabled while the tool stays reachable. Use ``WEB_POLICY=default``
+        for an explicit non-disabled run, or wait for a moca release with a web
+        toggle.
+        """
+        if value:
+            raise ValueError(
+                "moca cannot disable its built-in `web` tool: no config key or CLI "
+                "flag exists in this release (fetch/search is always registered)"
+            )
+        return value
 
 
 _EFFORTS = ("off", "minimal", "low", "medium", "high", "xhigh", "max")

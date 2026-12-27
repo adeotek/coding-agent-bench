@@ -1,0 +1,14 @@
+{
+  "_comment": "Versioned model token pricing (USD per 1M tokens) used to compute standardized estimated cost across all arms (including harnesses that report cost_usd=0.0). Verified against moca and Pi harness-reported costs in results/jobs/.",
+  "schema": 1,
+  "models": {
+    "opencode-go/deepseek-v4.1-flash": {
+      "fresh_input_per_m": 0.15,
+      "cache_read_per_m": 0.003,
+      "cache_write_per_m": 0.15,
+      "output_per_m": 0.60,
+      "effective_from": "2026-12-17",
+      "verified_against": "moca v0.9.5 + Pi 1.10.0 full-v2 shard 1 (ratio 1.0000)"
+    }
+  }
+}

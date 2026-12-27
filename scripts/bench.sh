@@ -251,7 +251,8 @@ cmd_run() { # profile [extra harbor args...]
   # could otherwise pick up each other's config between render and exec (a silent
   # model swap). The canonical name is refreshed for inspection, and the job
   # directory keeps the authoritative copy of what actually ran.
-  local run_id="$(date +%Y%m%d-%H%M%S)-$$"
+  local run_id
+  run_id="$(date +%Y%m%d-%H%M%S)-$$"
   local run_cfg="results/effective-$profile-$run_id.json" cfg
   cfg="$(render "$profile" "$run_cfg")"
   cp "$cfg" "results/effective-$profile.json"
@@ -289,6 +290,7 @@ cmd_run() { # profile [extra harbor args...]
     --knob "PI_VERSION=${PI_VERSION:-}" --knob "HERMES_VERSION=${HERMES_VERSION:-}" \
     --knob "HERMES_BASE_URL=${HERMES_BASE_URL:-}" \
     --knob "ZEN_MODEL=${ZEN_MODEL:-}" --knob "ZEN_EFFORT=${ZEN_EFFORT:-}" \
+    --knob "WEB_POLICY=${WEB_POLICY:-disabled}" \
     --knob "N_ATTEMPTS=${N_ATTEMPTS:-}" --knob "N_CONCURRENT=${N_CONCURRENT:-}" \
     --knob "AGENTS=${AGENTS:-all}" --knob "TASK_NAMES=${TASK_NAMES:-}" \
     --knob "SHARD=${SHARD:-}" --knob "TASK_FILE=${TASK_FILE:-}" \

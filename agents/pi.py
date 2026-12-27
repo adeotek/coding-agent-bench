@@ -17,12 +17,24 @@ import json
 import shlex
 from typing import override
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from harbor.agents.installed.pi import _REMOTE_PI_CONFIG_DIR
 from harbor.agents.installed.pi import Pi as _UpstreamPi
 from harbor.agents.installed.pi import PiOptions as _UpstreamPiOptions
 from harbor.environments.base import BaseEnvironment
+
+
+# Pi's bench profile is seven file/terminal built-ins (default_tools) and no
+# npm package or extension — it ships no web search/fetch or browser tool, so a
+# web-disabled rollout is structurally satisfied here. Guard the whitelist so
+# no web-capable tool name can slip in and quietly break the parity claim.
+_WEB_TOOL_PREFIXES = ("web", "browser")
+
+
+def web_capable_tools(tools: list[str]) -> list[str]:
+    """Names in *tools* that look like web search/fetch or browser tools."""
+    return [t for t in tools if t.lower().startswith(_WEB_TOOL_PREFIXES)]
 
 
 class PiOptions(_UpstreamPiOptions):
@@ -32,6 +44,18 @@ class PiOptions(_UpstreamPiOptions):
         default=None,
         description="Pi settings.json defaultTools list; None keeps Pi's stock defaults.",
     )
+
+    @field_validator("default_tools")
+    @classmethod
+    def _reject_web_tools(cls, value: list[str] | None) -> list[str] | None:
+        if value:
+            bad = web_capable_tools(value)
+            if bad:
+                raise ValueError(
+                    f"pi has no native web tools in the bench profile and default_tools "
+                    f"must not enable one: {', '.join(bad)}"
+                )
+        return value
 
 
 def settings_dict(default_tools: list[str]) -> dict:

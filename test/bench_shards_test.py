@@ -177,8 +177,12 @@ def main() -> int:
     try:
         os.environ["TASK_NAMES"] = "alpha,beta"
         check("attempts: subset defaults to 3", rc.build("subset")["n_attempts"] == 3)
+        # a frozen-list profile only accepts names from its own list, so build
+        # full without TASK_NAMES (its own list is rendered)
+        os.environ.pop("TASK_NAMES", None)
         check("attempts: full defaults to 3", rc.build("full")["n_attempts"] == 3)
         check("attempts: smoke stays at 1", rc.build("smoke")["n_attempts"] == 1)
+        os.environ["TASK_NAMES"] = "alpha,beta"
         os.environ["N_ATTEMPTS"] = "4"
         check("attempts: an explicit N_ATTEMPTS wins", rc.build("subset")["n_attempts"] == 4)
         os.environ["N_ATTEMPTS"] = "1"

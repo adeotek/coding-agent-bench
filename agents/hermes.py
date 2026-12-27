@@ -68,6 +68,40 @@ class HermesOptions(_UpstreamHermesOptions):
 # `off` and would silently fall back to its default (medium), so translate.
 _EFFORT_ALIASES = {"off": "none"}
 
+# Hermes's built-in web tools live in these toolsets (tools/toolsets.py:
+# `web` = web_search + web_extract, `search` is the web_search-only alias,
+# `browser` = browser_* including browser_exec). `agent.disabled_toolsets` is
+# the config.yaml hard-suppression applied last in
+# tools/toolsets.py::_select_tool_names, so listing them strips the tools even
+# inside the `hermes-cli` composite bundle (verified: 41 → 35 tools, zero
+# web/browser tools left).
+WEB_TOOLSETS = ("web", "browser")
+
+
+def with_web_tools_disabled(config_yaml: str, disabled: bool) -> str:
+    """Add the web toolsets to ``agent.disabled_toolsets`` when ``disabled``."""
+    if not disabled:
+        return config_yaml
+    data = yaml.safe_load(config_yaml)
+    if not isinstance(data, dict):
+        raise ValueError("Hermes config YAML did not parse to a mapping")
+    agent = data.get("agent")
+    if not isinstance(agent, dict):
+        agent = {}
+        data["agent"] = agent
+    existing = agent.get("disabled_toolsets")
+    if isinstance(existing, str):
+        names = [part.strip() for part in existing.split(",") if part.strip()]
+    elif isinstance(existing, list):
+        names = [str(item) for item in existing]
+    else:
+        names = []
+    for toolset in WEB_TOOLSETS:
+        if toolset not in names:
+            names.append(toolset)
+    agent["disabled_toolsets"] = names
+    return yaml.safe_dump(data, sort_keys=False)
+
 
 def with_reasoning_effort(config_yaml: str, reasoning_effort: str | None) -> str:
     """Add ``agent.reasoning_effort`` to the generated Hermes config YAML."""
@@ -137,14 +171,21 @@ class Hermes(_UpstreamHermes):
         skills=True,
         mcp_servers=True,
         reasoning_effort=True,
+        # Hermes ships native web_search/web_extract/browser_* tools; declaring
+        # it lets Harbor's shared disable_web_search option drive the config
+        # write below instead of logging "no native web tools to disable".
+        native_web_tools=True,
     )
     options_model = HermesOptions
     options: HermesOptions
 
     def _build_config_yaml(self, model: str, max_turns: int | None = None, *, connection=None) -> str:
-        """Delegate to Harbor's config builder, then pin agent.reasoning_effort."""
+        """Delegate to Harbor's config builder, then pin effort and web policy."""
         config_yaml = super()._build_config_yaml(model, max_turns, connection=connection)
-        return with_reasoning_effort(config_yaml, getattr(self.options, "reasoning_effort", None))
+        config_yaml = with_reasoning_effort(config_yaml, getattr(self.options, "reasoning_effort", None))
+        return with_web_tools_disabled(
+            config_yaml, bool(getattr(self.options, "disable_web_search", False))
+        )
 
     @staticmethod
     @override
