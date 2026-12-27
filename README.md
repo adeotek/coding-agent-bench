@@ -46,6 +46,8 @@ docs/prereg-full-v1.md       pre-registration of full-v1 (arms, top-up rule, del
 docs/prereg-full-v2.md       pre-registration of full-v2 (task list + parity arm configuration, frozen 2026-12-21)
 docs/authored-v1.txt         authored-v1 Go/.NET suite: 6 cells (3 Go, 3 .NET 11), frozen 2026-12-19
 docs/prereg-authored-v1.md   pre-registration of authored-v1 (cells, k=3, top-up, composite arrangement)
+docs/authored-v2.txt         authored-v2 Go/.NET suite (PROPOSED 2026-12-25): 6 v1 anchors + 7 new harder cells; freezes after the paid difficulty screen
+docs/prereg-authored-v2.md   pre-registration (DRAFT) of authored-v2: cells, zero-spend calibration, screen criteria
 docs/authored-tasks.json     provenance + audit records for the authored cells (failure class only)
 docs/moca-baseline.json      accepted moca release baseline for the regression gate (once seeded)
 docs/tb2-screen-candidates.txt the 51 measurable cells outside the 27-cell set (screen input)
@@ -175,6 +177,8 @@ AGENTS=moca JOB_LABEL=v0.9.3 make authored  # the release-gate authored leg
 ```
 
 Every cell passes the local oracle/nop audit (`oracle = 1.0`, `nop = 0.0`) before commit; `docs/authored-tasks.json` records the audit job, base-image digest and mutation check per cell. The `authored` profile renders `dataset.path = tasks/authored` + `docs/authored-v1.txt` by default; `LOCAL_TASKS` still overrides it. The older five generic tasks (`idempotent-migrations`, `fix-flaky-suite`, `bisect-culprit`, `csv-normalizer`, `safe-cleanup`) remain in the directory for audits but are not part of `authored-v1`.
+
+**authored-v2 (proposed 2026-12-25).** Seven harder cells were authored for the next authored instrument — `go-shutdown-leak`, `go-race-cache`, `go-error-contract`, `go-ledger-invariants` (Go) and `dotnet-di-captive-dependency`, `dotnet-cancellation-propagation`, `dotnet-msbuild-incremental-target` (.NET 11) — and kept next to the six v1 anchors in `docs/authored-v2.txt` (`docs/prereg-authored-v2.md`). Each passes `./scripts/audit-local.sh` (oracle 1.0 / nop 0.0) and a mutated-solution negative control (recorded in `docs/authored-tasks.json`). The list is **not frozen**: a paid pre-freeze difficulty screen (k=3, four arms, 13 cells; estimate <= $1.00) must put each new cell's best arm in the 30–80 % band before `authored-v2` replaces `authored-v1`. Until then the `authored` profile still renders `docs/authored-v1.txt`; the screen renders with `TASK_FILE=docs/authored-v2.txt ./scripts/bench.sh run authored`.
 
 **Authored-v1 all-arm round (2026-12-24):** `cab-authored-20261224-184408-94245` — 72/72 trials solved across moca v0.9.5, OpenCode 2.5.1, Pi 1.10.0 and Hermes v1.0.7 (6 cells × k=3 × 4 arms), 0 exceptions, $0.1052 reported; no adaptive top-up selected (0/6 cells). Every arm scores 100 % authored, so the suite is saturated on this field; the site's overall scores now include the authored component for all four arms.
 
@@ -384,6 +388,11 @@ Terminal-Bench number.
   `casefold-relative-path`, `dotnet-pack-staticwebassets`, `dotnet-culture-invariant-report`,
   `dotnet-stale-test-gate`). Each is oracle-green and nop-red; the authored-v1 cells and their audit
   records are frozen in `docs/authored-v1.txt` / `docs/prereg-authored-v1.md` / `docs/authored-tasks.json`.
+  `tasks/authored/` also holds the seven authored-v2 cells (`docs/authored-v2.txt`, PROPOSED — see the
+  authored section above): `go-shutdown-leak`, `go-race-cache`, `go-error-contract`,
+  `go-ledger-invariants` (19-file, five-package ledger spec adherence), `dotnet-di-captive-dependency`,
+  `dotnet-cancellation-propagation`, `dotnet-msbuild-incremental-target` — all oracle-green / nop-red
+  with a mutation control each, awaiting the paid difficulty screen before freeze.
 
 The audit costs no model tokens (Harbor's own `oracle`/`nop` agents), so it is the first thing to run after
 touching a test:

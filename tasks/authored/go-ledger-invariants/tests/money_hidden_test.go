@@ -1,0 +1,103 @@
+package money_test
+
+import (
+	"errors"
+	"testing"
+
+	"example.test/ledger/internal/money"
+)
+
+func sumParts(parts []money.Cents) money.Cents {
+	var s money.Cents
+	for _, p := range parts {
+		s += p
+	}
+	return s
+}
+
+func TestHiddenSplitIsExact(t *testing.T) {
+	cases := []struct {
+		amount  money.Cents
+		weights []int
+		want    []money.Cents
+	}{
+		{100, []int{1, 1, 1}, []money.Cents{34, 33, 33}},
+		{101, []int{1, 1, 1}, []money.Cents{34, 34, 33}},
+		{1, []int{1, 1, 1}, []money.Cents{1, 0, 0}},
+		{5, []int{1, 2, 3}, []money.Cents{1, 2, 2}},
+		{-101, []int{1, 1, 1}, []money.Cents{-34, -34, -33}},
+		{100, []int{0, 4}, []money.Cents{0, 100}},
+		{7, []int{0, 1, 0}, []money.Cents{0, 7, 0}},
+	}
+	for _, tc := range cases {
+		got, err := money.Split(tc.amount, tc.weights)
+		if err != nil {
+			t.Fatalf("Split(%d, %v) error: %v", tc.amount, tc.weights, err)
+		}
+		if len(got) != len(tc.want) {
+			t.Fatalf("Split(%d, %v) len = %d, want %d", tc.amount, tc.weights, len(got), len(tc.want))
+		}
+		for i := range tc.want {
+			if got[i] != tc.want[i] {
+				t.Fatalf("Split(%d, %v) = %v, want %v", tc.amount, tc.weights, got, tc.want)
+			}
+		}
+		if s := sumParts(got); s != tc.amount {
+			t.Fatalf("Split(%d, %v) sums to %d, want %d", tc.amount, tc.weights, s, tc.amount)
+		}
+	}
+}
+
+func TestHiddenSplitInvariants(t *testing.T) {
+	for amount := money.Cents(1); amount <= 40; amount++ {
+		for _, weights := range [][]int{{1, 1, 1}, {2, 3, 5}, {1, 4, 4, 1}, {7, 1, 1, 1, 1, 1, 1, 1}} {
+			parts, err := money.Split(amount, weights)
+			if err != nil {
+				t.Fatalf("Split(%d, %v): %v", amount, weights, err)
+			}
+			if len(parts) != len(weights) {
+				t.Fatalf("Split(%d, %v) len = %d, want %d", amount, weights, len(parts), len(weights))
+			}
+			total := 0
+			for _, w := range weights {
+				total += w
+			}
+			var sum money.Cents
+			extras := 0
+			for i, w := range weights {
+				num := int64(amount) * int64(w)
+				floor := money.Cents(num / int64(total))
+				ceil := floor
+				if num%int64(total) != 0 {
+					ceil = floor + 1
+				}
+				p := parts[i]
+				if p != floor && p != ceil {
+					t.Fatalf("Split(%d, %v) part %d = %d, want floor %d or ceil %d", amount, weights, i, p, floor, ceil)
+				}
+				if p == ceil && ceil != floor {
+					extras++
+				}
+				sum += p
+			}
+			if sum != amount {
+				t.Fatalf("Split(%d, %v) = %v sums to %d, want %d", amount, weights, parts, sum, amount)
+			}
+			left := int64(amount)
+			for _, w := range weights {
+				left -= int64(amount) * int64(w) / int64(total)
+			}
+			if extras != int(left) {
+				t.Fatalf("Split(%d, %v) = %v: %d parts rounded up, want %d", amount, weights, parts, extras, left)
+			}
+		}
+	}
+}
+
+func TestHiddenSplitRejectsBadWeights(t *testing.T) {
+	for _, w := range [][]int{{}, {0, 0}, {1, -1}, {-3, 5}} {
+		if _, err := money.Split(100, w); !errors.Is(err, money.ErrInvalidWeights) {
+			t.Fatalf("Split(100, %v) error = %v, want ErrInvalidWeights", w, err)
+		}
+	}
+}

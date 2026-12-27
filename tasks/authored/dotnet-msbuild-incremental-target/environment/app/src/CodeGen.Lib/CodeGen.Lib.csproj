@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RoutesFile>$(MSBuildProjectDirectory)/routes.json</RoutesFile>
+    <GeneratedFile>$(MSBuildProjectDirectory)/Generated/Routes.g.cs</GeneratedFile>
+    <GeneratorDll>$(MSBuildProjectDirectory)/../../tools/CodeGen/bin/$(Configuration)/net11.0/CodeGen.dll</GeneratorDll>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Generated/**/*.cs" />
+    <Compile Include="Generated/Routes.g.cs" />
+  </ItemGroup>
+  <Target Name="GenerateRoutes" BeforeTargets="BeforeCompile" Condition="!Exists('$(GeneratedFile)')">
+    <Exec Command="dotnet &quot;$(GeneratorDll)&quot; &quot;$(RoutesFile)&quot; &quot;$(GeneratedFile)&quot;" />
+  </Target>
+</Project>
