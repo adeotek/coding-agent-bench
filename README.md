@@ -182,7 +182,7 @@ A difference whose CI includes zero is not a finding. Secondary axes (tokens rat
 
 ### History page
 
-`site/history.html` is moca's release timeline, **instrument-aware**: one row per (version, core instrument) with the score + 95 % CI, tokens/solved, median/p90 agent time and a link to the core run page, plus a line + CI-whisker SVG trend. A job's instrument comes from its frozen task list (`core-v1` 12 cells, `core-v2` 14 cells; unrecognised sets are labelled `core`), `core-v1` and `core-v2` rows never pool, and a Stage-2 `-confirm` subset job is skipped (it re-measures a cell, it is not a release). The page states that core cannot resolve below ~20 pts at k=3.
+`site/history.html` is moca's release timeline, **instrument-aware**: one chart and one table per core instrument (`core-v2`, `core-v1`, …) — rows inside a table are one per version with the score + 95 % CI, tokens/solved, median/p90 agent time and a link to the core run page, under a line + CI-whisker SVG trend for that instrument; `core-v1` and `core-v2` are never charted or pooled together. A job's instrument comes from its frozen task list (`core-v1` 12 cells, `core-v2` 14 cells; unrecognised sets are labelled `core`), `core-v1` and `core-v2` rows never pool, and a Stage-2 `-confirm` subset job is skipped (it re-measures a cell, it is not a release). The page states that core cannot resolve below ~20 pts at k=3.
 
 ### Release gate
 
