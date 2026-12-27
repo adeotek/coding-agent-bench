@@ -49,3 +49,13 @@ schema-3 baseline.
 
 Container egress blocking for benchmark-solution domains (still not added; detection stays the
 guard). Old moca pins (< v0.9.8) remain web-enabled and stay documented as the residual.
+
+## Outcome (2026-12-27)
+
+Seed job `cab-core-v0.9.8-core2-baseline-20261227-145443-1352817` (commit `64f8095`, 84 trials at
+k=6, web toggle active): **65/84 = 77.4 %** (95 % CI 64.3–88.1), **0/84 contamination**, 1
+`AgentTimeoutError`; tokens/solved 545 k (0.83× base), est. $0.0211/solved. Gate vs the v0.9.5
+schema-3 baseline: WARN — Δ +4.8 pts (CI −1.2…+11.9, McNemar p=0.50), `overfull-hbox`
+one-attempt anchor slip 6/6→5/6, baseline-contamination WARN. Accepted: `--update-baseline` →
+`docs/moca-baseline.json` is now schema-3 on moca v0.9.8 (`contaminated_trials: 0`, k_min 6);
+re-gate on itself PASS. Site rebuilt (52 run pages; history gains the v0.9.8 core-v2 row).
