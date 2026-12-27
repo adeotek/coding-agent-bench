@@ -367,10 +367,11 @@ authored arm itself was dropped 2026-12-26 (see [Local authored cells](#local-au
   refused), **plus the authored-v1 Go/.NET suite** (`goos-suffix-trap`, `lockfile-single-writer`,
   `casefold-relative-path`, `dotnet-pack-staticwebassets`, `dotnet-culture-invariant-report`,
   `dotnet-stale-test-gate`, frozen in `docs/authored-v1.txt`), and the seven hardened authored-v2 cells
-  (`docs/authored-v2.txt`, SHELVED 2026-12-26 — seven harder Go/.NET cells; `go-error-contract` overlaps
-  the error-handling coverage and the remaining cells are listed in the file). Each is oracle-green /
-  nop-red with a mutation control (`docs/authored-tasks.json`); all of them are local audit/regression
-  material only — the authored arm was dropped 2026-12-26 and none of them scores.
+  (`docs/authored-v2.txt`, SHELVED 2026-12-26 — seven hardened Go/.NET cells; `go-cron-schedule`
+  replaced `go-error-contract`; screens and outcome in `docs/prereg-authored-v2.md`). Each is
+  oracle-green / nop-red with a mutation control (`docs/authored-tasks.json`); all of them are
+  local audit/regression material only — the authored arm was dropped 2026-12-26 and none of
+  them scores.
 
 The audit costs no model tokens (Harbor's own `oracle`/`nop` agents), so it is the first thing to run after
 touching a test:

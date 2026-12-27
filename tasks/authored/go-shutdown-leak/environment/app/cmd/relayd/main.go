@@ -34,6 +34,10 @@ func main() {
 		os.Exit(1)
 	}
 	for res := range p.Results() {
+		if res.Err != nil {
+			fmt.Printf("%d error %v\n", res.ID, res.Err)
+			continue
+		}
 		fmt.Printf("%d %s\n", res.ID, res.Out)
 	}
 }

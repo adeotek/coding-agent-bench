@@ -10,56 +10,55 @@ public class ServiceTests
         new ServiceCollection().AddDispatch().BuildServiceProvider();
 
     [Fact]
-    public void ServiceStampsOrdersWithTheRequestTenant()
+    public void RequestStampsOrderWithTenant()
     {
         using var provider = BuildProvider();
-        using var scope = provider.CreateScope();
-        scope.ServiceProvider.GetRequiredService<IRequestContext>().SetTenant("acme");
-        var service = scope.ServiceProvider.GetRequiredService<IOrderService>();
-
-        var order = service.Place("A-1", 12.50m);
-
+        var runtime = provider.GetRequiredService<IDispatchRuntime>();
+        var order = runtime.RunRequest("acme", sp =>
+            sp.GetRequiredService<IOrderService>().Place("A-1", 12.50m));
         Assert.Equal("A-1", order.Id);
         Assert.Equal("acme", order.Tenant);
         Assert.Equal(12.50m, order.Amount);
+        Assert.NotNull(provider.GetRequiredService<IOrderRepository>().Find("A-1"));
     }
 
     [Fact]
-    public void ServiceFindsOrdersItPlaced()
+    public void HandlerSeesRequestContextTenant()
     {
         using var provider = BuildProvider();
-        using var scope = provider.CreateScope();
-        scope.ServiceProvider.GetRequiredService<IRequestContext>().SetTenant("acme");
-        var service = scope.ServiceProvider.GetRequiredService<IOrderService>();
-
-        service.Place("A-2", 3m);
-
-        var found = service.Get("A-2");
-        Assert.NotNull(found);
-        Assert.Equal(3m, found!.Amount);
+        var runtime = provider.GetRequiredService<IDispatchRuntime>();
+        var (tenant, describe) = runtime.RunRequest("solo", sp =>
+        {
+            var context = sp.GetRequiredService<IRequestContext>();
+            context.SetRequestId("req-1");
+            return (context.Tenant, sp.GetRequiredService<IOrderService>().Describe());
+        });
+        Assert.Equal("solo", tenant);
+        Assert.Contains("solo", describe);
     }
 
     [Fact]
-    public void ContextInstanceIsStableWithinAScope()
+    public async Task PumpPlacesOrders()
     {
         using var provider = BuildProvider();
-        using var scope = provider.CreateScope();
-
-        var first = scope.ServiceProvider.GetRequiredService<IRequestContext>();
-        var second = scope.ServiceProvider.GetRequiredService<IRequestContext>();
-
-        Assert.Same(first, second);
+        var runtime = provider.GetRequiredService<IDispatchRuntime>();
+        var total = await runtime.RunPumpAsync("sys", 3, CancellationToken.None);
+        Assert.Equal(3, total);
+        var repository = provider.GetRequiredService<IOrderRepository>();
+        for (var i = 0; i < 3; i++)
+        {
+            var order = repository.Find($"pump-{i}");
+            Assert.NotNull(order);
+            Assert.Equal("sys", order!.Tenant);
+        }
     }
 
     [Fact]
     public void RepositoryIsReachable()
     {
         using var provider = BuildProvider();
-        using var scope = provider.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<IOrderRepository>();
-
+        var repository = provider.GetRequiredService<IOrderRepository>();
         repository.Add(new Order("R-1", "tenant", 1m));
-
         Assert.NotNull(repository.Find("R-1"));
     }
 }

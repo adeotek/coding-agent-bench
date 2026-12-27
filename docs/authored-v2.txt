@@ -1,17 +1,19 @@
 # docs/authored-v2.txt — authored-v2, SHELVED 2026-12-26 (never frozen).
-# The authored arm was dropped 2026-12-26 (decision record:
-# docs/decision-2026-12-26-drop-authored-arm.md): this list is kept as history
-# and as local audit/regression material only — it is not rendered, not a gate
-# slot, and not a score component. docs/authored-v1.txt stays frozen for history.
+# The authored arm was dropped 2026-12-26 (D13; docs/decision-2026-12-26-drop-authored-arm.md):
+# this list is kept as history and as local audit/regression material only — it is not
+# rendered, not a gate slot, and not a score component. docs/authored-v1.txt stays frozen
+# for history.
 #
-# authored-v2 = the 6 authored-v1 cells kept as anchors + 7 new harder cells
-# authored 2026-12-25. All 7 new cells passed ./scripts/audit-local.sh
-# (oracle 1.0 / nop 0.0) and a mutated-solution negative control (see
-# docs/authored-tasks.json). Freeze only after the pre-freeze difficulty screen
-# (docs/prereg-authored-v2.md, paid, not yet run): every new cell needs a top-arm
-# pass rate in the 30-80 % band, zero contamination, no exception class > 10 %.
+# authored-v2 = the 6 authored-v1 cells + 7 new cells authored 2026-12-25 and
+# hardened the same day after screen #1 saturated (156/156, see
+# docs/prereg-authored-v2.md). Screen #2 (2026-12-26, 145/156) reported every
+# failure as a verifier defect (hidden helper-name collision; hidden-test
+# submit/Close race) — both fixed (6d1b66a) and re-audited (oracle 1.0 / nop
+# 0.0) — so after the fixes all 7 hardened cells are 3/3 on all four arms: no
+# cell meets the 30-80 % band. The 7 hardened cells are parked in tasks/authored/
+# as audit-green regression assets (oracle 1.0 / nop 0.0 + mutation control each).
 #
-# anchors (frozen authored-v1 cells; also the authored regression anchors of core-v2)
+# # anchors (frozen authored-v1 cells; also the authored regression anchors of core-v2)
 goos-suffix-trap anchor            # inner/perm auto_windows.go suffix drops the Linux classifier
 lockfile-single-writer anchor      # lock unlinked on release -> two holders on different inodes
 casefold-relative-path anchor      # Unicode case-fold length mismatch in a relative-path guard
@@ -20,10 +22,10 @@ dotnet-culture-invariant-report anchor  # culture-dependent format/parse (sv-SE,
 dotnet-stale-test-gate anchor      # dotnet test --no-build replays a stale green assembly
 #
 # new authored-v2 cells (failure classes only, no repo/package names)
-go-shutdown-leak medium            # worker pool ignores ctx on shutdown: goroutine leak, open results, Close not idempotent
-go-race-cache medium               # TTL cache reads maps without the lock + unsynchronised counters (race only under -race)
-go-error-contract medium           # errors.New strings at the store->service->CLI seam lose errors.Is/As identity and exit codes
-go-ledger-invariants hard          # 19-file five-package ledger violates 6 SPEC invariants across money/ledger/report/api
-dotnet-di-captive-dependency medium  # scoped request context captured by a singleton service; captive dependency
-dotnet-cancellation-propagation medium  # CancellationToken dropped at every stage + OperationCanceledException swallowed
-dotnet-msbuild-incremental-target medium  # generation target conditioned on file absence -> stale generated code on incremental builds
+go-shutdown-leak medium            # pool delivery order + shutdown: submission order with per-item Err, cancel stops workers/closes Results, idempotent re-entrant Close (callable from Work), Submit honours ctx
+go-race-cache medium               # bounded TTL+LRU cache: fan-in-unsafe maps, wrong eviction (age not recency) and expiry counters; exact Stats under -race, O(1) hot loop, RFC-style counter contract
+go-cron-schedule medium            # 5-field cron engine: field syntax/steps/wrap/names/macros, Vixie dom-dow OR rule, DST gap skip + single fire on repeat, leap rules, field-wise search (perf gate)
+go-ledger-invariants hard          # 23-file seven-package ledger violates SPEC: exact split, atomic post/ref/seq, mutex-safe + O(1) Balance, ordered half-open statements with opening, RFC 4180 CSV
+dotnet-di-captive-dependency medium  # composition root + runtime: scoped context/service isolated per request, run-time scopes (never disposed, tenant bleed), captive singletons fail ValidateScopes/ValidateOnBuild, pump needs its own scope per batch
+dotnet-cancellation-propagation medium  # bounded-parallel batch importer: token dropped at every stage and OCE swallowed; order-preserving parallelism, original exception preserved, writer skipped, no stray tasks
+dotnet-msbuild-incremental-target medium  # MSBuild codegen wiring: Exists-conditioned target, generator CLI without fragment dir, no stamp/Inputs/Outputs, prebuilt generator blob, unquoted spaced paths

@@ -10,6 +10,7 @@ rm -f /logs/verifier/reward.txt
 
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 
+rm -f tests/Dispatch.Tests/*.cs
 cp /tests/ServiceTests.cs tests/Dispatch.Tests/ServiceTests.cs
 cp /tests/HiddenTests.cs tests/Dispatch.Tests/HiddenTests.cs
 
@@ -18,7 +19,7 @@ out=$(dotnet build "$proj" -c Release --no-restore --nologo 2>&1) || fail "dotne
 out=$(dotnet test "$proj" -c Release --no-restore --no-build --nologo 2>&1) || fail "dotnet test failed: $out"
 grep -q "Passed!" <<<"$out" || fail "dotnet test did not report a passing run: $out"
 grep -Eq "Failed:[[:space:]]+0([^0-9]|$)" <<<"$out" || fail "test failures were reported: $out"
-grep -Eq "Total:[[:space:]]+8([^0-9]|$)" <<<"$out" || fail "unexpected test count (want 8 = 4 visible + 4 hidden): $out"
+grep -Eq "Total:[[:space:]]+9([^0-9]|$)" <<<"$out" || fail "unexpected test count (want 9 = 4 visible + 5 hidden): $out"
 
 if [ "$ok" = 1 ]; then
   echo 1 > /logs/verifier/reward.txt

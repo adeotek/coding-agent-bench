@@ -2,17 +2,52 @@ package money_test
 
 import (
 	"errors"
+	"math"
 	"testing"
 
 	"example.test/ledger/internal/money"
 )
 
-func sumParts(parts []money.Cents) money.Cents {
+func hiddenSumParts(parts []money.Cents) money.Cents {
 	var s money.Cents
 	for _, p := range parts {
 		s += p
 	}
 	return s
+}
+
+func TestHiddenParseEdges(t *testing.T) {
+	okCases := []struct {
+		text string
+		want money.Cents
+		str  string
+	}{
+		{"0.00", 0, "0.00"},
+		{"1", 100, "1.00"},
+		{"-0.00", 0, "0.00"},
+		{"007.50", 750, "7.50"},
+		{"12.34", 1234, "12.34"},
+		{"-12.34", -1234, "-12.34"},
+		{"92233720368547758.07", math.MaxInt64, "92233720368547758.07"},
+	}
+	for _, tc := range okCases {
+		got, err := money.Parse(tc.text)
+		if err != nil || got != tc.want {
+			t.Fatalf("Parse(%q) = %d, %v; want %d", tc.text, got, err, tc.want)
+		}
+		if s := got.String(); s != tc.str {
+			t.Fatalf("Cents(%d).String() = %q, want %q", got, s, tc.str)
+		}
+	}
+	bad := []string{
+		"", "   ", ".50", "1.5", "1.234", "+1.00", "1,000.00", "1.-2", "--1.00",
+		"1.0a", "12.34 5", "92233720368547758.08", "-92233720368547758.09",
+	}
+	for _, text := range bad {
+		if _, err := money.Parse(text); !errors.Is(err, money.ErrInvalid) {
+			t.Fatalf("Parse(%q) error = %v, want ErrInvalid", text, err)
+		}
+	}
 }
 
 func TestHiddenSplitIsExact(t *testing.T) {
@@ -42,7 +77,7 @@ func TestHiddenSplitIsExact(t *testing.T) {
 				t.Fatalf("Split(%d, %v) = %v, want %v", tc.amount, tc.weights, got, tc.want)
 			}
 		}
-		if s := sumParts(got); s != tc.amount {
+		if s := hiddenSumParts(got); s != tc.amount {
 			t.Fatalf("Split(%d, %v) sums to %d, want %d", tc.amount, tc.weights, s, tc.amount)
 		}
 	}
@@ -73,7 +108,8 @@ func TestHiddenSplitInvariants(t *testing.T) {
 				}
 				p := parts[i]
 				if p != floor && p != ceil {
-					t.Fatalf("Split(%d, %v) part %d = %d, want floor %d or ceil %d", amount, weights, i, p, floor, ceil)
+					t.Fatalf("Split(%d, %v) part %d = %d, want floor %d or ceil %d",
+						amount, weights, i, p, floor, ceil)
 				}
 				if p == ceil && ceil != floor {
 					extras++

@@ -3,7 +3,6 @@ package pool_test
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"testing"
 	"time"
 
@@ -52,7 +51,7 @@ func TestProcessesSubmittedJobs(t *testing.T) {
 		t.Fatalf("got %d results, want 6", len(seen))
 	}
 	for i := 0; i < 6; i++ {
-		if want := "out:p" + strconv.Itoa(i); seen[i] != want {
+		if want := "out:p" + fmt.Sprint(i); seen[i] != want {
 			t.Fatalf("result %d = %q, want %q", i, seen[i], want)
 		}
 	}

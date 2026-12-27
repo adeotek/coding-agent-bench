@@ -1,5 +1,6 @@
 using Dispatch.Core;
 using Dispatch.Infra;
+using Dispatch.Runtime;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Dispatch.Api;
@@ -12,7 +13,10 @@ public static class DispatchSetup
     {
         services.AddSingleton<IRequestContext, RequestContext>();
         services.AddSingleton<IOrderRepository, InMemoryOrderRepository>();
+        services.AddSingleton<IScopeAudit, ScopeAudit>();
+        services.AddScoped<ITrackedResource, TrackedResource>();
         services.AddSingleton<IOrderService, OrderService>();
+        services.AddSingleton<IDispatchRuntime, DispatchRuntime>();
         return services;
     }
 }
