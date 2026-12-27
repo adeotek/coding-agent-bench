@@ -153,7 +153,26 @@ same PR as the accepted release; it is never implicit, and it refuses a `k = 3` 
 
 ## Outcome
 
-**Frozen 2026-12-25; no paid `core-v2` run yet.** `docs/moca-baseline.json` is still the schema-1
-`core-v1` baseline for moca v0.9.5 (`k = 3`); it must be re-seeded at `k = 6` (schema 2, ~$0.90)
-on an accepted release before the first `core-v2` gate. `scripts/regress.py` refuses the schema-1
-baseline with exit 2 until that seed exists.
+**Frozen 2026-12-25.** The `core-v2` baseline has since been seeded:
+
+- **Seed (2026-12-26):** moca v0.9.5, model `opencode-go/deepseek-v4.1-flash`, effort `low`,
+  `web_policy=disabled`, repo `93cb411`. Core slot
+  `cab-core-v0.9.5-core2-baseline-20261225-231936-3100343` (`N_ATTEMPTS=6`, 14 cells × 6 = 84
+  trials, 2 h 43 m, 0 exceptions) + authored-v1 slot
+  `cab-authored-v0.9.5-core2-baseline-20261225-230932-2988054` (6 cells × k=3 = 18 trials, 18/18).
+  `regress.py <core> <authored> --update-baseline` wrote the schema-2 `docs/moca-baseline.json`:
+  **TB2 72.6 %** (all six anchors 6/6; signals: dna-assembly 1/6, pytorch-model-cli 2/6,
+  query-optimize 1/6, large-scale-text-editing / sanitize-git-repo / torch-pipeline-parallelism /
+  video-processing 4/6, model-extraction-relu-logits 5/6), **authored 100.0 %**, **overall 80.8 %**
+  (95 % CI 67.5–91.7 %), k_min 6.
+- **Known residual — moca contamination (WARN):** `make contamination` flags **3/84** moca trials
+  (`dna-assembly` one failed trial, `bench_repo_url`; `torch-pipeline-parallelism` two **passed**
+  trials, `bench_repo_url` + `canary_with_fetch` + `solution_fetch_url`). This is the declared moca
+  residual (no web switch before v0.9.8). The baseline records `tb2.contaminated_trials = 3`; the
+  gate prints `baseline contains 3 contaminated trial(s)` as a WARN, and **any contaminated
+  candidate trial is still a FAIL**. `torch-pipeline-parallelism` (4/6, two passes fetched the
+  solution) is therefore an inflated baseline cell until moca ships a web switch and the baseline
+  is re-seeded — read that cell's rate with suspicion.
+- `scripts/regress.py --core-list` now defaults to the repo-relative `docs/tb2-core-v2.txt`; the
+  baseline stores a relative `core_list`, not a local absolute path.
+- No release has been gated against this baseline yet; `--update-baseline` remains explicit.
