@@ -9,7 +9,7 @@ import (
 
 func TestSetGetAndTTL(t *testing.T) {
 	now := time.Unix(1000, 0)
-	c := cache.New(30*time.Second, func() time.Time { return now })
+	c := cache.New(10, 30*time.Second, func() time.Time { return now })
 
 	if _, ok := c.Get("missing"); ok {
 		t.Fatal("missing key must miss")
@@ -31,17 +31,31 @@ func TestSetGetAndTTL(t *testing.T) {
 	}
 }
 
-func TestDeleteRemovesKey(t *testing.T) {
-	c := cache.New(time.Minute, nil)
+func TestDeleteReportsRemoval(t *testing.T) {
+	c := cache.New(10, time.Minute, nil)
 	c.Set("a", "1")
-	if got := c.Stats().Entries; got != 1 {
-		t.Fatalf("Entries = %d, want 1", got)
+	if !c.Delete("a") {
+		t.Fatal("Delete(a) = false, want true")
 	}
-	c.Delete("a")
+	if c.Delete("a") {
+		t.Fatal("second Delete(a) = true, want false")
+	}
 	if _, ok := c.Get("a"); ok {
 		t.Fatal("deleted key must miss")
 	}
-	if got := c.Stats().Entries; got != 0 {
-		t.Fatalf("Entries = %d after Delete, want 0", got)
+}
+
+func TestPeekReturnsLiveValue(t *testing.T) {
+	now := time.Unix(2000, 0)
+	c := cache.New(10, 5*time.Second, func() time.Time { return now })
+	c.Set("p", "v")
+	if v, ok := c.Peek("p"); !ok || v != "v" {
+		t.Fatalf("Peek(p) = %q, %v; want v, true", v, ok)
+	}
+	if _, ok := c.Peek("nope"); ok {
+		t.Fatal("Peek of a missing key must be false")
+	}
+	if c.Cap() != 10 {
+		t.Fatalf("Cap = %d, want 10", c.Cap())
 	}
 }

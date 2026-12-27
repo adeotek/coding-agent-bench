@@ -1,7 +1,6 @@
 package report_test
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -9,37 +8,42 @@ import (
 	"example.test/ledger/internal/report"
 )
 
-func TestHiddenCSVMoneyFormatting(t *testing.T) {
+func TestHiddenCSVMoneyAndEscaping(t *testing.T) {
 	lines := []ledger.StatementLine{
 		{
 			Date:    time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC),
 			TxnID:   "T-1",
 			Seq:     1,
-			Desc:    "opening",
+			Desc:    "rent, february",
 			Amount:  1234,
-			Running: 1000,
+			Running: 1234,
+		},
+		{
+			Date:    time.Date(2026, 2, 2, 0, 0, 0, 0, time.UTC),
+			TxnID:   "T-2",
+			Seq:     2,
+			Desc:    `say "hi"`,
+			Amount:  -5,
+			Running: 1229,
 		},
 		{
 			Date:    time.Date(2026, 2, 3, 0, 0, 0, 0, time.UTC),
-			TxnID:   "A-9",
+			TxnID:   "T-3",
 			Seq:     3,
-			Desc:    "fee",
-			Amount:  -5,
-			Running: 999,
+			Desc:    "line1\nline2",
+			Amount:  0,
+			Running: 1229,
 		},
 	}
 	out := report.FormatStatement(lines)
-	rows := strings.Split(strings.TrimSpace(out), "\n")
-	if len(rows) != 3 {
-		t.Fatalf("rows = %d, want 3: %q", len(rows), out)
+	want := "date,txn,seq,desc,amount,running\n" +
+		"2026-02-01,T-1,1,\"rent, february\",12.34,12.34\n" +
+		"2026-02-02,T-2,2,\"say \"\"hi\"\"\",-0.05,12.29\n" +
+		"2026-02-03,T-3,3,\"line1\nline2\",0.00,12.29\n"
+	if out != want {
+		t.Fatalf("FormatStatement = %q\nwant                   %q", out, want)
 	}
-	if rows[0] != "date,txn,seq,desc,amount,running" {
-		t.Fatalf("header = %q", rows[0])
-	}
-	if rows[1] != "2026-02-01,T-1,1,opening,12.34,10.00" {
-		t.Fatalf("row 1 = %q, want 2026-02-01,T-1,1,opening,12.34,10.00", rows[1])
-	}
-	if rows[2] != "2026-02-03,A-9,3,fee,-0.05,9.99" {
-		t.Fatalf("row 2 = %q, want 2026-02-03,A-9,3,fee,-0.05,9.99", rows[2])
+	if got := report.FormatStatement(nil); got != report.Header+"\n" {
+		t.Fatalf("FormatStatement(nil) = %q, want the header only", got)
 	}
 }

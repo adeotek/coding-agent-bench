@@ -20,6 +20,7 @@ type Job struct {
 type Result struct {
 	ID  int
 	Out string
+	Err error
 }
 
 // Work processes one job payload.
@@ -81,10 +82,7 @@ func (p *Pool) Run(ctx context.Context) error {
 func (p *Pool) worker(ctx context.Context) {
 	for job := range p.jobs {
 		out, err := p.work(context.Background(), job.Payload)
-		if err != nil {
-			out = "error: " + err.Error()
-		}
-		p.results <- Result{ID: job.ID, Out: out}
+		p.results <- Result{ID: job.ID, Out: out, Err: err}
 	}
 }
 
