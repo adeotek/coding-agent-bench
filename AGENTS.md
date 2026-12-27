@@ -204,9 +204,10 @@ make -n <target>             # show what a target would run, without running it
   per-category correctness split from `docs/tb2-meta.json`; verdict chips from the shared `verdict()` rule;
   pairwise-vs-baseline table; solve-rate/tokens charts),
   `overall.html` (all comparison runs pooled per agent, same tables/scoring),
-  `history.html` (moca **release timeline, instrument-aware**: one row per (version, core instrument)
-  — score + CI, tokens/solved, median/p90, run link — with `core-v1`/`core-v2` never pooled,
-  `-confirm` subset jobs skipped, and a line + CI-whisker SVG trend), `runs.html` and `runs/<job>.html`
+  `history.html` (moca **release timeline, instrument-aware**: one chart + one table per core
+  instrument (`core-v2`, `core-v1`, …; one row per version — score + CI, tokens/solved,
+  median/p90, run link), `core-v1`/`core-v2` never pooled, `-confirm` subset jobs skipped),
+  `runs.html` and `runs/<job>.html`
   (per-run summary, per-task table, charts; notes for core and smoke kinds). Job kinds come from the
   job-name profile: `comparison` (`subset`/`full`), `core`, `smoke`, `other`; `core` never appears as a
   comparison arm on the summary, only on the release timeline and run pages. Scores are **TB2-only** —

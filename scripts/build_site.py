@@ -1304,17 +1304,21 @@ def _history_row(version: str, instr: str, core: dict, task_side: dict[str, str]
     }
 
 
-def svg_trend(rows: list[dict]) -> str:
-    """Deterministic line + whisker chart of overall score by version (dark palette)."""
+def svg_trend(rows: list[dict], instrument: str | None = None) -> str:
+    """Deterministic line + whisker chart of overall score by version (dark palette).
+
+    One chart per core instrument on the history page: `instrument` puts the instrument
+    label in the chart title (the x labels then carry the plain version)."""
     width, height = 880, 230
     left, right, top, bottom = 58, 24, 54, 42
     plot_w, plot_h = width - left - right, height - top - bottom
     n = len(rows)
     multiple = len({r.get("instrument") for r in rows}) > 1
+    title = "moca score by version" + (f" — {instrument}" if instrument else "")
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
         'font-family="system-ui, -apple-system, Segoe UI, sans-serif" role="img">',
-        f'<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">{esc("moca score by version")}</text>',
+        f'<text x="8" y="22" font-size="15" font-weight="600" fill="#f1f5f9">{esc(title)}</text>',
         f'<text x="8" y="40" font-size="11.5" fill="#94a3b8">{esc("core score (TB2-only; the authored arm was dropped 2026-12-26) · whiskers: 95 % task-bootstrap CI")}</text>',
     ]
     for i in range(5):
@@ -1374,41 +1378,53 @@ def render_history_page(jobs: list[dict], task_side: dict[str, str]) -> str:
     body.append(
         f'<div class="sub">moca release timeline on the frozen core instruments ({esc(detail)}, '
         "<code>AGENTS=moca</code>); scores are TB2-only (the authored arm was dropped 2026-12-26). "
-        "Rows never pool across instruments.</div>"
+        "Chart and table are split per core instrument — rows never pool across instruments.</div>"
     )
-    body.append('<div class="chart">' + svg_trend(rows) + "</div>")
-    trows = []
-    for r in rows:
-        def pair_txt(pair) -> str:
-            if not pair:
-                return "—"
-            return f'<strong>{pct(pair[0])}</strong> <span class="muted">({pct_ci(pair[1])})</span>'
 
-        exc = ", ".join(f"{k} ×{v}" for k, v in sorted((r["exceptions"] or {}).items())) or "—"
-        links = []
-        if r["core_job"]:
-            links.append(f'<a href="runs/{esc(r["core_job"])}.html">core</a>')
-        trows.append(
-            [
-                f'<strong>{esc(r["version"])}</strong>',
-                f'<span class="chip">{esc(r["instrument"])}</span>',
-                esc(r["date"]),
-                pair_txt(r["score"]),
-                fmt_tok(r["tokens_per_solved"]) if r["tokens_per_solved"] is not None else "—",
-                f'{fmt_min(r["median_agent_seconds"])} / {fmt_min(r["p90_agent_seconds"])}',
-                f'{r["solved"]}/{r["attempts"]}' if r["attempts"] is not None else "—",
-                esc(exc),
-                " · ".join(links) or "—",
-            ]
+    def pair_txt(pair) -> str:
+        if not pair:
+            return "—"
+        return f'<strong>{pct(pair[0])}</strong> <span class="muted">({pct_ci(pair[1])})</span>'
+
+    # One chart + one table per core instrument, in frozen-instrument order (core-v2,
+    # core-v1, …) with any unrecognised `core` label last.
+    groups: dict[str, list[dict]] = {}
+    for r in rows:
+        groups.setdefault(r["instrument"], []).append(r)
+    order = [label for label, _ in _CORE_INSTRUMENTS if label in groups]
+    order += sorted(label for label in groups if label not in order)
+    for label in order:
+        grp = groups[label]
+        size = _CORE_INSTRUMENT_SIZES.get(label)
+        suffix = f' <span class="muted">({size} cells × 3 attempts)</span>' if size else ""
+        body.append(f"<h2>{esc(label)}{suffix}</h2>")
+        body.append('<div class="chart">' + svg_trend(grp, instrument=label if label in _CORE_INSTRUMENT_SIZES else None) + "</div>")
+        trows = []
+        for r in grp:
+            exc = ", ".join(f"{k} ×{v}" for k, v in sorted((r["exceptions"] or {}).items())) or "—"
+            links = []
+            if r["core_job"]:
+                links.append(f'<a href="runs/{esc(r["core_job"])}.html">core</a>')
+            trows.append(
+                [
+                    f'<strong>{esc(r["version"])}</strong>',
+                    esc(r["date"]),
+                    pair_txt(r["score"]),
+                    fmt_tok(r["tokens_per_solved"]) if r["tokens_per_solved"] is not None else "—",
+                    f'{fmt_min(r["median_agent_seconds"])} / {fmt_min(r["p90_agent_seconds"])}',
+                    f'{r["solved"]}/{r["attempts"]}' if r["attempts"] is not None else "—",
+                    esc(exc),
+                    " · ".join(links) or "—",
+                ]
+            )
+        body.append(
+            table(
+                ["version", "date", "score (95 % CI)",
+                 "tokens / solved", "median / p90 agent time", "solved", "exceptions", "runs"],
+                trows,
+                num_cols={3, 4, 5},
+            )
         )
-    body.append(
-        table(
-            ["version", "instrument", "date", "score (95 % CI)",
-             "tokens / solved", "median / p90 agent time", "solved", "exceptions", "runs"],
-            trows,
-            num_cols={4, 5, 6},
-        )
-    )
     body.append(
         '<div class="sub">Core cannot resolve below ~20 pts at k = 3 — read a flat row as '
         '\"no regression detected at core resolution\", not as equality.</div>'

@@ -285,7 +285,7 @@ def main() -> int:
         check("no authored run page is written",
               not any("authored" in x.name for x in (out / "runs").glob("*.html")))
 
-    # history page: core instruments are labelled and never pooled into one row
+    # history page: one chart and one table per frozen core instrument (never pooled)
     def frozen_names(path: Path) -> list[str]:
         return [line.split()[0] for line in path.read_text().splitlines()
                 if line.strip() and not line.lstrip().startswith("#")]
@@ -315,51 +315,29 @@ def main() -> int:
               str([(r["version"], r["instrument"]) for r in rows]))
         bs.build(root, out)
         hist = (out / "history.html").read_text()
-        check("history labels each instrument and never pools them",
-              'class="chip">core-v1</span>' in hist and 'class="chip">core-v2</span>' in hist
-              and "core-v2 (14 cells × 3 attempts)" in hist
-              and "v0.9.8 · v2" in hist, hist[:600])
+        check("history splits into one chart + heading per core instrument",
+              hist.count("<svg") == 2 and hist.count("<h2>core-v1") == 1
+              and hist.count("<h2>core-v2") == 1,
+              f"svg={hist.count('<svg')} h2v1={hist.count('<h2>core-v1')} h2v2={hist.count('<h2>core-v2')}")
+        secs = {}
+        for label in ("core-v1", "core-v2"):
+            start = hist.index(f"<h2>{label}")
+            rest = hist[start + len(f"<h2>{label}"):]
+            nxt = rest.find("<h2>")
+            secs[label] = rest if nxt < 0 else rest[:nxt]
+        check("each instrument section carries its own chart title",
+              "moca score by version — core-v1" in secs["core-v1"]
+              and "moca score by version — core-v2" in secs["core-v2"])
+        check("each instrument table lists only its own versions",
+              "v0.9.5" in secs["core-v1"] and "v0.9.8" not in secs["core-v1"]
+              and "v0.9.8" in secs["core-v2"] and "v0.9.5" not in secs["core-v2"],
+              str({k: ("v0.9.5" in v, "v0.9.8" in v) for k, v in secs.items()}))
+        check("history keeps the instrument size labels",
+              "core-v2 <span class=\"muted\">(14 cells × 3 attempts)</span>" in hist, hist[:400])
+        check("x labels stay plain versions inside a split chart (no · v1/· v2 suffix)",
+              " · v1" not in hist and " · v2" not in hist)
         check("history ignores a Stage-2 confirmation subset job",
-              "cab-core-v0.9.8-core2-confirm" not in hist
-              and "core-v2" in hist, hist[:600])
-
-    # history page: core instruments are labelled and never pooled into one row
-    def frozen_names(path: Path) -> list[str]:
-        return [line.split()[0] for line in path.read_text().splitlines()
-                if line.strip() and not line.lstrip().startswith("#")]
-
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp) / "jobs"
-        out = Path(tmp) / "site"
-        root.mkdir()
-        model = "opencode-go/deepseek-v4.1-flash"
-        core_v1 = frozen_names(REPO / "docs" / "tb2-core-v1.txt")
-        core_v2 = frozen_names(REPO / "docs" / "tb2-core-v2.txt")
-        make_job(root, "cab-core-v0.9.5-20261220-000001-1", agent="moca", version="v0.9.5",
-                 model=model, tasks=core_v1,
-                 trials=[(t, 1.0) for t in core_v1 for _ in range(3)])
-        make_job(root, "cab-core-v0.9.8-20261225-000002-2", agent="moca", version="v0.9.8",
-                 model=model, tasks=core_v2,
-                 trials=[(t, 1.0) for t in core_v2 for _ in range(3)])
-        # a Stage-2 confirmation subset re-measures cells; it is not a history row
-        make_job(root, "cab-core-v0.9.8-core2-confirm-20261225-000003-3", agent="moca",
-                 version="v0.9.8", model=model, tasks=["dna-assembly"],
-                 trials=[("dna-assembly", 0.0)] * 3)
-        jobs = bs.load_jobs(root)
-        rows = bs.moca_history(jobs, {})
-        check("history classifies core jobs by frozen instrument",
-              [(r["version"], r["instrument"]) for r in rows]
-              == [("v0.9.5", "core-v1"), ("v0.9.8", "core-v2")],
-              str([(r["version"], r["instrument"]) for r in rows]))
-        bs.build(root, out)
-        hist = (out / "history.html").read_text()
-        check("history labels each instrument and never pools them",
-              'class="chip">core-v1</span>' in hist and 'class="chip">core-v2</span>' in hist
-              and "core-v2 (14 cells × 3 attempts)" in hist
-              and "v0.9.8 · v2" in hist, hist[:600])
-        check("history ignores a Stage-2 confirmation subset job",
-              "cab-core-v0.9.8-core2-confirm" not in hist
-              and "core-v2" in hist, hist[:600])
+              "cab-core-v0.9.8-core2-confirm" not in hist and "core-v2" in hist, hist[:600])
 
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "jobs"
