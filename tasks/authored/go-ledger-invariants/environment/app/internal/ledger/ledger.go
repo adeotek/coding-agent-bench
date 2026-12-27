@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"example.test/ledger/internal/money"
@@ -71,4 +72,21 @@ func (l *Ledger) Balance(id AccountID) (money.Cents, error) {
 		}
 	}
 	return total, nil
+}
+
+// Accounts returns the opened accounts ordered by id.
+func (l *Ledger) Accounts() []Account {
+	out := make([]Account, 0, len(l.accounts))
+	for _, a := range l.accounts {
+		out = append(out, a)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+// Transactions returns the accepted transactions in acceptance order.
+func (l *Ledger) Transactions() []Transaction {
+	out := make([]Transaction, len(l.txns))
+	copy(out, l.txns)
+	return out
 }

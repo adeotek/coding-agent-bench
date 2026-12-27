@@ -7,7 +7,7 @@ import (
 	"example.test/ledger/internal/money"
 )
 
-// Statement returns the postings of id inside [from, to). See SPEC.md invariants 2-4.
+// Statement returns the postings of id inside [from, to). See SPEC.md section 3.
 func (l *Ledger) Statement(id AccountID, from, to time.Time) ([]StatementLine, error) {
 	if !l.HasAccount(id) {
 		return nil, ErrUnknownAccount
