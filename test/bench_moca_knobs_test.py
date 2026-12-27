@@ -66,8 +66,8 @@ def main() -> int:
     cfg, _ = build_with(TASK_NAMES="fix-git")
     kw = moca_kwargs(cfg)
     check("default kwargs carry only the supported knobs",
-          set(kw) == {"version", "max_steps", "mode", "effort"}, str(kw))
-    check("default pin is v0.9.7", kw.get("version") == "v0.9.7", str(kw))
+          set(kw) == {"version", "max_steps", "mode", "effort", "disable_web_search"}, str(kw))
+    check("default pin is v0.9.8", kw.get("version") == "v0.9.8", str(kw))
     check("mode is rendered", kw.get("mode") == "yolo", str(kw))
     check("parity effort is rendered", kw.get("effort") == "low", str(kw))
 
@@ -145,11 +145,16 @@ def main() -> int:
     check("web default: opencode + hermes get disable_web_search",
           oc_kw.get("disable_web_search") is True and h_kw.get("disable_web_search") is True,
           str((oc_kw, h_kw)))
-    check("web default: moca and pi carry no disable flag (moca has no switch; pi has no web tool)",
-          "disable_web_search" not in moca_kwargs(cfg) and "disable_web_search" not in pi_kw,
-          str((moca_kwargs(cfg), pi_kw)))
-    check("web default: render warns that moca keeps its built-in web tool",
-          "moca has no config/CLI switch" in err and "make contamination" in err, err)
+    check("web default: moca gets disable_web_search too (v0.9.8 web.enabled switch)",
+          moca_kwargs(cfg).get("disable_web_search") is True, str(moca_kwargs(cfg)))
+    check("web default: pi carries no disable flag (ships no web tool)",
+          "disable_web_search" not in pi_kw, str(pi_kw))
+    check("web default: the v0.9.8 pin prints no moca residual warning",
+          "predates the web toggle" not in err and "moca has no config/CLI switch" not in err, err)
+    cfg_old, err_old = build_with(TASK_NAMES="fix-git", MOCA_VERSION="v0.9.7")
+    check("web default: an old moca pin warns that it predates the web toggle",
+          "predates the web toggle (v0.9.8)" in err_old
+          and moca_kwargs(cfg_old).get("disable_web_search") is True, err_old)
     check("web default: opencode kwargs also keep version + parity overlay",
           set(oc_kw) == {"version", "opencode_config", "disable_web_search"}
           and oc_kw["opencode_config"] == {"agent": {"build": {"reasoningEffort": "low", "steps": 250}}},
@@ -159,7 +164,7 @@ def main() -> int:
 
     cfg, err = build_with(TASK_NAMES="fix-git", AGENTS="opencode,pi")
     check("web default: AGENTS without moca prints no moca web warning",
-          "moca has no config/CLI switch" not in err, err)
+          "predates the web toggle" not in err and "moca has no config/CLI switch" not in err, err)
     check("web default: opencode arm alone still gets the deny",
           (by_import(cfg, "agents.opencode_v2:OpenCodeV2").get("kwargs") or {}).get("disable_web_search") is True)
 
@@ -167,7 +172,8 @@ def main() -> int:
     check("WEB_POLICY=default leaves opencode/hermes untouched",
           "disable_web_search" not in (by_import(cfg, "agents.opencode_v2:OpenCodeV2").get("kwargs") or {})
           and "disable_web_search" not in (by_import(cfg, "agents.hermes:Hermes").get("kwargs") or {})
-          and "moca has no config/CLI switch" not in err,
+          and "disable_web_search" not in moca_kwargs(cfg)
+          and "predates the web toggle" not in err,
           str(cfg["agents"]) + err)
     check("WEB_POLICY=default still keeps the parity knobs",
           (by_import(cfg, "agents.opencode_v2:OpenCodeV2").get("kwargs") or {}).get("opencode_config")

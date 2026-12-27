@@ -36,8 +36,9 @@ import json
 import logging
 import shlex
 
-from pydantic import Field, field_validator
+from pydantic import Field
 
+from harbor.agents.capabilities import AgentCapabilities
 from harbor.agents.installed.base import BaseInstalledAgent, with_prompt_template
 
 # Harbor 0.25 replaced ModelConnectionSpec's api_key_envs with an explicit
@@ -49,7 +50,7 @@ from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
 _GITHUB_REPO = "adeotek/moca"
-_DEFAULT_VERSION = "v0.9.7"
+_DEFAULT_VERSION = "v0.9.8"
 _DEFAULT_MAX_STEPS = 250
 # The v0.4.0 permission-mode overhaul replaced the legacy --yolo flag with
 # `--mode yolo`; version bisects must speak both dialects.
@@ -58,6 +59,9 @@ _MODE_FLAG_SINCE = (0, 4)
 # (DisallowUnknownFields), so writing the key for an older pinned release
 # fails the run at config load instead of ignoring it.
 _EFFORT_KEY_SINCE = (0, 7, 11)
+# `web.enabled` arrived in v0.9.8 (with the --no-web flag); like `modelEffort`
+# the config decode is strict, so an older pin must not be handed the key.
+_WEB_KEY_SINCE = (0, 9, 8)
 _OUTPUT_FILENAME = "moca.txt"
 _SESSION_FILENAME = "moca-session.jsonl"
 # Name of the agent-phase env var holding the provider API key; the generated
@@ -108,6 +112,18 @@ def effort_supported(version: str | None) -> bool:
     return parsed is None or parsed >= _EFFORT_KEY_SINCE
 
 
+def web_toggle_supported(version: str | None) -> bool:
+    """Whether the pinned release knows ``web.enabled`` (v0.9.8+).
+
+    v0.9.8 added the built-in ``web`` tool off switch (``"web": {"enabled":
+    false}`` / ``--no-web``). Older pins are strict-decoded and have no switch,
+    so ``run()`` drops the key for them (and warns) instead of failing config
+    load. An unparsable version is assumed current.
+    """
+    parsed = _version_tuple(version)
+    return parsed is None or parsed >= _WEB_KEY_SINCE
+
+
 class MocaOptions(InstalledAgentOptions):
     """``--ak`` options accepted by the moca integration."""
 
@@ -134,24 +150,6 @@ class MocaOptions(InstalledAgentOptions):
         ),
     )
 
-    @field_validator("disable_web_search")
-    @classmethod
-    def _reject_disable_web_search(cls, value: bool) -> bool:
-        """moca has no switch for its built-in `web` tool (fetch + search is in
-        ``tools.Builtins()`` unconditionally, and the config decode is strict, so
-        there is no key to write). Harbor's shared ``disable_web_search`` option
-        is therefore refused rather than recording a config that looks
-        web-disabled while the tool stays reachable. Use ``WEB_POLICY=default``
-        for an explicit non-disabled run, or wait for a moca release with a web
-        toggle.
-        """
-        if value:
-            raise ValueError(
-                "moca cannot disable its built-in `web` tool: no config key or CLI "
-                "flag exists in this release (fetch/search is always registered)"
-            )
-        return value
-
 
 _EFFORTS = ("off", "minimal", "low", "medium", "high", "xhigh", "max")
 
@@ -161,14 +159,16 @@ def agent_config(
     *,
     max_steps: int = _DEFAULT_MAX_STEPS,
     effort: str = "",
+    disable_web: bool = False,
 ) -> dict:
     """The ``~/.config/moca/config.jsonc`` written for one run.
 
     Pure so the config contract is testable without Harbor (``make test``):
     the API key is referenced through ``env:OPENCODE_API_KEY`` and never
-    embedded; ``effort`` writes ``modelEffort`` only when non-empty
-    (``run()`` gates it on the pinned release, since pins below v0.7.11
-    predate the key and strict-decode the config).
+    embedded; ``effort`` writes ``modelEffort`` only when non-empty and
+    ``disable_web`` writes ``web.enabled=false`` only when true (``run()``
+    gates both on the pinned release, since pins below v0.7.11 / v0.9.8
+    predate the keys and strict-decode the config).
     """
     if not model_name or "/" not in model_name:
         raise ValueError(
@@ -183,6 +183,9 @@ def agent_config(
         if effort_value not in _EFFORTS:
             raise ValueError(f"effort must be one of {_EFFORTS} (got {effort!r})")
         config["modelEffort"] = effort_value
+    if disable_web:
+        # moca v0.9.8+: built-in `web` tool (fetch + search) off for the run.
+        config["web"] = {"enabled": False}
     return config
 
 
@@ -228,6 +231,10 @@ class Moca(BaseInstalledAgent):
         api_key_destination_names={"default": _API_KEY_ENV},
     )
 
+    # moca ships a native `web` tool (fetch + search) and v0.9.8 added an off
+    # switch (`web.enabled=false`, written by `agent_config` below); declaring
+    # the capability lets Harbor's shared `disable_web_search` option drive it.
+    capabilities = AgentCapabilities(native_web_tools=True)
     options_model = MocaOptions
     options: MocaOptions
 
@@ -290,10 +297,20 @@ class Moca(BaseInstalledAgent):
                 effort,
             )
             effort = ""
+        # The web toggle arrived in v0.9.8: older pins have no switch and
+        # strict-decode the config, so omit the key (the residual is audited).
+        disable_web = bool(getattr(self.options, "disable_web_search", False))
+        if disable_web and not web_toggle_supported(self._version):
+            log.warning(
+                "moca %s predates the web toggle (v0.9.8); cannot disable its built-in `web` tool",
+                self._version or _DEFAULT_VERSION,
+            )
+            disable_web = False
         config = agent_config(
             self.model_name,
             max_steps=self.options.max_steps,
             effort=effort,
+            disable_web=disable_web,
         )
         env = dict(self.model_connection.env)
         await self.exec_as_agent(
