@@ -1,17 +1,23 @@
-# authored-v2 — pre-registration (SHELVED 2026-12-26; not frozen)
+# authored-v2 — pre-registration (SHELVED 2026-12-26; the authored arm was dropped; never frozen)
 
-**Status: SHELVED 2026-12-26 — not frozen.** The seven new `authored-v2` cells were authored
-2026-12-25 and hardened the same day after screen #1 saturated; screen #2 (2026-12-26, 145/156)
-reported every failure as a verifier defect (both fixed, § Screen #2 outcome), so all seven
-hardened cells are 3/3 on every arm and **none meets the 30–80 % band**. **Decision 2026-12-26
-(options (b)+(c)):** the seven hardened cells are dropped from the authored instrument and parked
-in `tasks/authored/` as audit-green regression assets (oracle 1.0 / nop 0.0, mutation control
-each); `authored-v1` (6 cells, frozen 2026-12-19) **stays the authored instrument** for the
-core-v2 gates and full-v3; `docs/authored-v2.txt` is never frozen, the `authored` profile keeps
-rendering `docs/authored-v1.txt`, and a future `authored-v3` may target genuinely harder failure
-classes.
+**Status: SHELVED 2026-12-26 and DROPPED from the instrument; never frozen.** The seven new
+`authored-v2` cells were authored 2026-12-25 and hardened the same day after screen #1
+saturated; screen #2 (2026-12-26, 145/156) reported every failure as a verifier defect (both
+fixed, § Screen #2 outcome), so all seven hardened cells are 3/3 on every arm and **none meets
+the 30–80 % band**. **Decision 2026-12-26 (D13, docs/decision-2026-12-26-drop-authored-arm.md):**
+the authored arm was dropped from the instrument altogether — the seven hardened cells are
+parked in `tasks/authored/` as audit-green regression assets (oracle 1.0 / nop 0.0, mutation
+control each) and there is no authored profile, no authored score component on the site and no
+authored release-gate slot any more: scores are TB2-only and the gate takes one `cab-core-*`
+slot (schema-3 baseline). `authored-v1` (6 cells, frozen 2026-12-19) stays frozen as history;
+`docs/authored-v2.txt` is never frozen; a future `authored-v3` may target genuinely harder
+failure classes.
 
 ## Decision (2026-12-26): (b) drop from the instrument + (c) defer to authored-v3
+
+**Superseded by D13 the same day:** the authored arm itself was dropped from the instrument —
+no authored profile, score component or gate slot remains (scores TB2-only, gate schema 3).
+The (b) and (c) reasoning below stays as the record of how the decision evolved.
 
 - **(b)** The seven hardened cells leave the instrument: they are parked in `tasks/authored/` as
   audit-green regression assets (useful as a difficulty bench for weaker models), not part of
@@ -140,7 +146,10 @@ authored -y --max-retries 1` → job `cab-authored-authored-v2-screen2-20261226-
   drop them from the authored instrument / open an `authored-v3` with harder failure classes)
   belongs to the maintainer.
 
-## Pre-freeze difficulty screen (PAID — screen #2 not yet run; needs spend approval)
+## Pre-freeze difficulty screen (PAID — screens #1 and #2 ran 2026-12-25/26; neither passed)
+
+The pre-registered criteria below are kept as the record; the screens ran (§ Screen #1 / #2
+outcome) and the list was shelved and then dropped (D13).
 
 Run the hardened `authored-v2` list once at k = 3 across the four arms (13 × 3 × 4 = 156 trials;
 the cells are short, estimate ≤ $1.00 at the pinned model), then freeze or adjust:
@@ -168,10 +177,11 @@ screen is never repeated on an unchanged list to fish for a better draw.
 
 ## Relationship to the release gate / full-v3
 
-- `core-v2` gates stay two-slot (`cab-core-*` + `cab-authored-*`); while `authored-v2` is not frozen
-  the authored slot renders authored-v1 (6 cells) as before.
-- Once frozen, authored-v2 becomes the authored instrument for `full-v3` and the next `core-v2`
-  baseline seed; `docs/authored-tasks.json` keeps per-cell provenance and this prereg.
+- At the time of this draft: `core-v2` gates were two-slot (`cab-core-*` + `cab-authored-*`).
+- **Superseded by D13 (2026-12-26):** the authored arm was dropped — the release gate is a single
+  `cab-core-*` slot against a schema-3 (TB2-only) baseline and `cab-authored-*` jobs are refused;
+  there is no authored `full-v3` component. `docs/authored-tasks.json` keeps per-cell provenance
+  and this prereg stays as the record.
 
 ## Outcome
 
@@ -186,3 +196,10 @@ exceptions). Decision (b)+(c): the seven cells are dropped from the authored ins
 parked in `tasks/authored/`; `authored-v1` remains the authored instrument;
 `docs/authored-v2.txt` stays unfrozen and the `authored` profile keeps rendering
 `docs/authored-v1.txt`; no baseline or instrument switched.
+
+**D13 (2026-12-26) — the authored arm was dropped.** After (b)+(c), the decision went further:
+no authored profile, no authored score component, no authored section on the site and no authored
+gate slot; scores are Terminal-Bench-only and `docs/moca-baseline.json` is schema 3 (migrated from
+the schema-2 seed's k=6 core job). The cells stay in `tasks/authored/` as local audit/regression
+material; this list is never frozen and never rendered. See
+`docs/decision-2026-12-26-drop-authored-arm.md`.

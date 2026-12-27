@@ -1,9 +1,9 @@
 {
-  "schema": 2,
+  "schema": 3,
   "instrument": "core-v2",
   "core_list": "docs/tb2-core-v2.txt",
   "version": "v0.9.5",
-  "set_at": "2026-12-26T00:04:34+00:00",
+  "set_at": "2026-12-27T11:52:38+00:00",
   "repo_commit": "93cb411cef197fc30128e30672d8df203b6fb844",
   "model": "opencode-go/deepseek-v4.1-flash",
   "effort": "low",
@@ -11,7 +11,6 @@
   "core_jobs": [
     "cab-core-v0.9.5-core2-baseline-20261225-231936-3100343"
   ],
-  "authored_job": "cab-authored-v0.9.5-core2-baseline-20261225-230932-2988054",
   "tb2": {
     "jobs": [
       "cab-core-v0.9.5-core2-baseline-20261225-231936-3100343"
@@ -207,104 +206,5 @@
       "torch-pipeline-parallelism": "signal",
       "video-processing": "signal"
     }
-  },
-  "authored": {
-    "jobs": [
-      "cab-authored-v0.9.5-core2-baseline-20261225-230932-2988054"
-    ],
-    "list_sha": "4322b637fbea4492be22d99f2d68f3b489d00a5c2806cae5683f20d05fa49a91",
-    "tasks": [
-      "casefold-relative-path",
-      "dotnet-culture-invariant-report",
-      "dotnet-pack-staticwebassets",
-      "dotnet-stale-test-gate",
-      "goos-suffix-trap",
-      "lockfile-single-writer"
-    ],
-    "n_tasks": 6,
-    "k_min": 3,
-    "k_max": 3,
-    "score": 1.0,
-    "ci": [
-      1.0,
-      1.0
-    ],
-    "tokens_per_solved": 44390.166666666664,
-    "fresh_tokens_per_solved": 7576.333333333333,
-    "est_cost_per_solved": 0.002125443333333333,
-    "median_tokens_per_trial": 45876.0,
-    "median_agent_seconds": 35.071852500000006,
-    "p90_agent_seconds": 43.8223068,
-    "timeout_rate": 0.0,
-    "contaminated_trials": 0,
-    "cells": {
-      "casefold-relative-path": {
-        "solved": 3,
-        "attempts": 3,
-        "rate": 1.0,
-        "median_tokens_per_trial": 43339,
-        "fresh_tokens": 20840,
-        "est_cost_usd": 0.006181055999999999,
-        "exceptions": {},
-        "contaminated": 0
-      },
-      "dotnet-culture-invariant-report": {
-        "solved": 3,
-        "attempts": 3,
-        "rate": 1.0,
-        "median_tokens_per_trial": 26871,
-        "fresh_tokens": 17424,
-        "est_cost_usd": 0.004951104,
-        "exceptions": {},
-        "contaminated": 0
-      },
-      "dotnet-pack-staticwebassets": {
-        "solved": 3,
-        "attempts": 3,
-        "rate": 1.0,
-        "median_tokens_per_trial": 66427,
-        "fresh_tokens": 32022,
-        "est_cost_usd": 0.009286355999999999,
-        "exceptions": {},
-        "contaminated": 0
-      },
-      "dotnet-stale-test-gate": {
-        "solved": 3,
-        "attempts": 3,
-        "rate": 1.0,
-        "median_tokens_per_trial": 47339,
-        "fresh_tokens": 24660,
-        "est_cost_usd": 0.006999696,
-        "exceptions": {},
-        "contaminated": 0
-      },
-      "goos-suffix-trap": {
-        "solved": 3,
-        "attempts": 3,
-        "rate": 1.0,
-        "median_tokens_per_trial": 26845,
-        "fresh_tokens": 17773,
-        "est_cost_usd": 0.004335965999999999,
-        "exceptions": {},
-        "contaminated": 0
-      },
-      "lockfile-single-writer": {
-        "solved": 3,
-        "attempts": 3,
-        "rate": 1.0,
-        "median_tokens_per_trial": 46942,
-        "fresh_tokens": 23655,
-        "est_cost_usd": 0.0065038019999999995,
-        "exceptions": {},
-        "contaminated": 0
-      }
-    }
-  },
-  "overall": {
-    "score": 0.8083333333333333,
-    "ci": [
-      0.675,
-      0.9166666666666666
-    ]
   }
 }

@@ -1,46 +1,45 @@
 #!/usr/bin/env python3
-"""Regression gate for a moca release: core-v2 + authored-v1 jobs vs the baseline.
+"""Regression gate for a moca release: the core-v2 job vs the baseline (TB2-only).
 
-A release is two slots (D12): a `cab-core-*` slot — one job, or a `+`-pooled set
-whose union of tasks is the core-v2 list (e.g. base + Stage-2 confirmation) —
-and one `cab-authored-*` job (authored-v1, local-only). Both must be finished
-moca jobs from the same repo commit, version, model, effort and web policy,
-compared with `docs/moca-baseline.json` (schema 2, seeded at k >= 6 per core
-cell; docs/prereg-core-v2.md).
+A release is one core slot: a `cab-core-*` job — or a `+`-pooled set whose union
+of tasks is the core-v2 list (e.g. base + Stage-2 confirmation). It must be a
+finished moca job compared with `docs/moca-baseline.json` (schema 3, seeded at
+k >= 6 per core cell; docs/prereg-core-v2.md). The authored arm was dropped
+2026-12-26: scores are TB2-only, and `cab-authored-*` jobs are refused.
 
 Two-stage thresholds (docs/prereg-core-v2.md, fixed there):
 
   Stage 1 (core candidate at k = 3, ~$0.45):
-    anchor / authored cells — FAIL on rate < 2/3 where the baseline is >= 80 %,
-                              or a >= 2-attempt drop (expected = floor(k * base rate));
-                              WARN on a one-attempt slip.
-    signal cells            — >= 2-attempt drop at k < 6 emits CONFIRM_NEEDED
-                              (exit 3) instead of FAIL and prints the exact +7
-                              Stage-2 command.
+    anchor cells  — FAIL on rate < 2/3 where the baseline is >= 80 %, or a
+                    >= 2-attempt drop (expected = floor(k * base rate));
+                    WARN on a one-attempt slip.
+    signal cells  — >= 2-attempt drop at k < 6 emits CONFIRM_NEEDED (exit 3)
+                    instead of FAIL and prints the exact +7 Stage-2 command.
   Stage 2 (signal cell pooled to k >= 6, e.g. base k=3 + confirmation k=7 = 10):
     FAIL only if one-sided Fisher exact vs the baseline cell has p < 0.05 AND
     the rate dropped >= 25 pts, or 0/10 (or worse) where the baseline is >= 50 %;
     otherwise the confirmed drop is a WARN, never a FAIL.
 
-Always: new exception class > 10 % of scored trials → FAIL; timeout rate
-> baseline + 10 pts → FAIL; score drop CI upper ≤ 0 with McNemar p < 0.10 →
-FAIL (per instrument and overall); tokens/solved > 1.25× baseline confirmed by a
-paired per-task median token-ratio bootstrap CI lower > 1.10× → FAIL (otherwise
-WARN); p90 agent time > 1.5× baseline → FAIL; any contaminated candidate trial
-→ FAIL. Fresh input tokens/solved and estimated $/solved are reported and WARN
-above 1.25×. Refusals (exit 2): usage errors, missing job/baseline, baseline
-schema != 2, mismatch on model/effort/web_policy, task-list sha/tasks mismatch,
+Always: new exception class > 10 % of scored trials -> FAIL; timeout rate
+> baseline + 10 pts -> FAIL; score drop CI upper <= 0 with McNemar p < 0.10 ->
+FAIL; tokens/solved > 1.25x baseline confirmed by a paired per-task median
+token-ratio bootstrap CI lower > 1.10x -> FAIL (otherwise WARN); p90 agent
+time > 1.5x baseline -> FAIL; any contaminated candidate trial -> FAIL. Fresh
+input tokens/solved and estimated $/solved are reported and WARN above 1.25x.
+Refusals (exit 2): usage errors, missing job/baseline, baseline schema != 3
+(the schema-1 core-v1 and schema-2 core-v2+authored baselines cannot gate this
+instrument), mismatch on model/effort/web_policy, task-list sha/tasks mismatch,
 jobs from different commits, or a baseline seed with any core cell < 6 attempts.
 
-Exit codes: 1 FAIL · 3 CONFIRM_NEEDED (no FAIL) · 0 PASS/WARN · 2 refusal.
+Exit codes: 1 FAIL - 3 CONFIRM_NEEDED (no FAIL) - 0 PASS/WARN - 2 refusal.
 
 Usage
 -----
-  scripts/regress.py <core-job[+core-job…]> <authored-job>
+  scripts/regress.py <core-job[+core-job…]>
       [--baseline docs/moca-baseline.json] [--core-list docs/tb2-core-v2.txt]
       [--update-baseline] [--json] [--jobs-dir results/jobs]
 
-`--update-baseline` writes the schema-2 baseline from the given jobs (explicit
+`--update-baseline` writes the schema-3 baseline from the given job(s) (explicit
 only; requires finished jobs, a k >= 6 core, recorded effort/web_policy, and a
 core list whose role annotations match the job's tasks).
 """
@@ -75,7 +74,7 @@ DEFAULT_JOBS = REPO / "results" / "jobs"
 BASELINE = REPO / "docs" / "moca-baseline.json"
 CORE_LIST = REPO / "docs" / "tb2-core-v2.txt"
 
-SCHEMA = 2
+SCHEMA = 3
 INSTRUMENT = "core-v2"
 BASELINE_MIN_K = 6          # core cells in an accepted baseline need >= 6 scored attempts
 STAGE2_ATTEMPTS = 7         # k = 3 base + 7 = 10 pooled confirmation attempts
@@ -163,9 +162,10 @@ def read_job(job_arg: str, jobs_dir: Path) -> dict:
     if name.startswith("cab-core-"):
         role = "core"
     elif name.startswith("cab-authored-"):
-        role = "authored"
+        fail(f"job {name!r} is a cab-authored-* job — the authored arm was dropped "
+             f"2026-12-26 and is not a gate slot")
     else:
-        fail(f"job {name!r} is not a cab-core-* or cab-authored-* job")
+        fail(f"job {name!r} is not a cab-core-* job")
     config: dict = {}
     if (job_dir / "config.json").is_file():
         try:
@@ -192,17 +192,17 @@ def read_job(job_arg: str, jobs_dir: Path) -> dict:
     }
 
 
-def read_pool(raw: str, jobs_dir: Path, expect: str) -> list[dict]:
-    """`job1+job2` (a pool) or one job name; every member must have the expected role."""
+def read_pool(raw: str, jobs_dir: Path) -> list[dict]:
+    """`job1+job2` (a pool) or one job name; every member must be a cab-core-* job."""
     names = [n.strip() for n in raw.split("+") if n.strip()]
     if not names:
-        fail(f"empty {expect} job slot")
+        fail("empty core job slot")
     if len(set(names)) != len(names):
-        fail(f"duplicate job in the {expect} pool: {raw}")
+        fail(f"duplicate job in the core pool: {raw}")
     jobs = [read_job(n, jobs_dir) for n in names]
     for job in jobs:
-        if job["role"] != expect:
-            fail(f"job {job['name']} is a {job['role']} job, expected a {expect} job")
+        if job["role"] != "core":
+            fail(f"job {job['name']} is a {job['role']} job, expected a core job")
     return jobs
 
 
@@ -430,16 +430,15 @@ def rate_cells(cells: dict[str, dict]) -> dict[str, float]:
     return {t: c["rate"] for t, c in cells.items() if c["scoreable"] and c["rate"] is not None}
 
 
-def arm_from_rows(rows: list[dict], instrument: str, job_name: str, version: str | None,
+def arm_from_rows(rows: list[dict], label: str, job_name: str, version: str | None,
                   model: str | None, task_side: dict[str, str]) -> tuple[dict, dict[str, dict], dict]:
-    tagged = [{**r, "_instrument": instrument} for r in rows]
     arm = {
-        "label": instrument,
+        "label": label,
         "job": job_name,
         "agent": "moca",
         "version": version,
         "model": model,
-        "rows": tagged,
+        "rows": rows,
     }
     cells = ca.cells_of(arm, task_side)
     stats = ca.arm_stats(arm, cells, task_side)
@@ -450,9 +449,7 @@ def arm_from_rows(rows: list[dict], instrument: str, job_name: str, version: str
 
 def gate_checks(base: dict, roles: dict[str, str],
                 core_cells: dict[str, dict], core_stats: dict,
-                auth_cells: dict[str, dict], auth_stats: dict,
-                overall_stats: dict,
-                core_rows: list[dict], auth_rows: list[dict]) -> tuple[list[dict], dict, list[str]]:
+                core_rows: list[dict]) -> tuple[list[dict], dict, list[str]]:
     checks: list[dict] = []
     confirm_cells: list[str] = []
     metrics: dict[str, dict] = {}
@@ -460,218 +457,193 @@ def gate_checks(base: dict, roles: dict[str, str],
     def add(level: str, scope: str, message: str) -> None:
         checks.append({"level": level, "scope": scope, "message": message})
 
-    for scope, block, cells, stats, rows in (
-        ("tb2", base["tb2"], core_cells, core_stats, core_rows),
-        ("authored", base["authored"], auth_cells, auth_stats, auth_rows),
-    ):
-        bcells = block.get("cells") or {}
-        srows = scored_rows(cells)
+    scope = "tb2"
+    block = base["tb2"]
+    cells, stats, rows = core_cells, core_stats, core_rows
+    bcells = block.get("cells") or {}
+    srows = scored_rows(cells)
 
-        for t in sorted(bcells):
-            b = bcells[t]
-            c = cells.get(t)
-            if c is None or not c["scoreable"] or c["rate"] is None:
-                continue
-            b_rate = b.get("rate")
-            if b_rate is None:
-                continue
-            c_solved = int(round(sum(c["rates"])))
-            c_attempts = len(c["rates"])
-            c_rate = c["rate"]
-            expected = math.floor(c_attempts * b_rate + 1e-9)
-            drop = expected - c_solved
-            rate_drop = b_rate - c_rate
-            role = "authored" if scope == "authored" else roles.get(t, "signal")
-            if role in ("anchor", "authored"):
-                if b_rate >= ANCHOR_BASE_RATE - 1e-9 and c_rate < ANCHOR_RATE_FLOOR - 1e-9:
-                    add("FAIL", scope,
-                        f"{role} {t}: rate {fmt_pct(c_rate)} < 2/3 "
-                        f"(baseline {fmt_pct(b_rate)}, {b['solved']}/{b['attempts']})")
-                elif drop >= 2:
-                    add("FAIL", scope,
-                        f"{role} {t}: dropped {drop} attempt(s) vs baseline "
-                        f"({b['solved']}/{b['attempts']} → {c_solved}/{c_attempts})")
-                elif drop == 1:
-                    add("WARN", scope,
-                        f"{role} {t}: one-attempt slip vs baseline "
-                        f"({b['solved']}/{b['attempts']} → {c_solved}/{c_attempts})")
-            else:  # signal
-                if drop >= 2:
-                    if c_attempts < SIGNAL_STAGE2_K:
-                        add("CONFIRM_NEEDED", scope,
-                            f"signal {t}: dropped {drop} attempt(s) at k={c_attempts} "
-                            f"({b['solved']}/{b['attempts']} → {c_solved}/{c_attempts}) — "
-                            f"Stage-2 confirmation needed")
-                        confirm_cells.append(t)
-                    else:
-                        p = fisher_exact_one_sided(b["solved"], b["attempts"], c_solved, c_attempts)
-                        zero_sweep = (c_solved == 0 and c_attempts >= CAND_ZERO_K
-                                      and b_rate >= CAND_ZERO_BASE_RATE - 1e-9)
-                        if (p < SIGNAL_FISHER_ALPHA and rate_drop >= SIGNAL_MIN_RATE_DROP - 1e-9) or zero_sweep:
-                            add("FAIL", scope,
-                                f"signal {t}: confirmed drop ({b['solved']}/{b['attempts']} → "
-                                f"{c_solved}/{c_attempts}, Δ {rate_drop * 100:+.1f} pts, Fisher p={p:.4f})")
-                        else:
-                            add("WARN", scope,
-                                f"signal {t}: drop ({b['solved']}/{b['attempts']} → "
-                                f"{c_solved}/{c_attempts}) not confirmed "
-                                f"(Δ {rate_drop * 100:+.1f} pts, Fisher p={p:.3f})")
-
-        # new exception classes (> 10 % of the instrument's scored trials)
-        base_exc: set[str] = set()
-        for b in bcells.values():
-            base_exc |= set((b.get("exceptions") or {}).keys())
-        cand_exc = Counter(r.get("exception") for r in srows if r.get("exception"))
-        n_trials = len(srows)
-        for cls, cnt in sorted(cand_exc.items()):
-            if cls not in base_exc and n_trials and cnt / n_trials > 0.10:
-                add("FAIL", scope, f"new exception class {cls} on {cnt}/{n_trials} trials (> 10 %)")
-
-        b_timeout = block.get("timeout_rate")
-        c_timeout = timeout_rate(srows)
-        if b_timeout is not None and c_timeout is not None and c_timeout - b_timeout > TIMEOUT_SPIKE + 1e-9:
-            add("FAIL", scope,
-                f"timeout rate {fmt_pct(c_timeout)} vs baseline {fmt_pct(b_timeout)} (> +10 pts)")
-
-        contaminated = [r for r in rows if r.get("contaminated")]
-        if contaminated:
-            trials = sorted({f"{r.get('_job') or '?'}/{r.get('trial') or '?'}" for r in contaminated})
-            shown = ", ".join(trials[:4]) + (" …" if len(trials) > 4 else "")
-            add("FAIL", scope,
-                f"{len(contaminated)} contaminated trial(s) fetched remote benchmark solution/test "
-                f"URLs ({shown})")
-
-        cmp = compare_cells(
-            {t: b["rate"] for t, b in bcells.items() if b.get("rate") is not None},
-            rate_cells(cells),
-        )
-        metrics[scope] = {
-            "baseline_score": block["score"],
-            "candidate_score": stats["score"],
-            "delta": cmp["delta"],
-            "ci": list(cmp["ci"]),
-            "p": cmp["p"],
-            "n": cmp["n"],
-        }
-        if cmp["delta"] < 0 and cmp["ci"][1] <= 0 and cmp["p"] < 0.10:
-            add("FAIL", scope, f"score drop {cmp['delta'] * 100:+.1f} pts "
-                               f"(95 % CI [{cmp['ci'][0] * 100:+.1f}, {cmp['ci'][1] * 100:+.1f}], "
-                               f"McNemar p={cmp['p']:.3f})")
-        elif -0.04 < cmp["delta"] < 0 and cmp["ci"][0] <= 0 <= cmp["ci"][1]:
-            add("WARN", scope, f"score Δ {cmp['delta'] * 100:+.1f} pts within noise "
-                               f"(CI includes 0, McNemar p={cmp['p']:.3f})")
-
-        # tokens: FAIL needs tokens/solved > 1.25x AND the paired per-task median
-        # token ratio CI lower > 1.10x (1-2 tail turns must not fail a release)
-        b_tps, c_tps = block.get("tokens_per_solved"), stats["tokens_per_solved"]
-        paired = paired_token_ratio(bcells, cells)
-        tps_ratio = (c_tps / b_tps) if b_tps and c_tps is not None else None
-        if tps_ratio is not None:
-            if tps_ratio > TOKEN_FAIL_RATIO and paired and paired["ci"][0] > PAIRED_TOKEN_CONFIRM:
+    for t in sorted(bcells):
+        b = bcells[t]
+        c = cells.get(t)
+        if c is None or not c["scoreable"] or c["rate"] is None:
+            continue
+        b_rate = b.get("rate")
+        if b_rate is None:
+            continue
+        c_solved = int(round(sum(c["rates"])))
+        c_attempts = len(c["rates"])
+        c_rate = c["rate"]
+        expected = math.floor(c_attempts * b_rate + 1e-9)
+        drop = expected - c_solved
+        rate_drop = b_rate - c_rate
+        role = roles.get(t, "signal")
+        if role == "anchor":
+            if b_rate >= ANCHOR_BASE_RATE - 1e-9 and c_rate < ANCHOR_RATE_FLOOR - 1e-9:
                 add("FAIL", scope,
-                    f"tokens/solved {tps_ratio:.2f}× baseline with paired per-task median "
-                    f"{paired['ratio']:.2f}× (95 % CI lower {paired['ci'][0]:.2f}× > 1.10×)")
-            elif tps_ratio > TOKEN_FAIL_RATIO:
-                detail = ("baseline has no per-task token medians" if not paired else
-                          f"paired per-task median {paired['ratio']:.2f}× "
-                          f"(CI {paired['ci'][0]:.2f}–{paired['ci'][1]:.2f}×, lower ≤ 1.10×)")
+                    f"anchor {t}: rate {fmt_pct(c_rate)} < 2/3 "
+                    f"(baseline {fmt_pct(b_rate)}, {b['solved']}/{b['attempts']})")
+            elif drop >= 2:
+                add("FAIL", scope,
+                    f"anchor {t}: dropped {drop} attempt(s) vs baseline "
+                    f"({b['solved']}/{b['attempts']} → {c_solved}/{c_attempts})")
+            elif drop == 1:
                 add("WARN", scope,
-                    f"tokens/solved {tps_ratio:.2f}× baseline (> 1.25×; {detail} — not confirmed)")
-            elif tps_ratio >= 1.10:
-                add("WARN", scope, f"tokens/solved {tps_ratio:.2f}× baseline (1.10–1.25×)")
-        if paired and paired["ratio"] >= 1.10 and paired["ci"][0] > 1.0 and not (
-            tps_ratio is not None and tps_ratio > TOKEN_FAIL_RATIO
-        ):
+                    f"anchor {t}: one-attempt slip vs baseline "
+                    f"({b['solved']}/{b['attempts']} → {c_solved}/{c_attempts})")
+        else:  # signal
+            if drop >= 2:
+                if c_attempts < SIGNAL_STAGE2_K:
+                    add("CONFIRM_NEEDED", scope,
+                        f"signal {t}: dropped {drop} attempt(s) at k={c_attempts} "
+                        f"({b['solved']}/{b['attempts']} → {c_solved}/{c_attempts}) — "
+                        f"Stage-2 confirmation needed")
+                    confirm_cells.append(t)
+                else:
+                    p = fisher_exact_one_sided(b["solved"], b["attempts"], c_solved, c_attempts)
+                    zero_sweep = (c_solved == 0 and c_attempts >= CAND_ZERO_K
+                                  and b_rate >= CAND_ZERO_BASE_RATE - 1e-9)
+                    if (p < SIGNAL_FISHER_ALPHA and rate_drop >= SIGNAL_MIN_RATE_DROP - 1e-9) or zero_sweep:
+                        add("FAIL", scope,
+                            f"signal {t}: confirmed drop ({b['solved']}/{b['attempts']} → "
+                            f"{c_solved}/{c_attempts}, Δ {rate_drop * 100:+.1f} pts, Fisher p={p:.4f})")
+                    else:
+                        add("WARN", scope,
+                            f"signal {t}: drop ({b['solved']}/{b['attempts']} → "
+                            f"{c_solved}/{c_attempts}) not confirmed "
+                            f"(Δ {rate_drop * 100:+.1f} pts, Fisher p={p:.3f})")
+
+    # new exception classes (> 10 % of the scored trials)
+    base_exc: set[str] = set()
+    for b in bcells.values():
+        base_exc |= set((b.get("exceptions") or {}).keys())
+    cand_exc = Counter(r.get("exception") for r in srows if r.get("exception"))
+    n_trials = len(srows)
+    for cls, cnt in sorted(cand_exc.items()):
+        if cls not in base_exc and n_trials and cnt / n_trials > 0.10:
+            add("FAIL", scope, f"new exception class {cls} on {cnt}/{n_trials} trials (> 10 %)")
+
+    b_timeout = block.get("timeout_rate")
+    c_timeout = timeout_rate(srows)
+    if b_timeout is not None and c_timeout is not None and c_timeout - b_timeout > TIMEOUT_SPIKE + 1e-9:
+        add("FAIL", scope,
+            f"timeout rate {fmt_pct(c_timeout)} vs baseline {fmt_pct(b_timeout)} (> +10 pts)")
+
+    contaminated = [r for r in rows if r.get("contaminated")]
+    if contaminated:
+        trials = sorted({f"{r.get('_job') or '?'}/{r.get('trial') or '?'}" for r in contaminated})
+        shown = ", ".join(trials[:4]) + (" …" if len(trials) > 4 else "")
+        add("FAIL", scope,
+            f"{len(contaminated)} contaminated trial(s) fetched remote benchmark solution/test "
+            f"URLs ({shown})")
+
+    cmp = compare_cells(
+        {t: b["rate"] for t, b in bcells.items() if b.get("rate") is not None},
+        rate_cells(cells),
+    )
+    metrics[scope] = {
+        "baseline_score": block["score"],
+        "candidate_score": stats["score"],
+        "delta": cmp["delta"],
+        "ci": list(cmp["ci"]),
+        "p": cmp["p"],
+        "n": cmp["n"],
+    }
+    if cmp["delta"] < 0 and cmp["ci"][1] <= 0 and cmp["p"] < 0.10:
+        add("FAIL", scope, f"score drop {cmp['delta'] * 100:+.1f} pts "
+                           f"(95 % CI [{cmp['ci'][0] * 100:+.1f}, {cmp['ci'][1] * 100:+.1f}], "
+                           f"McNemar p={cmp['p']:.3f})")
+    elif -0.04 < cmp["delta"] < 0 and cmp["ci"][0] <= 0 <= cmp["ci"][1]:
+        add("WARN", scope, f"score Δ {cmp['delta'] * 100:+.1f} pts within noise "
+                           f"(CI includes 0, McNemar p={cmp['p']:.3f})")
+
+    # tokens: FAIL needs tokens/solved > 1.25x AND the paired per-task median
+    # token ratio CI lower > 1.10x (1-2 tail turns must not fail a release)
+    b_tps, c_tps = block.get("tokens_per_solved"), stats["tokens_per_solved"]
+    paired = paired_token_ratio(bcells, cells)
+    tps_ratio = (c_tps / b_tps) if b_tps and c_tps is not None else None
+    if tps_ratio is not None:
+        if tps_ratio > TOKEN_FAIL_RATIO and paired and paired["ci"][0] > PAIRED_TOKEN_CONFIRM:
+            add("FAIL", scope,
+                f"tokens/solved {tps_ratio:.2f}× baseline with paired per-task median "
+                f"{paired['ratio']:.2f}× (95 % CI lower {paired['ci'][0]:.2f}× > 1.10×)")
+        elif tps_ratio > TOKEN_FAIL_RATIO:
+            detail = ("baseline has no per-task token medians" if not paired else
+                      f"paired per-task median {paired['ratio']:.2f}× "
+                      f"(CI {paired['ci'][0]:.2f}–{paired['ci'][1]:.2f}×, lower ≤ 1.10×)")
             add("WARN", scope,
-                f"paired per-task median tokens {paired['ratio']:.2f}× baseline "
-                f"(95 % CI {paired['ci'][0]:.2f}–{paired['ci'][1]:.2f}×)")
+                f"tokens/solved {tps_ratio:.2f}× baseline (> 1.25×; {detail} — not confirmed)")
+        elif tps_ratio >= 1.10:
+            add("WARN", scope, f"tokens/solved {tps_ratio:.2f}× baseline (1.10–1.25×)")
+    if paired and paired["ratio"] >= 1.10 and paired["ci"][0] > 1.0 and not (
+        tps_ratio is not None and tps_ratio > TOKEN_FAIL_RATIO
+    ):
+        add("WARN", scope,
+            f"paired per-task median tokens {paired['ratio']:.2f}× baseline "
+            f"(95 % CI {paired['ci'][0]:.2f}–{paired['ci'][1]:.2f}×)")
 
-        b_fresh = block.get("fresh_tokens_per_solved")
-        c_fresh = (stats["fresh_input_tokens"] / stats["solved"]) if stats["solved"] else None
-        fresh_ratio = (c_fresh / b_fresh) if b_fresh and c_fresh is not None else None
-        if fresh_ratio is not None and fresh_ratio > FRESH_WARN_RATIO:
-            add("WARN", scope,
-                f"fresh input tokens/solved {fresh_ratio:.2f}× baseline (> 1.25×, cache-busting)")
+    b_fresh = block.get("fresh_tokens_per_solved")
+    c_fresh = (stats["fresh_input_tokens"] / stats["solved"]) if stats["solved"] else None
+    fresh_ratio = (c_fresh / b_fresh) if b_fresh and c_fresh is not None else None
+    if fresh_ratio is not None and fresh_ratio > FRESH_WARN_RATIO:
+        add("WARN", scope,
+            f"fresh input tokens/solved {fresh_ratio:.2f}× baseline (> 1.25×, cache-busting)")
 
-        b_cost = block.get("est_cost_per_solved")
-        c_cost = stats.get("est_cost_per_solved")
-        cost_ratio = (c_cost / b_cost) if b_cost and c_cost is not None else None
-        if cost_ratio is not None and cost_ratio > COST_WARN_RATIO:
-            add("WARN", scope, f"estimated $/solved {cost_ratio:.2f}× baseline (> 1.25×)")
+    b_cost = block.get("est_cost_per_solved")
+    c_cost = stats.get("est_cost_per_solved")
+    cost_ratio = (c_cost / b_cost) if b_cost and c_cost is not None else None
+    if cost_ratio is not None and cost_ratio > COST_WARN_RATIO:
+        add("WARN", scope, f"estimated $/solved {cost_ratio:.2f}× baseline (> 1.25×)")
 
-        b_p90, c_p90 = block.get("p90_agent_seconds"), stats["p90_agent_seconds"]
-        if b_p90 and c_p90 is not None and c_p90 / b_p90 > 1.5:
-            add("FAIL", scope, f"p90 agent time {c_p90 / b_p90:.2f}× baseline (> 1.5×)")
+    b_p90, c_p90 = block.get("p90_agent_seconds"), stats["p90_agent_seconds"]
+    if b_p90 and c_p90 is not None and c_p90 / b_p90 > 1.5:
+        add("FAIL", scope, f"p90 agent time {c_p90 / b_p90:.2f}× baseline (> 1.5×)")
 
-        b_med, c_med = block.get("median_agent_seconds"), stats["median_agent_seconds"]
-        if b_med and c_med is not None and 1.10 <= c_med / b_med <= 1.25:
-            add("WARN", scope, f"median agent time {c_med / b_med:.2f}× baseline (1.10–1.25×)")
+    b_med, c_med = block.get("median_agent_seconds"), stats["median_agent_seconds"]
+    if b_med and c_med is not None and 1.10 <= c_med / b_med <= 1.25:
+        add("WARN", scope, f"median agent time {c_med / b_med:.2f}× baseline (1.10–1.25×)")
 
-        metrics[scope].update({
-            "tokens_per_solved": {"baseline": b_tps, "candidate": c_tps, "ratio": tps_ratio},
-            "paired_token_ratio": paired,
-            "fresh_tokens_per_solved": {"baseline": b_fresh, "candidate": c_fresh, "ratio": fresh_ratio},
-            "est_cost_per_solved": {"baseline": b_cost, "candidate": c_cost, "ratio": cost_ratio},
-            "timeout_rate": {"baseline": b_timeout, "candidate": c_timeout},
-            "contaminated": {
-                "baseline": block.get("contaminated_trials") or 0,
-                "candidate": len(contaminated),
-            },
-            "clean_score": stats.get("clean_score"),
-        })
+    metrics[scope].update({
+        "tokens_per_solved": {"baseline": b_tps, "candidate": c_tps, "ratio": tps_ratio},
+        "paired_token_ratio": paired,
+        "fresh_tokens_per_solved": {"baseline": b_fresh, "candidate": c_fresh, "ratio": fresh_ratio},
+        "est_cost_per_solved": {"baseline": b_cost, "candidate": c_cost, "ratio": cost_ratio},
+        "timeout_rate": {"baseline": b_timeout, "candidate": c_timeout},
+        "contaminated": {
+            "baseline": block.get("contaminated_trials") or 0,
+            "candidate": len(contaminated),
+        },
+        "clean_score": stats.get("clean_score"),
+    })
 
-    base_contam = sum((base[scope].get("contaminated_trials") or 0) for scope in ("tb2", "authored"))
+    base_contam = base["tb2"].get("contaminated_trials") or 0
     if base_contam:
         add("WARN", "baseline",
             f"baseline contains {base_contam} contaminated trial(s) — its rates may include fetched solutions")
 
-    # overall: TB2 ∪ authored cells, equal weight per cell (D11)
-    base_overall = {f"tb2:{t}": b["rate"] for t, b in (base["tb2"].get("cells") or {}).items()
-                    if b.get("rate") is not None}
-    base_overall.update({f"authored:{t}": b["rate"] for t, b in (base["authored"].get("cells") or {}).items()
-                         if b.get("rate") is not None})
-    cand_overall = {f"tb2:{t}": r for t, r in rate_cells(core_cells).items()}
-    cand_overall.update({f"authored:{t}": r for t, r in rate_cells(auth_cells).items()})
-    cmp_o = compare_cells(base_overall, cand_overall)
-    metrics["overall"] = {
-        "baseline_score": base["overall"]["score"],
-        "candidate_score": overall_stats["score"],
-        "delta": cmp_o["delta"],
-        "ci": list(cmp_o["ci"]),
-        "p": cmp_o["p"],
-        "n": cmp_o["n"],
-    }
-    if cmp_o["delta"] < 0 and cmp_o["ci"][1] <= 0 and cmp_o["p"] < 0.10:
-        add("FAIL", "overall", f"overall drop {cmp_o['delta'] * 100:+.1f} pts "
-                               f"(95 % CI [{cmp_o['ci'][0] * 100:+.1f}, {cmp_o['ci'][1] * 100:+.1f}], "
-                               f"McNemar p={cmp_o['p']:.3f})")
-    elif cmp_o["delta"] < 0 and cmp_o["p"] >= 0.10:
-        add("WARN", "overall", f"overall Δ {cmp_o['delta'] * 100:+.1f} pts "
-                               f"(McNemar p={cmp_o['p']:.3f}, not significant)")
     return checks, metrics, confirm_cells
 
 
 # --- output ------------------------------------------------------------------
 
 def print_report(baseline_path: Path, base: dict, meta: dict, version: str,
-                 core_arm_name: str, auth_name: str, metrics: dict, checks: list[dict],
+                 core_arm_name: str, metrics: dict, checks: list[dict],
                  confirm: dict | None, status: str, message: str) -> None:
     print(f"moca {INSTRUMENT} regression gate — candidate moca {version}")
     print(f"baseline: {baseline_path} (moca {base.get('version')}, set {base.get('set_at')})")
     print(f"policy:   model={meta['model']} · effort={meta['effort']} · web_policy={meta['web_policy']}")
     print(f"core:     {core_arm_name}")
-    print(f"authored: {auth_name}")
     if metrics:
         print(f"\n{'scope':<10} {'baseline':>10} {'candidate':>10} {'Δ pts':>8}  "
               f"{'95 % CI (Δ, pts)':<20} {'McNemar p':>10}")
-        for scope in ("tb2", "authored", "overall"):
+        for scope in ("tb2",):
             m = metrics[scope]
             lo, hi = m["ci"]
             print(f"{scope:<10} {fmt_pct(m['baseline_score']):>10} {fmt_pct(m['candidate_score']):>10} "
                   f"{m['delta'] * 100:>+8.1f}  [{lo * 100:>+6.1f}, {hi * 100:>+6.1f}]    {m['p']:>10.3f}")
         print("\nefficiency & integrity (candidate vs baseline):")
         print(f"  {'scope':<10} {'metric':<28} {'baseline':>12} {'candidate':>12} {'ratio':>10}")
-        for scope in ("tb2", "authored"):
+        for scope in ("tb2",):
             m = metrics[scope]
             tps = m["tokens_per_solved"]
             print(f"  {scope:<10} {'tokens/solved':<28} {fmt_tok(tps['baseline']):>12} "
@@ -711,9 +683,9 @@ def print_report(baseline_path: Path, base: dict, meta: dict, version: str,
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="moca core-v2 + authored-v1 release regression gate (two-stage).")
+        description="moca core-v2 release regression gate (two-stage; TB2-only).")
     ap.add_argument("jobs", nargs="*",
-                    help="<core-job[+core-job…]> <authored-job>")
+                    help="<core-job[+core-job…]> — one cab-core-* job, or a + pool (base + Stage-2 confirmation)")
     ap.add_argument("--baseline", default=str(BASELINE))
     ap.add_argument("--update-baseline", action="store_true")
     ap.add_argument("--json", action="store_true")
@@ -721,15 +693,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--core-list", default="docs/tb2-core-v2.txt")
     args = ap.parse_args(argv)
 
-    if len(args.jobs) != 2:
-        fail("a release gate needs exactly two slots: <core-job[+core-job…]> <authored-job> (D12)")
+    if len(args.jobs) != 1:
+        fail("a release gate takes one core slot: <core-job[+core-job…]>")
     jobs_dir = Path(args.jobs_dir)
-    core_pool = read_pool(args.jobs[0], jobs_dir, "core")
-    auth_pool = read_pool(args.jobs[1], jobs_dir, "authored")
-    if len(auth_pool) != 1:
-        fail("the authored slot takes one cab-authored-* job (pooling is supported on the core slot only)")
-    auth_job = auth_pool[0]
-    all_jobs = [*core_pool, auth_job]
+    core_pool = read_pool(args.jobs[0], jobs_dir)
+    all_jobs = list(core_pool)
 
     for job in all_jobs:
         if not job["rows"]:
@@ -762,17 +730,11 @@ def main(argv: list[str] | None = None) -> int:
     meta = metas[0]
 
     core_tasks = pool_tasks(core_pool, "core")
-    auth_tasks = pool_tasks(auth_pool, "authored")
     core_sha = sha256_json(sorted(core_tasks))
-    auth_sha = sha256_json(sorted(auth_tasks))
     core_arm_name = "+".join(j["name"] for j in core_pool)
     task_side = br.task_side_tasks(REPO)
     core_arm, core_cells, core_stats = arm_from_rows(
-        [r for j in core_pool for r in j["rows"]], "tb2", core_arm_name, version, model, task_side)
-    auth_arm, auth_cells, auth_stats = arm_from_rows(
-        auth_job["rows"], "authored", auth_job["name"], version, model, task_side)
-    merged = ca.merge_arm_cells([core_arm, auth_arm], task_side)
-    overall_stats = ca.arm_stats(merged, merged["cells"], task_side)
+        [r for j in core_pool for r in j["rows"]], "core", core_arm_name, version, model, task_side)
 
     baseline_path = Path(args.baseline)
     if not baseline_path.is_absolute():
@@ -813,15 +775,11 @@ def main(argv: list[str] | None = None) -> int:
             "effort": meta["effort"],
             "web_policy": meta["web_policy"],
             "core_jobs": [j["name"] for j in core_pool],
-            "authored_job": auth_job["name"],
             "tb2": instrument_block(core_pool, core_tasks, roles, core_sha, core_stats, core_cells),
-            "authored": instrument_block(auth_pool, auth_tasks, None, auth_sha, auth_stats, auth_cells),
-            "overall": {"score": overall_stats["score"], "ci": list(overall_stats["ci"])},
         }
         baseline_path.write_text(json.dumps(payload, indent=2) + "\n")
         print(f"regress: baseline written → {baseline_path} (moca {version}; "
-              f"tb2 {fmt_pct(core_stats['score'])}, authored {fmt_pct(auth_stats['score'])}, "
-              f"overall {fmt_pct(overall_stats['score'])}, "
+              f"tb2 {fmt_pct(core_stats['score'])}, "
               f"k_min {min((c['attempts'] for c in seed_cells.values()), default=0)})")
         return 0
 
@@ -832,29 +790,24 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, json.JSONDecodeError) as exc:
         fail(f"cannot read baseline {baseline_path}: {exc}")
     if base.get("schema") != SCHEMA:
-        fail(f"baseline schema {base.get('schema')!r} is not {SCHEMA} — the core-v1 baseline "
-             f"(schema 1, k=3) cannot gate {INSTRUMENT}; seed a k >= {BASELINE_MIN_K} schema-2 "
-             f"baseline with --update-baseline")
+        fail(f"baseline schema {base.get('schema')!r} is not {SCHEMA} — the schema-1 core-v1 and "
+             f"schema-2 (core-v2 + authored) baselines cannot gate this instrument; re-seed a "
+             f"schema-{SCHEMA} baseline with --update-baseline")
     if (base.get("instrument") or INSTRUMENT) != INSTRUMENT:
         fail(f"baseline instrument {base.get('instrument')!r} is not {INSTRUMENT!r} — refusing")
-    for key in ("tb2", "authored", "overall"):
-        if key not in base:
-            fail(f"baseline {baseline_path} lacks a {key!r} block — regenerate it with --update-baseline")
+    if "tb2" not in base:
+        fail(f"baseline {baseline_path} lacks a 'tb2' block — regenerate it with --update-baseline")
     for field in ("model", "effort", "web_policy"):
         b_val = base.get(field)
         c_val = meta.get(field)
         if b_val is None:
-            fail(f"baseline lacks {field!r} — re-seed a schema-2 baseline")
+            fail(f"baseline lacks {field!r} — re-seed a schema-{SCHEMA} baseline")
         if b_val != c_val:
             fail(f"{field} differs from baseline (baseline {b_val!r} vs candidate {c_val!r}) — refusing")
     base_tasks = set((base.get("tb2") or {}).get("tasks") or [])
     if core_sha != (base.get("tb2") or {}).get("list_sha") or core_tasks != base_tasks:
         fail(f"TB2 task list differs from baseline "
              f"(baseline {base.get('tb2', {}).get('list_sha')} vs candidate {core_sha}) — refusing")
-    base_auth_tasks = set((base.get("authored") or {}).get("tasks") or [])
-    if auth_sha != (base.get("authored") or {}).get("list_sha") or auth_tasks != base_auth_tasks:
-        fail(f"authored task list differs from baseline "
-             f"(baseline {base.get('authored', {}).get('list_sha')} vs candidate {auth_sha}) — refusing")
     roles = (base.get("tb2") or {}).get("roles")
     if not isinstance(roles, dict) or set(roles) != core_tasks:
         fail(f"baseline lacks role annotations for the {len(core_tasks)} TB2 cells — re-seed with --update-baseline")
@@ -865,16 +818,14 @@ def main(argv: list[str] | None = None) -> int:
     progress: list[dict] = []
     for job in all_jobs:
         if not job["finished"]:
-            scope = "tb2" if job["role"] == "core" else "authored"
-            progress.append({"level": "FAIL", "scope": scope,
+            progress.append({"level": "FAIL", "scope": "tb2",
                              "message": f"{job['name']} is not finished (no finished_at)"})
     if progress:
         checks, metrics, confirm_cells = progress, {}, []
         status, exit_code = "FAIL", 1
     else:
         checks, metrics, confirm_cells = gate_checks(
-            base, roles, core_cells, core_stats, auth_cells, auth_stats, overall_stats,
-            [r for j in core_pool for r in j["rows"]], auth_job["rows"])
+            base, roles, core_cells, core_stats, [r for j in core_pool for r in j["rows"]])
         levels = {c["level"] for c in checks}
         if "FAIL" in levels:
             status, exit_code = "FAIL", 1
@@ -893,7 +844,7 @@ def main(argv: list[str] | None = None) -> int:
             "command": (f"TASK_NAMES={flagged} N_ATTEMPTS={STAGE2_ATTEMPTS} AGENTS=moca "
                         f"JOB_LABEL={version}-core2-confirm ./scripts/bench.sh run core"),
             "regate": (f'python3 scripts/regress.py "{core_arm_name}+<confirm-job>" '
-                       f"{auth_job['name']} --baseline {args.baseline}"),
+                       f"--baseline {args.baseline}"),
         }
 
     if status == "PASS":
@@ -917,7 +868,6 @@ def main(argv: list[str] | None = None) -> int:
             "baseline_version": base.get("version"),
             "core_job": core_arm_name,
             "core_jobs": [j["name"] for j in core_pool],
-            "authored_job": auth_job["name"],
             "policy": meta,
             "metrics": metrics,
             "checks": checks,
@@ -926,7 +876,7 @@ def main(argv: list[str] | None = None) -> int:
         }, indent=2))
         return exit_code
 
-    print_report(baseline_path, base, meta, version, core_arm_name, auth_job["name"],
+    print_report(baseline_path, base, meta, version, core_arm_name,
                  metrics, checks, confirm, status, message)
     return exit_code
 
