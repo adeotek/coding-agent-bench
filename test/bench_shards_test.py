@@ -202,6 +202,35 @@ def main() -> int:
             if v is not None:
                 os.environ[k] = v
 
+    # --- interleaved arm execution (full-v3, docs/prereg-full-v3.md) ---------
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        (t / "scripts").mkdir()
+        (t / "scripts" / "sharded_run.sh").write_text((REPO / "scripts" / "sharded_run.sh").read_text())
+        fake = t / "scripts" / "bench.sh"
+        fake.write_text('#!/usr/bin/env bash\nprintf "%s|%s|%s\\n" "$SHARD" "$AGENTS" "$JOB_LABEL" >> "$FAKE_LOG"\n')
+        fake.chmod(0o755)
+        log = t / "calls.log"
+        env = {**os.environ, "INTERLEAVE_ARMS": "1", "AGENTS": "a,b,c", "PRUNE": "0",
+               "FAKE_LOG": str(log), "JOB_LABEL": "full-v3"}
+        r = subprocess.run(["bash", str(t / "scripts" / "sharded_run.sh"), "full", "2"],
+                           capture_output=True, text=True, env=env)
+        lines = log.read_text().splitlines() if log.exists() else []
+        check("interleave: shard-outer arm-inner with a per-shard arm rotation",
+              r.returncode == 0 and lines == [
+                  "1/2|a|full-v3-a", "1/2|b|full-v3-b", "1/2|c|full-v3-c",
+                  "2/2|b|full-v3-b", "2/2|c|full-v3-c", "2/2|a|full-v3-a"],
+              f"{r.returncode} {lines} {r.stderr[-200:]}")
+        log.unlink(missing_ok=True)
+        env2 = {**env, "INTERLEAVE_ARMS": "0", "JOB_LABEL": "legacy"}
+        r2 = subprocess.run(["bash", str(t / "scripts" / "sharded_run.sh"), "full", "2"],
+                            capture_output=True, text=True, env=env2)
+        lines2 = log.read_text().splitlines() if log.exists() else []
+        check("non-interleaved keeps one job per shard (legacy shape)",
+              r2.returncode == 0 and len(lines2) == 2
+              and lines2[0] == "1/2|a,b,c|legacy" and lines2[1] == "2/2|a,b,c|legacy",
+              f"{r2.returncode} {lines2} {r2.stderr[-200:]}")
+
     if FAILS:
         print(f"\n{len(FAILS)} check(s) failed: {', '.join(FAILS)}")
         return 1

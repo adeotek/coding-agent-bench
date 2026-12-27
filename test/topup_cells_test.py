@@ -102,6 +102,23 @@ def main() -> int:
         # an authored job is refused: the authored arm was dropped 2026-12-26
         auth_job = make_job(root, "cab-authored-20261218-000002-2",
                             {"goos-suffix-trap": {"moca": (1.0, 0.0, 0.0)}})
+        # priority-ranked budget (full-v3, --max-cells): no-verdict cells are always kept,
+        # the rest ranked by priority = spread + Σ p(1-p) → disagree (1.0) beats mixed (0.556)
+        out_cap = root / "topup_cap.txt"
+        rc_cap, stdout_cap, _, _ = run_main([str(job), "--out", str(out_cap),
+                                             "--target-k", "10", "--max-cells", "2"])
+        cap_sel = out_cap.read_text().splitlines() if out_cap.exists() else []
+        check("--max-cells caps the list at 2 and says so",
+              rc_cap == 0 and len(cap_sel) == 2 and "cap 2" in stdout_cap,
+              f"{rc_cap} {cap_sel} {stdout_cap[:160]}")
+        check("--max-cells keeps the no-verdict cell (always topped up)",
+              "task-noverdict" in cap_sel, str(cap_sel))
+        check("--max-cells ranks by priority (disagree 1.0 > mixed 0.556)",
+              sorted(cap_sel) == ["task-disagree", "task-noverdict"], str(cap_sel))
+        rc_badcap, _, err_badcap, _ = run_main([str(job), "--max-cells", "-1"])
+        check("--max-cells rejects a negative cap",
+              rc_badcap == 2 and "at least 0" in err_badcap, f"{rc_badcap} {err_badcap}")
+
         out2 = root / "topup-auth.txt"
         rc2, _, err2, _ = run_main([str(auth_job), "--out", str(out2)])
         check("authored job is refused (not a full job)",

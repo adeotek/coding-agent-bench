@@ -6,7 +6,7 @@ Profiles
 smoke   the hello-world task, all agents (pipeline + auth check)
 subset  terminal-bench@2.0, first N_TASKS tasks (legacy comparison)
 core    the frozen core-v2 list — docs/tb2-core-v2.txt (14 cells × 3 attempts)
-full    the frozen full-v2 list — docs/tb2-full-v2.txt (41 rendered cells × 3 attempts)
+full    the frozen full-v3 list — docs/tb2-full-v3.txt (28 cells × 3 attempts)
 all     terminal-bench@2.0, all 89 tasks (screening / audits)
 audit   Harbor's oracle/nop pair over TASK_FILE
 
@@ -242,10 +242,11 @@ def shard_slice(names: list[str], shard: tuple[int, int]) -> list[str]:
 # repeating; a smoke is a wiring check. Both stay at one.
 DEFAULT_ATTEMPTS = {"smoke": 1, "audit": 1, "subset": 3, "core": 3, "full": 3, "all": 3}
 
-# The frozen instruments (docs/prereg-core-v2.md, docs/prereg-full-v2.md;
-# full-v1 stays the frozen stock baseline; core-v1 stays frozen for history).
+# The frozen instruments (docs/prereg-core-v2.md, docs/prereg-full-v3.md;
+# full-v1 stays the frozen stock baseline, full-v2 frozen history; core-v1 stays
+# frozen for history).
 # A change to either list means a new version file, never a hand edit.
-PROFILE_TASK_LISTS = {"core": "docs/tb2-core-v2.txt", "full": "docs/tb2-full-v2.txt"}
+PROFILE_TASK_LISTS = {"core": "docs/tb2-core-v2.txt", "full": "docs/tb2-full-v3.txt"}
 
 
 PROFILES = ("smoke", "subset", "core", "full", "all", "audit")

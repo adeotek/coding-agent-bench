@@ -1,0 +1,54 @@
+# docs/tb2-full-v3.txt — full-v3, frozen 2026-12-27. Change = new version file, never a hand edit.
+#
+# De-saturated from full-v2 (docs/tb2-full-v2.txt, 41 rendered → 39 scoreable). The full-v2
+# pooled reading (32 jobs, docs/bench-2026-12-22-full-v2.md) split its 39 scoreable cells in
+# two: 17 cells were 100 % on all four arms (saturated — they cannot move a pairwise verdict)
+# and 22 cells had cross-arm spread >= 0.10 (the discriminating set). full-v3 keeps all 22
+# discriminating cells and only 6 of the 17 saturated cells as diverse anchors; the other 11
+# saturated cells are dropped. Automotive: the replacement pool outside full-v2 is thin — 37
+# measurable cells remain in docs/tb2-all.txt, 35 of them were screened out in the 2026-12-20
+# 2-arm screen (moca + OpenCode, k=3; mostly 0 %/100 % both) and 2 are unscreened
+# (cancel-async-tasks, merge-diff-arc-agi-task) — so no new cells are added in v3; a 4-arm
+# screen of that pool (to catch Pi/Hermes-specific gaps the 2-arm screen could not see) stays
+# an open option for a future v4.
+# Rendered: 28 cells → 28 scoreable (no watch-list or task-side cell in the list; watch/task-side
+# never candidates). Signal-dense: 22/28 = 79 % discriminating vs 22/39 = 56 % in full-v2.
+# Core-v2 remains the moca release gate (docs/tb2-core-v2.txt); full-v3 is the four-arm
+# comparison instrument (docs/prereg-full-v3.md). Next change is a new version file.
+
+# --- anchors: 6 saturated full-v2 cells kept as sanity checks (one per category) -------------
+fix-git                            # software-engineering
+mailman                            # system-administration
+password-recovery                  # security
+multi-source-data-merger           # data-processing
+custom-memory-heap-crash           # debugging
+bn-fit-modify                      # scientific-computing
+
+# --- the 22 discriminating cells carried from full-v2 (cross-arm spread in parentheses) ------
+pytorch-model-recovery             # model-training (1.00)
+polyglot-c-py                      # software-engineering (0.90)
+mteb-retrieve                      # data-science (0.70)
+dna-insert                         # scientific-computing (0.60)
+query-optimize                     # data-science (0.60)
+db-wal-recovery                    # file-operations (0.50)
+install-windows-3.11               # system-administration (0.50)
+sanitize-git-repo                  # security (0.50)
+gcode-to-text                      # file-operations (0.50)
+gpt2-codegolf                      # software-engineering (0.40)
+raman-fitting                      # scientific-computing (0.40)
+video-processing                   # video-processing (0.40)
+dna-assembly                       # scientific-computing (0.30)
+extract-elf                        # file-operations (0.30)
+large-scale-text-editing           # file-operations (0.30)
+model-extraction-relu-logits       # mathematics (0.30)
+caffe-cifar-10                     # machine-learning (0.30)
+torch-tensor-parallelism           # software-engineering (0.25)
+pytorch-model-cli                  # model-training (0.20)
+chess-best-move                    # games (0.20)
+torch-pipeline-parallelism         # software-engineering (0.20)
+nginx-request-logging              # system-administration (0.10)
+
+# --- dropped from full-v2: the 11 remaining saturated cells (100 % on all four arms) --------
+# break-filter-js-from-html, circuit-fibsqrt, cobol-modernization, crack-7z-hash,
+# git-multibranch, kv-store-grpc, log-summary-date-ranges, modernize-scientific-stack,
+# overfull-hbox, schemelike-metacircular-eval, winning-avg-corewars

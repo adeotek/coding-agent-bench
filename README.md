@@ -22,7 +22,7 @@ scripts/render_config.py renders the effective Harbor JobConfig JSON per profile
 scripts/bench_report.py re-derives the report tables from results/jobs (runs|summary|matrix|steps|compare|json)
 scripts/compare_arms.py paired multi-arm comparison from results/jobs: tables + SVG charts (make arms)
 scripts/regress.py      core-v2 two-stage release gate against docs/moca-baseline.json (schema 3, TB2-only)
-scripts/topup_cells.py  adaptive top-up selector for a full base job or pooled shards (second leg to k=10)
+scripts/topup_cells.py  adaptive top-up selector for a full base job or pooled shards (second leg to k=10; --max-cells N priority budget)
 scripts/screen_cells.py candidate cells from a screen job (band/spread; watch/task-side excluded)
 scripts/build_site.py   builds the static site in site/ from results/jobs (make site; run after every run)
 scripts/probe-auth.sh   live 1-token credential probes (local binaries, scratch state)
@@ -37,7 +37,9 @@ docs/tb2-comparison-27.txt   the 27-cell set of the 2026-12-17 round (subset-24 
 docs/tb2-core-v1.txt         core-v1 frozen instrument: 12 cells (5 anchors + 7 signal), frozen 2026-12-19 (history)
 docs/tb2-core-v2.txt         core-v2 frozen instrument: 14 cells (6 anchors + 8 signals), frozen 2026-12-25; replaces extract-elf, roles drive the two-stage gate
 docs/tb2-full-v1.txt         full-v1 frozen instrument: content-identical to tb2-comparison-27 (stock baseline)
-docs/tb2-full-v2.txt         full-v2 frozen instrument: full-v1 + 14 screened candidate cells (41 rendered → 39 scoreable)
+docs/tb2-full-v2.txt         full-v2 frozen history: full-v1 + 14 screened candidate cells (41 rendered → 39 scoreable)
+docs/tb2-full-v3.txt         full-v3 frozen instrument: 22 full-v2 discriminators + 6 anchors (28 cells; 79 % signal-dense)
+docs/prereg-full-v3.md       pre-registration of full-v3: list, interleaved execution, priority top-up, verdict v2 stats
 docs/topup-full-v2.txt        full-v2 adaptive top-up cells selected from the base round (22 cells; executed 2026-12-22/24)
 docs/screen-2026-12-20.md    generated 51-cell screen report (moca + opencode, k=3) behind full-v2
 docs/prereg-core-v1.md       pre-registration of core-v1 and the release-regression thresholds
@@ -134,7 +136,7 @@ Two frozen Terminal-Bench lists drive the sized instruments (`docs/prereg-core-v
 | profile | list | cells | what it is for |
 |---|---|---|---|
 | `core` | `docs/tb2-core-v2.txt` | 14 (6 anchors + 8 signals) | moca release gate + version timeline (`AGENTS=moca`, ~1.6 h, ~$0.50 at k=3) |
-| `full` | `docs/tb2-full-v2.txt` | 41 rendered → 39 scoreable | four-arm comparison milestone (all arms) |
+| `full` | `docs/tb2-full-v3.txt` | 28 (22 discriminators + 6 anchors) | four-arm comparison milestone (all arms) |
 | `all` | Terminal-Bench 2.0 | 89 | screening / audits (expensive: hours, GBs of images) |
 | `subset` | Terminal-Bench 2.0 | `N_TASKS` (20) | legacy fixed-size subset |
 | `audit` | `TASK_FILE` | — | Harbor oracle/nop pair (zero tokens) |
@@ -142,7 +144,7 @@ Two frozen Terminal-Bench lists drive the sized instruments (`docs/prereg-core-v
 The **authored arm was dropped on 2026-12-26** — there is no `authored` profile, no authored component in any score and no authored slot in the release gate. The local Go/.NET cells stay in `tasks/authored/` as audit/regression material (`LOCAL_TASKS` renders them).
 
 - **core** is the cheap, frozen release instrument: run it with `AGENTS=moca` on every moca release to gate against `docs/moca-baseline.json` (see Release gate below) and fill the History page. **core-v2 is frozen 2026-12-25**: it replaces `extract-elf` (ambiguous PIE prompt + solution-fetch magnet) with 6 anchors and 8 signals, and splits the gate in two stages so a noisy signal cell asks for confirmation instead of failing a release. (`mteb-retrieve` was swapped out before freezing for its 21.5 GB image; `torch-pipeline-parallelism` takes the slot.) It cannot resolve swings below ~20 pts at k=3; "no regression detected at core-v2 resolution" is its honest flat answer. `docs/tb2-core-v1.txt` stays frozen for the v0.9.2–v0.9.7 history.
-- **full** is the milestone comparison arm set: all four agents, top-up rule from `docs/prereg-full-v2.md`. `full-v2` was frozen 2026-12-21 from the 51-cell screen (`docs/screen-2026-12-20.md`, 14 candidates ≥ 8 gate): full-v1 plus the 14 screened cells. `full-v1` stays the frozen stock-config baseline. `full-v2` runs the **parity contract** (same model, `ZEN_EFFORT=low`, permissive execution, a 250 step/turn cap wherever the adapter exposes one, all built-in code tools exposed, no optional packages/MCP/skills provisioned; native skills/web/MCP/prompt differences are declared residuals in `docs/prereg-full-v2.md` and `docs/plans/2026-12-21-agent-parity.md`). New renders also run `WEB_POLICY=disabled` (below). Stock results already in `results/jobs/` were rendered before these contracts and stay labeled stock. `all` is the 89-cell registry for screening and audits.
+- **full** is the milestone comparison arm set: all four agents under the **parity contract** (same model, `ZEN_EFFORT=low`, permissive execution, a 250 step/turn cap wherever the adapter exposes one, all built-in code tools exposed, no optional packages/MCP/skills provisioned, `WEB_POLICY=disabled` on all four arms) — pre-registered in `docs/prereg-full-v3.md` (frozen 2026-12-27). **`full-v3`** de-saturates full-v2: 28 cells = the 22 discriminating cells of the full-v2 pooled reading (cross-arm spread ≥ 0.10) + 6 saturated anchors (one per category); the 11 other saturated full-v2 cells are dropped (they cannot move a pairwise verdict). Base k=3 = 336 trials, run **interleaved across arms** (`INTERLEAVE_ARMS=1`: each shard across all four arms, rotating arm order, so all arms share the measurement window), with a priority-ranked top-up cap (`topup_cells.py --max-cells 12`) and **verdict v2** statistics (paired sign-flip permutation test primary, McNemar secondary, hierarchical bootstrap as sensitivity). `full-v2` (frozen 2026-12-21, 41 rendered → 39 scoreable, per-arm shards, majority-flip verdict) and `full-v1` (stock config) stay frozen history and are never pooled with full-v3. Native skills/prompt differences remain declared residuals in `docs/prereg-full-v3.md` and `docs/plans/2026-12-21-agent-parity.md`. `all` is the 89-cell registry for screening and audits.
 - Runs take **hours**, not minutes at `N_CONCURRENT=2`; API cost is real. All comparison profiles default to **`N_ATTEMPTS=3`** because one attempt is one draw from a cell's own rate — set `N_ATTEMPTS=1` only for a wiring check, and expect `bench_report.py matrix` to refuse the job.
 - Prefer a **fixed task list** for comparability across runs: `TASK_FILE=docs/tb2-core-v1.txt make dry-run ARGS=core` (TASK_FILE overrides any profile's list, and is how top-ups and screens are run). `TASK_NAMES=a,b` narrows a frozen-list profile (`core`/`full`) to a subset of its own list — that is how a Stage-2 confirmation run re-measures only the flagged signal cells.
 
@@ -172,9 +174,9 @@ Scores are **Terminal-Bench 2.0 only**: an arm's score is the mean of the per-ce
 
 One shared rule (`verdict()` in `scripts/compare_arms.py`, imported by `scripts/build_site.py`) labels correctness differences, with **δ = 5 pts** pre-registered:
 
-- **better / worse** — 95 % paired task-bootstrap CI (2000 resamples, seed 20261217) excludes 0 **and** exact McNemar on majority-flip cells has p < 0.10;
+- **better / worse** — 95 % paired task-bootstrap CI (2000 resamples, seed 20261217) excludes 0 **and** the **paired sign-flip permutation test** on per-cell rate differences `r_B(t) − r_A(t)` (Monte-Carlo, 20,000 draws, seed 20261217) has p < 0.10 — primary test since full-v3 (`permutation_p()`); exact McNemar on majority flips is printed as a secondary diagnostic (`mcnemar_p()`), and a hierarchical two-level bootstrap (tasks, then attempts) is a sensitivity check only;
 - **on par** — CI inside ±5 pts;
-- **undetermined (underpowered)** — anything else (rendered as an `undetermined (underpowered)` muted chip).
+- **undetermined (underpowered)** — anything else (rendered as an `undetermined (underpowered)` muted chip). When the baseline correctness verdict is `undetermined`, the site greys the 100-point composite with a `correctness undetermined` badge and shows the axis readings (correctness-verdict column + secondary-axis chips) instead; a reliability strip (no-verdict, exceptions, mixed cells, contaminated trials) sits beside the score table.
 
 A difference whose CI includes zero is not a finding. Secondary axes (tokens ratio, median-time ratio) keep their own rule: CI excluding 1.0 **and** ≥ 20 % separation. `--delta-equiv` overrides δ (sensitivity check only).
 
@@ -406,7 +408,7 @@ Two things sit side by side on the pages, and they answer different questions:
 - **Correctness (the pre-registered score)** — the mean of the per-cell pass rates over the
   scoreable Terminal-Bench cells (cells in `docs/task-side.json` are excluded, a trial with no verdict
   leaves its cell's denominator), with a 95 % task-bootstrap CI; scores are TB2-only (the authored arm
-  was dropped 2026-12-26). The pairwise table tests the same cells with the shared `verdict()` rule
+  was dropped 2026-12-26), and the verdict rule is **v2** (below). The pairwise table tests the same cells with the shared `verdict()` rule
   (better / worse / on par ±5 pts / undetermined). This is the number the pairwise table tests
   (Δ + CI + exact McNemar on majority flips) — the statistical claim lives there.
 - **Bench score, 100 points divided** — one descriptive index per arm:

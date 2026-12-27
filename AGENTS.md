@@ -89,7 +89,7 @@ make -n <target>             # show what a target would run, without running it
   openai_chat_completions`), the run line (`hermes --yolo chat -q … -Q --provider
   custom:runtime`), session export and ATIF conversion. The agent name stays `hermes`
   (upstream's), so the site/report grouping is unchanged.
-- **`scripts/render_config.py`** — single source of the effective JobConfig. Invariants: moca/OpenCode/Pi/Hermes share `ZEN_MODEL`; dataset pinned to `terminal-bench` `2.0`; profiles `smoke | subset | core | full | all | audit` (no `authored` profile since 2026-12-26 — local cells render via `LOCAL_TASKS`); custom agents via `import_path` (moca, opencode v2, pi, hermes — Pi is now the `agents/pi.py` parity subclass, no `name: pi`). **Parity contract** (approved 2026-12-21, `docs/plans/2026-12-21-agent-parity.md`, frozen in `docs/prereg-full-v2.md`): all four arms get `ZEN_EFFORT` (default `low`): moca `effort` → `modelEffort`, OpenCode `opencode_config.agent.build.{reasoningEffort,steps}`, Pi `reasoning_effort` + `max_turns` + `default_tools` (`read,bash,edit,write,grep,find,ls`), Hermes `reasoning_effort` + `max_turns`; `MOCA_MAX_STEPS` (default 250) is the shared cap where supported (moca tool-batch `maxSteps`, OpenCode iterations `steps`, Pi/Hermes model-turn caps — semantics differ, residual). No optional packages/plugins/MCP/skills; skills/MCP and native prompts/catalogs are declared residuals, never claimed as equalized. **Web policy v3** (2026-12-27): `WEB_POLICY` defaults to `disabled` — OpenCode and Hermes get Harbor's `disable_web_search` (permission denies / `agent.disabled_toolsets`), moca v0.9.8+ gets `disable_web_search` → `"web": {"enabled": false}` in config.jsonc (adapter `web_toggle_supported()`, pins < v0.9.8 warn/omit — residual), Pi has no native web tool (validator-guarded whitelist); `WEB_POLICY=default` is the recorded legacy escape hatch (`bench.sh` records it in the manifest knobs). The Hermes arm is the `agents/hermes.py` subclass of Harbor's built-in `hermes` adapter: because Harbor's Hermes adapter has no built-in `opencode-go` route it carries `base_url` (`HERMES_BASE_URL`, default `https://opencode.ai/zen/go/v1`), `model_api_key_name: OPENCODE_API_KEY` and `model_api_format: openai_chat_completions` — which makes the adapter write a custom provider profile (key injected as `OPENAI_API_KEY`, `api_mode: chat_completions`) and select `--provider custom:runtime`. `core`/`full` render frozen lists (`PROFILE_TASK_LISTS` → `docs/tb2-core-v2.txt` 14 cells = 6 anchors + 8 signals (FROZEN 2026-12-25), `docs/tb2-full-v2.txt` 41 rendered → 39 scoreable; change = new version file, never a hand edit; `docs/tb2-core-v1.txt` (12 cells) and `docs/tb2-full-v1.txt` stay frozen for history/stock baseline); `all` keeps registry `terminal-bench@2.0` with no `task_names` (89). `TASK_NAMES=a,b` narrows a frozen-list profile to a subset of its own list (Stage-2 confirmation runs). `LOCAL_TASKS=<dir>` replaces the registry dataset with a local `path` (repairs, `tasks/authored/<cell>`, screens); `TASK_FILE` overrides the task list, and with a local dataset its names are validated against local `task.toml` files instead of `tb2-all.txt`. Defaults: `ZEN_MODEL=opencode-go/deepseek-v4.1-flash`, `ZEN_EFFORT=low`, `MOCA_VERSION=v0.9.8`, `MOCA_MAX_STEPS=250`, `MOCA_MODE=yolo`, `OPENCODE_VERSION=2.6.7`, `PI_VERSION=1.11.0`, `HERMES_VERSION=v1.1.0`, `HERMES_BASE_URL=https://opencode.ai/zen/go/v1`, `N_TASKS=20`, `N_CONCURRENT=2`, `N_ATTEMPTS=3` for `subset`/`core`/`full`/`all` and 1 for `smoke`/`audit` (a per-cell verdict needs ≥3 attempts; a comparison run forced to 1 prints a warning). Knobs are env vars — add README's table row when adding one; `bench.sh` records `ZEN_EFFORT` in the manifest knobs.
+- **`scripts/render_config.py`** — single source of the effective JobConfig. Invariants: moca/OpenCode/Pi/Hermes share `ZEN_MODEL`; dataset pinned to `terminal-bench` `2.0`; profiles `smoke | subset | core | full | all | audit` (no `authored` profile since 2026-12-26 — local cells render via `LOCAL_TASKS`); custom agents via `import_path` (moca, opencode v2, pi, hermes — Pi is now the `agents/pi.py` parity subclass, no `name: pi`). **Parity contract** (approved 2026-12-21, `docs/plans/2026-12-21-agent-parity.md`, frozen in `docs/prereg-full-v2.md`): all four arms get `ZEN_EFFORT` (default `low`): moca `effort` → `modelEffort`, OpenCode `opencode_config.agent.build.{reasoningEffort,steps}`, Pi `reasoning_effort` + `max_turns` + `default_tools` (`read,bash,edit,write,grep,find,ls`), Hermes `reasoning_effort` + `max_turns`; `MOCA_MAX_STEPS` (default 250) is the shared cap where supported (moca tool-batch `maxSteps`, OpenCode iterations `steps`, Pi/Hermes model-turn caps — semantics differ, residual). No optional packages/plugins/MCP/skills; skills/MCP and native prompts/catalogs are declared residuals, never claimed as equalized. **Web policy v3** (2026-12-27): `WEB_POLICY` defaults to `disabled` — OpenCode and Hermes get Harbor's `disable_web_search` (permission denies / `agent.disabled_toolsets`), moca v0.9.8+ gets `disable_web_search` → `"web": {"enabled": false}` in config.jsonc (adapter `web_toggle_supported()`, pins < v0.9.8 warn/omit — residual), Pi has no native web tool (validator-guarded whitelist); `WEB_POLICY=default` is the recorded legacy escape hatch (`bench.sh` records it in the manifest knobs). The Hermes arm is the `agents/hermes.py` subclass of Harbor's built-in `hermes` adapter: because Harbor's Hermes adapter has no built-in `opencode-go` route it carries `base_url` (`HERMES_BASE_URL`, default `https://opencode.ai/zen/go/v1`), `model_api_key_name: OPENCODE_API_KEY` and `model_api_format: openai_chat_completions` — which makes the adapter write a custom provider profile (key injected as `OPENAI_API_KEY`, `api_mode: chat_completions`) and select `--provider custom:runtime`. `core`/`full` render frozen lists (`PROFILE_TASK_LISTS` → `docs/tb2-core-v2.txt` 14 cells = 6 anchors + 8 signals (FROZEN 2026-12-25), `docs/tb2-full-v3.txt` 28 cells = 22 full-v2 discriminators + 6 anchors (FROZEN 2026-12-27); change = new version file, never a hand edit; `docs/tb2-core-v1.txt` (12 cells), `docs/tb2-full-v1.txt` and `docs/tb2-full-v2.txt` (41 rendered → 39 scoreable) stay frozen for history/stock baseline); `all` keeps registry `terminal-bench@2.0` with no `task_names` (89). `TASK_NAMES=a,b` narrows a frozen-list profile to a subset of its own list (Stage-2 confirmation runs). `LOCAL_TASKS=<dir>` replaces the registry dataset with a local `path` (repairs, `tasks/authored/<cell>`, screens); `TASK_FILE` overrides the task list, and with a local dataset its names are validated against local `task.toml` files instead of `tb2-all.txt`. Defaults: `ZEN_MODEL=opencode-go/deepseek-v4.1-flash`, `ZEN_EFFORT=low`, `MOCA_VERSION=v0.9.8`, `MOCA_MAX_STEPS=250`, `MOCA_MODE=yolo`, `OPENCODE_VERSION=2.6.7`, `PI_VERSION=1.11.0`, `HERMES_VERSION=v1.1.0`, `HERMES_BASE_URL=https://opencode.ai/zen/go/v1`, `N_TASKS=20`, `N_CONCURRENT=2`, `N_ATTEMPTS=3` for `subset`/`core`/`full`/`all` and 1 for `smoke`/`audit` (a per-cell verdict needs ≥3 attempts; a comparison run forced to 1 prints a warning). Knobs are env vars — add README's table row when adding one; `bench.sh` records `ZEN_EFFORT` in the manifest knobs.
 - **`scripts/bench.sh`** — orchestration layer: loads `.env`, assembles the `--ae` arguments, exports `PYTHONPATH`, renders, runs Harbor. `run` renders to a per-run config file (`results/effective-<profile>-<timestamp>-<pid>.json`, with the canonical `effective-<profile>.json` refreshed for inspection) and passes a matching unique `--job-name` (`cab-<profile>[-s<k>of<n>][-<JOB_LABEL>]-<timestamp>-<pid>`) — Harbor names job directories by second, so concurrent legs would otherwise collide; `dry-run`/`render` keep the canonical path. `JOB_LABEL` is the readable arm slug for single-agent comparison jobs (rendered into the manifest knobs too). After a run it regenerates the site (`scripts/build_site.py`, best-effort, never fatal, never commits). Keep `make` targets thin wrappers around it; logic belongs here.
 - **`scripts/runlist.sh` + `docs/tb2-measurable.txt` / `docs/tb2-watch.txt`** — the run lists are
   **derived** from the audit job store (never hand-edited): measurable = oracle-green cells here,
@@ -131,13 +131,17 @@ make -n <target>             # show what a target would run, without running it
   repo's history got written). (`runs | summary <job> | matrix <job>… | steps <job>… | credit <job>… | export <job>… | report <job>… | compare <job>… | diff <job> <task> | json <job>…`). `steps` reads the agent transcript rather than `result.json` — moca's `moca-session.jsonl` (one record per assistant turn, own `usage`) and the other agents' ATIF `trajectory.json` (one `source: agent` step per turn) — and reports turns, tool calls, tokens/turn and proximity to the step cap; its moca token total must equal `result.json`'s `n_input_tokens` (verified: 8.54 M on `…100949-2263993`). The job store is ground truth; the report prose is not. Reading `verifier_result.reward` instead of `verifier_result.rewards.reward` yields `None` for every trial — the script exists partly to keep that mistake out of the reports.
 - **`scripts/compare_arms.py` + `make arms`** — the multi-arm comparison tool (built for the 2026-12-17
   round): paired correctness / speed / token tables from `results/jobs/` — arm score = mean of
-  per-cell pass rates with a task-bootstrap 95 % CI (2000 resamples, seed `20261217`), exact McNemar on
-  majority flips (rate ≥ 0.5 vs < 0.5), token and median-time ratios sum(B)/sum(A) — plus four SVG charts.
+  per-cell pass rates with a task-bootstrap 95 % CI (2000 resamples, seed `20261217`); **verdict v2**
+  (`full-v3`, `docs/prereg-full-v3.md`): the primary paired test is `permutation_p()` (sign-flip
+  permutation on per-cell rate differences, 20,000 draws), exact McNemar on majority flips stays as
+  `mcnemar_p()` (secondary diagnostic) and `hierarchical_ci()` (tasks then attempts) is a sensitivity
+  check; token and median-time ratios sum(B)/sum(A) — plus four SVG charts.
   Args are `label=job` pairs; a label may **pool** jobs (`label=job1+job2`, e.g. an arm plus a top-up job
   for cells left under-measured by no-verdict failures). No-verdict trials leave the denominators;
   `AgentTimeoutError` trials stay in the denominator as 0.0 (the verifier still runs). It owns the one
-  shared **`verdict()`** rule (`DELTA_EQUIVALENCE = 5 pts`; better/worse = CI excludes 0 **and** McNemar
-  p < 0.10, on par = CI inside ±δ, else undetermined) imported by `build_site.py`, and the
+  shared **`verdict()`** rule (`DELTA_EQUIVALENCE = 5 pts`; better/worse = CI excludes 0 **and** the
+  paired sign-flip permutation p < 0.10, on par = CI inside ±δ, else undetermined — McNemar kept as a
+  secondary diagnostic) imported by `build_site.py`, and the
   scores are **TB2-only** (the authored arm was dropped 2026-12-26; the D11 union is gone and a
   local-dataset job is refused as a benchmark arm). Arm stats
   also carry the reliability/failure-burn fields (`fresh_input_tokens`, `tokens_on_failed_trials`,
@@ -169,7 +173,9 @@ make -n <target>             # show what a target would run, without running it
 - **`scripts/topup_cells.py`** — adaptive second leg of a `full` round: reads one or
   more finished base jobs (unfinished exits 2; pass all pooled shards/arms so every arm's rate is
   read from the pool), selects scoreable cells where some arm is mixed (0 < rate < 1), two arms sit
-  on opposite sides of 0.5, or a trial had no verdict (task-side cells excluded), writes
+  on opposite sides of 0.5, or a trial had no verdict (task-side cells excluded); `--max-cells N`
+  (full-v3 priority budget) caps the list — no-verdict cells are always kept, the rest ranked by
+  spread + Σ p(1−p). Writes
   `results/topup-<job>.txt` (or `--out`) and prints the per-arm run command (`N_ATTEMPTS=target_k−base_k`,
   e.g. 7; `--shards N` prints `sharded_run.sh` for a list too large for one job) plus the pooled
   compare token (`arm=<base jobs>+<topup>`). Profile is detected from the job names (`full` only —
@@ -209,18 +215,24 @@ make -n <target>             # show what a target would run, without running it
   task-side cells excluded; no-verdict trials leave the denominator; ollama-model jobs, every
   local-dataset job, and oracle/nop audits are never shown; Hermes is named as "not yet measured" until
   its first comparison run; output is deterministic (no wall-clock stamp). `site/` is
-  committed and deployed to GitHub Pages on push to `main`; never hand-edit it. `test/build_site_test.py`
+  committed and deployed to GitHub Pages on push to `main`; never hand-edit it. Site v2 (`full-v3`): when the
+  baseline correctness verdict is `undetermined` the 100-point composite is greyed with a
+  `correctness undetermined` badge and a correctness-verdict column + secondary-axis chips carry the
+  reading; a reliability strip (no-verdict, exceptions, mixed cells, contaminated trials) sits beside
+  the score table; pairwise table prints perm p primary with McNemar secondary and the hierarchical CI.
+  `test/build_site_test.py`
   pins the TB2-only rule (one attempt flip moves the score by 1/(3·N); a local job never enters a page
-  or score), History rows and the verdict chips.
+  or score), the greyed-composite + reliability strip, History rows and the verdict chips.
 - **Frozen instruments & records (`docs/`)** — `docs/tb2-core-v1.txt` (12 cells: 5 anchors + 7 signal,
   frozen 2026-12-19 — history), `docs/tb2-core-v2.txt` (FROZEN 2026-12-25: 14 cells = 6 anchors
   [fix-git, mailman, overfull-hbox, multi-source-data-merger, password-recovery, custom-memory-heap-crash]
   + 8 signals; roles parsed and frozen by `regress.py`; replaces extract-elf, `mteb-retrieve` swapped
   for `torch-pipeline-parallelism`), `docs/tb2-full-v1.txt`
   (byte-identical to the 27-cell comparison set; stock baseline), `docs/tb2-full-v2.txt` (full-v1 + 14
-  screened candidates, 41 rendered → 39 scoreable), `docs/authored-v1.txt` (6 Go/.NET cells, frozen
+  screened candidates, 41 rendered → 39 scoreable, frozen history), `docs/tb2-full-v3.txt` (28
+  cells = 22 full-v2 discriminators + 6 anchors, FROZEN 2026-12-27), `docs/authored-v1.txt` (6 Go/.NET cells, frozen
   2026-12-19, history), `docs/authored-v2.txt` (SHELVED 2026-12-26: 6 v1 anchors + 7 hardened cells,
-  never frozen), `docs/prereg-core-v1.md` / `docs/prereg-core-v2.md` / `docs/prereg-full-v1.md` / `docs/prereg-full-v2.md` / `docs/prereg-authored-v1.md` / `docs/prereg-authored-v2.md`
+  never frozen), `docs/prereg-core-v1.md` / `docs/prereg-core-v2.md` / `docs/prereg-full-v1.md` / `docs/prereg-full-v2.md` / `docs/prereg-full-v3.md` / `docs/prereg-authored-v1.md` / `docs/prereg-authored-v2.md`
   (frozen before first paid trials; the composite arrangement, top-up rule, δ=5 pts and gate thresholds
   live there; full-v2's parity arm configuration was frozen 2026-12-21 and the plan is
   `docs/plans/2026-12-21-agent-parity.md`), `docs/screen-2026-12-20.md` (the generated screen report),
@@ -255,6 +267,11 @@ make -n <target>             # show what a target would run, without running it
   `report`/`compare` prints its coverage (`71/89, 18 uncovered`) and warns when shards
   come from different parents. **A partial set must never read as a whole one.** `SHARD`
   requires an explicit list — slicing `n_tasks` would guess what Harbor picks.
+  `INTERLEAVE_ARMS=1` (full-v3) runs each shard across every arm before the next shard,
+  rotating the arm order per shard (`AGENTS` list, default four arms; each arm job gets
+  `JOB_LABEL=<label>-<arm>`) and pruning between jobs — removes the multi-day arm-order
+  confound; without it a shard is one job for the whole `AGENTS` set. Pinned in
+  `test/bench_shards_test.py`.
 - **`scripts/manifest.py`** — `bench.sh run` calls `start` before launching Harbor and `finish`
   after it, so every job directory carries `manifest.json`: harbor version + interpreter, repo
   commit/branch/dirty, dataset + task-list fingerprint, agents with model ids and versions, the

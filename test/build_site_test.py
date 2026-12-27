@@ -169,7 +169,14 @@ def main() -> int:
     # pi (TB2 33.3 % → 16.7) + 25 speed + 12.5 tokens = 54.2
     check("scoring section is on the summary", "Bench score — 100 points divided" in index)
     check("moca bench score is 50/25/25 of its TB2 cells", "<strong>83.3</strong>" in index, "")
-    check("pi bench score is 50/25/25 of its TB2 cells", "<strong>54.2</strong>" in index, "")
+    check("pi composite greyed + badged when correctness is undetermined (site v2)",
+          "text-decoration:line-through" in index and "correctness undetermined" in index,
+          "greyed composite/badge missing")
+    check("site v2 carries the correctness-verdict column and reliability strip",
+          "correctness verdict vs moca" in index and "Reliability strip (v2)" in index
+          and "mixed cells" in index and "secondary axes (vs moca)" in index, "v2 sections missing")
+    check("pairwise table shows permutation p with McNemar as the secondary diagnostic",
+          "perm p" in index and "(McNemar)" in index and "hier." in index, "p columns missing")
     check("overall page carries the scoring section", "Bench score — 100 points divided" in overall)
     check("overall page has the stacked score chart", "Bench score by arm — 100 points divided" in overall)
     check("overall page exists and pools the agents", "Overall comparison" in overall and "Pi" in overall)
