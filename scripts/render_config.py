@@ -11,10 +11,12 @@ all     terminal-bench@2.0, all 89 tasks (screening / audits)
 audit   Harbor's oracle/nop pair over TASK_FILE
 
 Web policy: WEB_POLICY=disabled (the default) turns off the arms' native web
-search/fetch tools where the agent exposes a switch — OpenCode and Hermes get
-Harbor's shared `disable_web_search` option, Pi has no native web tool at all;
-moca v0.9.7 has no config/CLI switch (its `web` tool is unconditional), so it
-stays a declared residual guarded by `make contamination` + the regress gate.
+search/fetch tools — OpenCode, Hermes and moca v0.9.8+ get Harbor's shared
+`disable_web_search` option (moca's adapter writes `"web": {"enabled": false}`
+into config.jsonc), Pi has no native web tool at all. A moca pin below v0.9.8
+predates the `web.enabled` key: the renderer warns and the adapter omits it
+(strict config decode) — that old pin remains a declared residual guarded by
+`make contamination` + the regress gate.
 WEB_POLICY=default leaves the arms untouched (for reproducing legacy runs).
 `TASK_NAMES=a,b` narrows a frozen list profile to a subset (Stage-2 confirmation
 runs); every requested name must be in the profile's own list.
@@ -80,13 +82,13 @@ def agents(profile: str) -> list[dict]:
         )
     disable_web = web_policy == "disabled"
     pi_default_tools = ["read", "bash", "edit", "write", "grep", "find", "ls"]
-    # moca's `web` tool (fetch + search) is one of its eight unconditional
-    # built-ins: v0.9.7 has no config key or flag to turn it off and the config
-    # decode is strict, so nothing is passed here — the MocaOptions validator
-    # refuses `disable_web_search=true` rather than pretending. Residual is
-    # recorded in the manifest knobs and policed by the contamination audit.
+    # moca's built-in `web` tool (fetch + search) is switched off through the
+    # `web.enabled=false` config key added in v0.9.8 (agents/moca.py writes it
+    # when Harbor's shared disable_web_search option is set). Older pins predate
+    # the key (strict config decode) — the adapter warns and omits it, and the
+    # renderer warns below.
     moca_kwargs: dict = {
-        "version": env("MOCA_VERSION", "v0.9.7"),
+        "version": env("MOCA_VERSION", "v0.9.8"),
         "max_steps": max_steps,
         "effort": zen_effort,
         # Rendered, not inherited: v0.7.2 changed moca's default
@@ -110,8 +112,10 @@ def agents(profile: str) -> list[dict]:
     }
     if disable_web:
         # Harbor's shared option: OpenCode declares native_web_tools and its
-        # config writer emits permission.{websearch,webfetch}: "deny".
+        # config writer emits permission.{websearch,webfetch}: "deny"; the moca
+        # adapter writes `"web": {"enabled": false}` into config.jsonc (v0.9.8+).
         opencode_kwargs["disable_web_search"] = True
+        moca_kwargs["disable_web_search"] = True
     pi_kwargs: dict = {
         "version": env("PI_VERSION", "1.11.0"),
         "reasoning_effort": zen_effort,
@@ -194,13 +198,17 @@ def agents(profile: str) -> list[dict]:
             sys.exit(f"render_config: unknown AGENTS entries: {', '.join(unknown)}")
         entries = [(k, v) for k, v in entries if k in wanted]
     if disable_web and any(k == "moca" for k, _ in entries):
-        print(
-            "render_config: WEB_POLICY=disabled: moca has no config/CLI switch for its built-in "
-            "`web` tool (fetch/search is always registered) — the moca arm keeps live web access; "
-            "OpenCode/Hermes native web tools are denied, Pi ships none. Residual is audited by "
-            "`make contamination` and fails regress.py.",
-            file=sys.stderr,
-        )
+        m = re.fullmatch(r"v?(\d+)\.(\d+)(?:\.(\d+))?", str(moca_kwargs.get("version", "")).strip())
+        moca_ver = tuple(int(x) for x in m.groups()[:3] if x is not None) if m else None
+        if moca_ver is not None and moca_ver < (0, 9, 8):
+            print(
+                "render_config: WEB_POLICY=disabled: pinned moca "
+                f"{moca_kwargs.get('version')} predates the web toggle (v0.9.8) — its built-in "
+                "`web` tool stays enabled (adapter warns and omits the key); OpenCode/Hermes native "
+                "web tools are denied, Pi ships none. Residual is audited by `make contamination` "
+                "and fails regress.py.",
+                file=sys.stderr,
+            )
     return [v for _, v in entries]
 
 

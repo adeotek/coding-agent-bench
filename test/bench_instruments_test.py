@@ -94,8 +94,9 @@ def main() -> int:
         check("core attempts default to 3", cfg["n_attempts"] == 3, str(cfg["n_attempts"]))
         check("core-v2 renders no drop warning (all cells measurable)",
               "dropping" not in err, err[:200])
-        check("render warns that moca keeps its built-in web tool under WEB_POLICY=disabled",
-              "moca has no config/CLI switch" in err, err[:300])
+        check("core render adds no moca web residual warning (v0.9.8 web toggle wired)",
+              "predates the web toggle" not in err and "moca has no config/CLI switch" not in err,
+              err[:300])
 
     check("core-v1 stays frozen (12 cells, extract-elf present)",
           len(core_v1_names) == 12 and "extract-elf" in core_v1_names, str(core_v1_names))
