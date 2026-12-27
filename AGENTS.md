@@ -1,6 +1,6 @@
 # AGENTS.md — coding-agent-bench
 
-A reproducible benchmark that runs four coding agents — **moca**, **OpenCode**, **Pi**, **Hermes Agent** — on identical [Terminal-Bench 2.0](https://www.tbench.ai/) tasks through [Harbor](https://github.com/harbor-framework/harbor), orchestrated by `make` targets. Two sized instruments drive the work: `core` (a frozen 12-cell moca release gate + History timeline) and `full` (the four-arm comparison; `all` is the 89-cell registry for screening/audits); a frozen six-cell **authored Go/.NET suite** runs as its own local-only `authored` jobs and enters the overall score (D11). Small surface: custom Harbor integrations + stdlib scripts. Python is stdlib-only; bash has no dependencies beyond docker/uv. The published artifact is the static site in `site/` (GitHub Pages), built from the job store by `scripts/build_site.py`.
+A reproducible benchmark that runs four coding agents — **moca**, **OpenCode**, **Pi**, **Hermes Agent** — on identical [Terminal-Bench 2.0](https://www.tbench.ai/) tasks through [Harbor](https://github.com/harbor-framework/harbor), orchestrated by `make` targets. Two sized instruments drive the work: `core` (a frozen 14-cell moca release gate + History timeline) and `full` (the four-arm comparison; `all` is the 89-cell registry for screening/audits). Scores are Terminal-Bench-only — **the authored arm was dropped 2026-12-26** (see D13 below); the local Go/.NET cells under `tasks/authored/` stay as audit/regression material. Small surface: custom Harbor integrations + stdlib scripts. Python is stdlib-only; bash has no dependencies beyond docker/uv. The published artifact is the static site in `site/` (GitHub Pages), built from the job store by `scripts/build_site.py`.
 
 ## Ground truth (read before changing behavior)
 
@@ -27,9 +27,9 @@ A reproducible benchmark that runs four coding agents — **moca**, **OpenCode**
   pre-registration (`archive/docs/prereg-2026-10-30-truncation.md`) is the template for how a release gets measured
   here: metrics fixed before the run, reward explicitly declared undecidable at n=10.
 
-**Phase 2 (2026-12-25, uncommitted):** seven `authored-v2` cells authored in `tasks/authored/` — `go-shutdown-leak`, `go-race-cache`, `go-error-contract`, `go-ledger-invariants` (Go), `dotnet-di-captive-dependency`, `dotnet-cancellation-propagation`, `dotnet-msbuild-incremental-target` (.NET 11). Each passed `./scripts/audit-local.sh` (oracle 1.0 / nop 0.0, jobs `cab-local-audit-<cell>`) and a mutated-solution negative control; provenance in `docs/authored-tasks.json` (`lists` + v2 entries). `docs/authored-v2.txt` + `docs/prereg-authored-v2.md` are PROPOSED (13 cells = 6 v1 anchors + 7 new); the list does NOT freeze until the paid pre-freeze difficulty screen (k=3, four arms, 13 cells, estimate <= $1.00) puts each new cell's best arm in 30–80 %, so `AUTHORED_TASK_LIST`/the `authored` profile still render `docs/authored-v1.txt`; screen via `TASK_FILE=docs/authored-v2.txt ./scripts/bench.sh run authored`.
+**Dropped — the authored arm (D13, 2026-12-26):** the authored Go/.NET arm is gone from the instrument: no `authored` profile, no authored component in any score, no authored section on the site, no authored slot in the release gate. Reason: both authored suites were saturated across all four arms (authored-v1 72/72 on the 2026-12-24 all-arm round; the seven authored-v2 cells 3/3 per arm after the screen-#2 verifier fixes) — a constant 100 % component that lifted the core-v2 headline (72.6 % → 80.8 %) and compressed every TB2 delta by N/(N+6) for zero discriminating power, while doubling the gate slot contract. What remains: the cells in `tasks/authored/` (five generic, the frozen six-cell authored-v1 list `docs/authored-v1.txt`, and the seven authored-v2 cells `docs/authored-v2.txt` — SHELVED/dropped, never frozen), all local audit/regression material via `LOCAL_TASKS` (`make local-audit`). Historical authored jobs are skipped by `build_site.py` (every local-dataset job is) and refused by `regress.py`; frozen records stay in `docs/` and are never hand-edited.
 
-**Scoring/reliability Phase 1 (2026-12-25):** `docs/tb2-core-v2.txt` + `docs/prereg-core-v2.md` are FROZEN (14 cells = 6 anchors + 8 signals; replaces `extract-elf`, `mteb-retrieve` swapped for `torch-pipeline-parallelism`) and `core` now renders that list; `scripts/regress.py` is the two-stage gate (anchor/authored immediate FAIL; signal `drop ≥ 2` at k=3 → `CONFIRM_NEEDED` exit 3 + exact `+7` command; pooled `core1+core2` Stage-2 Fisher p < 0.05 and Δ ≥ 25 pts; paired per-task token confirmation; contamination FAIL; schema-2 k=6 baseline seed; model/effort/web_policy refusals). `WEB_POLICY=disabled` is the default render knob (OpenCode/Hermes native web tools off, Pi has none, moca v0.9.7 has no switch — residual). `docs/moca-baseline.json` is now the **schema-2 core-v2 baseline, seeded 2026-12-26 at k=6** on moca v0.9.5 (core slot `cab-core-v0.9.5-core2-baseline-20261225-231936-3100343` + authored-v1 slot `cab-authored-v0.9.5-core2-baseline-20261225-230932-2988054`): TB2 72.6 %, authored 100.0 %, overall 80.8 %, with 3 contaminated moca trials recorded (WARN; 2 of them passing on `torch-pipeline-parallelism`) — the gate WARNs on the baseline and FAILs any contaminated candidate.
+**Scoring/reliability Phase 1 (2026-12-25) + D13 (2026-12-26):** `docs/tb2-core-v2.txt` + `docs/prereg-core-v2.md` are FROZEN (14 cells = 6 anchors + 8 signals; replaces `extract-elf`, `mteb-retrieve` swapped for `torch-pipeline-parallelism`) and `core` renders that list; `scripts/regress.py` is the two-stage, **single-slot** gate (anchor immediate FAIL; signal `drop ≥ 2` at k=3 → `CONFIRM_NEEDED` exit 3 + exact `+7` command; pooled `core1+core2` Stage-2 Fisher p < 0.05 and Δ ≥ 25 pts; paired per-task token confirmation; contamination FAIL; schema-3 k=6 baseline seed; model/effort/web_policy refusals; `cab-authored-*` jobs refused). `WEB_POLICY=disabled` is the default render knob (OpenCode/Hermes native web tools off, Pi has none, moca v0.9.7 has no switch — residual). `docs/moca-baseline.json` is the **schema-3 core-v2 baseline (TB2-only), migrated 2026-12-26 from the schema-2 seed's k=6 core job** `cab-core-v0.9.5-core2-baseline-20261225-231936-3100343` (moca v0.9.5, zero new trials): TB2 72.6 % (CI 54.8–88.1), 3 contaminated moca trials recorded (WARN; 2 of them passing on `torch-pipeline-parallelism`) — the gate WARNs on the baseline and FAILs any contaminated candidate. The schema-1 (core-v1) and schema-2 (core-v2 + authored) baselines are refused.
 
 The 12-task subset's **v0.7.10: 11/12** (2026-10-25, `…-014057-1313816`, and the hold-study repeat `…-100949-2263993`: 22/24 combined, identical cell pattern) is still the last subset round — it has not been re-run on v0.7.11 or v0.7.12. Every one of those rounds also moved the model or the step budget at least once, so they are baselines, not release credits. From v0.7.10 moca discovers each provider's model list at session start and validates the configured `model` against it (fail-open on discovery errors, but an unlisted id fails the session) — `make doctor` probes the same `/models` catalog for `ZEN_MODEL` and warns when the id is not listed; the hard stop is moca's own `Registry.Verify` at session start, not the preflight.
 
@@ -50,7 +50,7 @@ PYTHONPATH=$PWD "$(uv tool dir)/harbor/bin/python" -c 'import agents.moca; print
 make -n <target>             # show what a target would run, without running it
 ```
 
-- Live steps — `probe`, `smoke`, `subset`, `core`, `full`, `authored`, `release` — spend the user's API money and pull GB-sized images. Run them only when the user asks for a run; use `make dry-run` for everything else.
+- Live steps — `probe`, `smoke`, `subset`, `core`, `full`, `release` — spend the user's API money and pull GB-sized images. Run them only when the user asks for a run; use `make dry-run` for everything else.
 - Results land in `results/jobs/<job>/<trial>/`: `agent/` holds the agent logs (plus `moca-session.jsonl` for moca), and `result.json`'s `agent_result` carries tokens/cost. `make view` / `make net-view` browse them.
 
 ## Layout & contracts
@@ -89,7 +89,7 @@ make -n <target>             # show what a target would run, without running it
   openai_chat_completions`), the run line (`hermes --yolo chat -q … -Q --provider
   custom:runtime`), session export and ATIF conversion. The agent name stays `hermes`
   (upstream's), so the site/report grouping is unchanged.
-- **`scripts/render_config.py`** — single source of the effective JobConfig. Invariants: moca/OpenCode/Pi/Hermes share `ZEN_MODEL`; dataset pinned to `terminal-bench` `2.0`; profiles `smoke | subset | core | full | all | audit | authored`; custom agents via `import_path` (moca, opencode v2, pi, hermes — Pi is now the `agents/pi.py` parity subclass, no `name: pi`). **Parity contract** (approved 2026-12-21, `docs/plans/2026-12-21-agent-parity.md`, frozen in `docs/prereg-full-v2.md`): all four arms get `ZEN_EFFORT` (default `low`): moca `effort` → `modelEffort`, OpenCode `opencode_config.agent.build.{reasoningEffort,steps}`, Pi `reasoning_effort` + `max_turns` + `default_tools` (`read,bash,edit,write,grep,find,ls`), Hermes `reasoning_effort` + `max_turns`; `MOCA_MAX_STEPS` (default 250) is the shared cap where supported (moca tool-batch `maxSteps`, OpenCode iterations `steps`, Pi/Hermes model-turn caps — semantics differ, residual). No optional packages/plugins/MCP/skills; skills/MCP and native prompts/catalogs are declared residuals, never claimed as equalized. **Web policy v2** (2026-12-25): `WEB_POLICY` defaults to `disabled` — OpenCode and Hermes get Harbor's `disable_web_search` (permission denies / `agent.disabled_toolsets`), Pi has no native web tool (validator-guarded whitelist), moca v0.9.7 has no switch (declared residual; `MocaOptions` refuses the kwarg, renderer warns, contamination audit + gate FAIL are the guard); `WEB_POLICY=default` is the recorded legacy escape hatch (`bench.sh` records it in the manifest knobs). The Hermes arm is the `agents/hermes.py` subclass of Harbor's built-in `hermes` adapter: because Harbor's Hermes adapter has no built-in `opencode-go` route it carries `base_url` (`HERMES_BASE_URL`, default `https://opencode.ai/zen/go/v1`), `model_api_key_name: OPENCODE_API_KEY` and `model_api_format: openai_chat_completions` — which makes the adapter write a custom provider profile (key injected as `OPENAI_API_KEY`, `api_mode: chat_completions`) and select `--provider custom:runtime`. `core`/`full` render frozen lists (`PROFILE_TASK_LISTS` → `docs/tb2-core-v2.txt` 14 cells = 6 anchors + 8 signals (FROZEN 2026-12-25), `docs/tb2-full-v2.txt` 41 rendered → 39 scoreable; change = new version file, never a hand edit; `docs/tb2-core-v1.txt` (12 cells) and `docs/tb2-full-v1.txt` stay frozen for history/stock baseline); `all` keeps registry `terminal-bench@2.0` with no `task_names` (89). `TASK_NAMES=a,b` narrows a frozen-list profile to a subset of its own list (Stage-2 confirmation runs). `authored` renders the local dataset `{path: tasks/authored, task_names: docs/authored-v1.txt}` — same shape as `LOCAL_TASKS=tasks/authored`; `LOCAL_TASKS` still overrides, `TASK_FILE` overrides the task list; its names are validated against local `tasks/authored/<name>/task.toml` instead of `tb2-all.txt`. Defaults: `ZEN_MODEL=opencode-go/deepseek-v4.1-flash`, `ZEN_EFFORT=low`, `MOCA_VERSION=v0.9.7`, `MOCA_MAX_STEPS=250`, `MOCA_MODE=yolo`, `OPENCODE_VERSION=2.6.7`, `PI_VERSION=1.11.0`, `HERMES_VERSION=v1.1.0`, `HERMES_BASE_URL=https://opencode.ai/zen/go/v1`, `N_TASKS=20`, `N_CONCURRENT=2`, `N_ATTEMPTS=3` for `subset`/`core`/`full`/`all`/`authored` and 1 for `smoke`/`audit` (a per-cell verdict needs ≥3 attempts; a comparison run forced to 1 prints a warning). Knobs are env vars — add README's table row when adding one; `bench.sh` records `ZEN_EFFORT` in the manifest knobs.
+- **`scripts/render_config.py`** — single source of the effective JobConfig. Invariants: moca/OpenCode/Pi/Hermes share `ZEN_MODEL`; dataset pinned to `terminal-bench` `2.0`; profiles `smoke | subset | core | full | all | audit` (no `authored` profile since 2026-12-26 — local cells render via `LOCAL_TASKS`); custom agents via `import_path` (moca, opencode v2, pi, hermes — Pi is now the `agents/pi.py` parity subclass, no `name: pi`). **Parity contract** (approved 2026-12-21, `docs/plans/2026-12-21-agent-parity.md`, frozen in `docs/prereg-full-v2.md`): all four arms get `ZEN_EFFORT` (default `low`): moca `effort` → `modelEffort`, OpenCode `opencode_config.agent.build.{reasoningEffort,steps}`, Pi `reasoning_effort` + `max_turns` + `default_tools` (`read,bash,edit,write,grep,find,ls`), Hermes `reasoning_effort` + `max_turns`; `MOCA_MAX_STEPS` (default 250) is the shared cap where supported (moca tool-batch `maxSteps`, OpenCode iterations `steps`, Pi/Hermes model-turn caps — semantics differ, residual). No optional packages/plugins/MCP/skills; skills/MCP and native prompts/catalogs are declared residuals, never claimed as equalized. **Web policy v2** (2026-12-25): `WEB_POLICY` defaults to `disabled` — OpenCode and Hermes get Harbor's `disable_web_search` (permission denies / `agent.disabled_toolsets`), Pi has no native web tool (validator-guarded whitelist), moca v0.9.7 has no switch (declared residual; `MocaOptions` refuses the kwarg, renderer warns, contamination audit + gate FAIL are the guard); `WEB_POLICY=default` is the recorded legacy escape hatch (`bench.sh` records it in the manifest knobs). The Hermes arm is the `agents/hermes.py` subclass of Harbor's built-in `hermes` adapter: because Harbor's Hermes adapter has no built-in `opencode-go` route it carries `base_url` (`HERMES_BASE_URL`, default `https://opencode.ai/zen/go/v1`), `model_api_key_name: OPENCODE_API_KEY` and `model_api_format: openai_chat_completions` — which makes the adapter write a custom provider profile (key injected as `OPENAI_API_KEY`, `api_mode: chat_completions`) and select `--provider custom:runtime`. `core`/`full` render frozen lists (`PROFILE_TASK_LISTS` → `docs/tb2-core-v2.txt` 14 cells = 6 anchors + 8 signals (FROZEN 2026-12-25), `docs/tb2-full-v2.txt` 41 rendered → 39 scoreable; change = new version file, never a hand edit; `docs/tb2-core-v1.txt` (12 cells) and `docs/tb2-full-v1.txt` stay frozen for history/stock baseline); `all` keeps registry `terminal-bench@2.0` with no `task_names` (89). `TASK_NAMES=a,b` narrows a frozen-list profile to a subset of its own list (Stage-2 confirmation runs). `LOCAL_TASKS=<dir>` replaces the registry dataset with a local `path` (repairs, `tasks/authored/<cell>`, screens); `TASK_FILE` overrides the task list, and with a local dataset its names are validated against local `task.toml` files instead of `tb2-all.txt`. Defaults: `ZEN_MODEL=opencode-go/deepseek-v4.1-flash`, `ZEN_EFFORT=low`, `MOCA_VERSION=v0.9.7`, `MOCA_MAX_STEPS=250`, `MOCA_MODE=yolo`, `OPENCODE_VERSION=2.6.7`, `PI_VERSION=1.11.0`, `HERMES_VERSION=v1.1.0`, `HERMES_BASE_URL=https://opencode.ai/zen/go/v1`, `N_TASKS=20`, `N_CONCURRENT=2`, `N_ATTEMPTS=3` for `subset`/`core`/`full`/`all` and 1 for `smoke`/`audit` (a per-cell verdict needs ≥3 attempts; a comparison run forced to 1 prints a warning). Knobs are env vars — add README's table row when adding one; `bench.sh` records `ZEN_EFFORT` in the manifest knobs.
 - **`scripts/bench.sh`** — orchestration layer: loads `.env`, assembles the `--ae` arguments, exports `PYTHONPATH`, renders, runs Harbor. `run` renders to a per-run config file (`results/effective-<profile>-<timestamp>-<pid>.json`, with the canonical `effective-<profile>.json` refreshed for inspection) and passes a matching unique `--job-name` (`cab-<profile>[-s<k>of<n>][-<JOB_LABEL>]-<timestamp>-<pid>`) — Harbor names job directories by second, so concurrent legs would otherwise collide; `dry-run`/`render` keep the canonical path. `JOB_LABEL` is the readable arm slug for single-agent comparison jobs (rendered into the manifest knobs too). After a run it regenerates the site (`scripts/build_site.py`, best-effort, never fatal, never commits). Keep `make` targets thin wrappers around it; logic belongs here.
 - **`scripts/runlist.sh` + `docs/tb2-measurable.txt` / `docs/tb2-watch.txt`** — the run lists are
   **derived** from the audit job store (never hand-edited): measurable = oracle-green cells here,
@@ -102,18 +102,16 @@ make -n <target>             # show what a target would run, without running it
 - **`tasks/`** — the cells this bench owns: `repairs/` (upstream cells whose verifier was broken, fixed),
   `parked/` (a repair that could not be finished honestly), `authored/` (five older generic tasks plus the
   frozen six-cell `authored-v1` Go/.NET suite — `docs/authored-v1.txt`, `docs/prereg-authored-v1.md`,
-  `docs/authored-tasks.json` — and the seven `authored-v2` cells proposed 2026-12-25,
-  `docs/authored-v2.txt` / `docs/prereg-authored-v2.md`). Run them with `LOCAL_TASKS=<dir>`; `render_config.py` turns that into a
+  `docs/authored-tasks.json` — and the seven `authored-v2` cells, `docs/authored-v2.txt` /
+  `docs/prereg-authored-v2.md`, SHELVED 2026-12-26). Run them with `LOCAL_TASKS=<dir>`; `render_config.py` turns that into a
   `dataset.path` instead of a registry name, keeps `task_names` filtering, accepts a single task dir as a
-  one-task shorthand, and exempts the cells from the watch-list filter. **Local-only rule (amended by
-  D8/D11, 2026-12-19):** `repairs/` and the older generic authored cells stay local-only audit material —
-  never mixed into a sweep whose other columns came from the registry, never quoted as Terminal-Bench
-  numbers. The `authored-v1` Go/.NET cells run as their **own separate `authored` jobs** (never merged into
-  a `terminal-bench@2.0` job), are reported in their own site table/section, and **are included in each
-  arm's overall score** at equal weight per cell — still never quoted as Terminal-Bench numbers, and the
-  TB2-only component stays reported next to the overall. A repair is done only when **oracle passes and
-  nop fails** on the local copy (`make local-audit`, zero model tokens); the six authored-v1 cells each
-  passed `./scripts/audit-local.sh tasks/authored/<cell>` (oracle 1.0 / nop 0.0) before commit. The
+  one-task shorthand, and exempts the cells from the watch-list filter. **Local-only rule (D8; D11/D12
+  and the authored arm were dropped by D13, 2026-12-26):** every local dataset — `repairs/`, all of
+  `tasks/authored/` — is local-only audit/regression material: never mixed into a registry sweep, never
+  shown on the site, never quoted as Terminal-Bench numbers, never a gate slot or a score component. A
+  repair is done only when **oracle passes and nop fails** on the local copy (`make local-audit`, zero
+  model tokens); the authored cells each passed `./scripts/audit-local.sh tasks/authored/<cell>` (oracle
+  1.0 / nop 0.0) before commit. The
   defect, the evidence and the audit live in `docs/task-repairs.json` / `docs/authored-tasks.json`. A test
   may be strict, but it must test the task, not the reference solution's private choices, the verifier's
   own network access, or an artifact left by the agent's own smoke test.
@@ -140,41 +138,42 @@ make -n <target>             # show what a target would run, without running it
   `AgentTimeoutError` trials stay in the denominator as 0.0 (the verifier still runs). It owns the one
   shared **`verdict()`** rule (`DELTA_EQUIVALENCE = 5 pts`; better/worse = CI excludes 0 **and** McNemar
   p < 0.10, on par = CI inside ±δ, else undetermined) imported by `build_site.py`, and the
-  `merge_arm_cells()` / `--combined` union used for the **overall score** (D11: TB2 ∪ authored cells,
-  equal weight per cell, cells keyed `tb2:<task>` / `authored:<task>`, a duplicate key refused). Arm stats
+  scores are **TB2-only** (the authored arm was dropped 2026-12-26; the D11 union is gone and a
+  local-dataset job is refused as a benchmark arm). Arm stats
   also carry the reliability/failure-burn fields (`fresh_input_tokens`, `tokens_on_failed_trials`,
   `mixed_cells`, `consistent_cells`, `maybe_cells`, `flake_ratio`). `test/compare_arms_test.py` pins the
   math in `make test`.
 - **`scripts/regress.py` + `make regress`** — the moca **two-stage release gate** (thresholds fixed in
-  `docs/prereg-core-v2.md`, baseline `docs/moca-baseline.json` schema 2 seeded at k ≥ 6 per core cell).
-  A release is **two slots** from the same repo commit/version/model/effort/web_policy — a `cab-core-*`
-  slot (one job or a `+`-pooled set whose union of tasks is the baseline list, e.g. base + Stage-2
-  confirmation) and one `cab-authored-*` job (D12). Roles come from the frozen list (`<task> anchor|signal`,
-  stored in the baseline). Exit **1** on FAIL (anchor/authored rate < 2/3 where baseline ≥ 80 % or a ≥ 2-attempt
-  drop vs `floor(k × baseline rate)`; Stage-2 signal drop confirmed by one-sided Fisher p < 0.05 **and**
-  ≥ 25 pts, or 0/10 where baseline ≥ 50 %; new exception class > 10 % of scored trials; timeout rate
-  > baseline + 10 pts; score drop CI upper ≤ 0 with McNemar p < 0.10 per instrument/overall;
+  `docs/prereg-core-v2.md`, baseline `docs/moca-baseline.json` **schema 3**, TB2-only, seeded at k ≥ 6 per
+  core cell). A release is **one core slot** from the same repo commit/version/model/effort/web_policy —
+  one `cab-core-*` job, or a `+`-pooled set whose union of tasks is the baseline list (e.g. base +
+  Stage-2 confirmation). `cab-authored-*` jobs are refused (the authored arm was dropped 2026-12-26);
+  the schema-1 and schema-2 baselines are refused with a re-seed hint. Roles come from the frozen list
+  (`<task> anchor|signal`, stored in the baseline). Exit **1** on FAIL (anchor rate < 2/3 where baseline
+  ≥ 80 % or a ≥ 2-attempt drop vs `floor(k × baseline rate)`; Stage-2 signal drop confirmed by one-sided
+  Fisher p < 0.05 **and** ≥ 25 pts, or 0/10 where baseline ≥ 50 %; new exception class > 10 % of scored
+  trials; timeout rate > baseline + 10 pts; score drop CI upper ≤ 0 with McNemar p < 0.10;
   `tokens/solved > 1.25×` **and** paired per-task median token ratio CI lower > 1.10×; p90 agent time
   > 1.5×; any contaminated candidate trial; unfinished job), **3** on CONFIRM_NEEDED (a signal cell
   drop ≥ 2 at k < 6; the gate prints the exact `TASK_NAMES=<flagged> N_ATTEMPTS=7 … bench.sh run core`
-  command + pooled re-gate line), **0** on PASS/WARN (one-attempt anchor/authored slip; confirmed-sample
+  command + pooled re-gate line), **0** on PASS/WARN (one-attempt anchor slip; confirmed-sample
   signal drop that fails Fisher; tokens/solved or median-time 1.10–1.25×, unconfirmed tokens/solved
-  > 1.25×, fresh tokens/solved or est `$/solved` > 1.25×, contaminated baseline, small score dip, overall
-  drop p ≥ 0.10), and **2** on refusals (wrong slots, baseline schema ≠ 2, model/effort/web_policy
+  > 1.25×, fresh tokens/solved or est `$/solved` > 1.25×, contaminated baseline, small score dip),
+  and **2** on refusals (wrong slots / authored job, baseline schema ≠ 3, model/effort/web_policy
   mismatch vs baseline or across pooled jobs, task-list sha/tasks mismatch, different repo commits,
   missing baseline, or a `--update-baseline` seed whose core cells are < k=6 / whose annotated core-list
   roles do not match the job). `--update-baseline` is explicit (seed/accept a release, same PR as the
-  entry), `--json` for scripts; the baseline stores both instruments' scores, cells, roles, medians,
-  fresh/est-cost diagnostics, timeout/contamination counts and the overall; `test/regress_test.py` pins
-  every threshold and refusal.
-- **`scripts/topup_cells.py`** — adaptive second leg of a `full`/`authored` round: reads one or
+  entry), `--json` for scripts; the baseline stores the TB2 score, cells, roles, medians,
+  fresh/est-cost diagnostics, timeout/contamination counts; `test/regress_test.py` pins every threshold
+  and refusal.
+- **`scripts/topup_cells.py`** — adaptive second leg of a `full` round: reads one or
   more finished base jobs (unfinished exits 2; pass all pooled shards/arms so every arm's rate is
   read from the pool), selects scoreable cells where some arm is mixed (0 < rate < 1), two arms sit
   on opposite sides of 0.5, or a trial had no verdict (task-side cells excluded), writes
   `results/topup-<job>.txt` (or `--out`) and prints the per-arm run command (`N_ATTEMPTS=target_k−base_k`,
   e.g. 7; `--shards N` prints `sharded_run.sh` for a list too large for one job) plus the pooled
-  compare token (`arm=<base jobs>+<topup>`). Profile is detected from the job names (`full` or
-  `authored`); refuses others or a mixed profile.
+  compare token (`arm=<base jobs>+<topup>`). Profile is detected from the job names (`full` only —
+  authored/screen jobs are refused); refuses others or a mixed profile.
 - **`scripts/screen_cells.py`** — derives screen candidates from one or more screen jobs:
   `--label=<arm>=<job>` (repeatable, `+` pools), markdown table with category (`docs/tb2-meta.json`),
   per-arm rates, spread, in-27 flag and candidate flag = (some rate inside `--band`, default 0.2–0.8, OR
@@ -193,46 +192,43 @@ make -n <target>             # show what a target would run, without running it
   12-task set is saturated and cannot show a release improving anything.
 - **`scripts/build_site.py` + `site/` + `.github/workflows/pages.yml`** — the report artifact. `make site`
   (and every `bench.sh run`) rewrites `site/` from `results/jobs/`: five index pages — `index.html`
-  (summary: latest release of each agent; arm table with overall score + components; **bench score** = 100
-  points divided into correctness 50 (50 × overall union score) + speed 25 (25 × fastest median ÷ arm
+  (summary: latest release of each agent; arm table with the TB2-only score; **bench score** = 100
+  points divided into correctness 50 (50 × score) + speed 25 (25 × fastest median ÷ arm
   median) + token efficiency 25 (25 × leanest tokens/solved ÷ arm tokens/solved) with a stacked chart and a
   per-category correctness split from `docs/tb2-meta.json`; verdict chips from the shared `verdict()` rule;
-  the **Authored Go/.NET cells (local-only)** section with per-cell rates chips, authored-only totals and
-  the note that it enters the overall score, never a Terminal-Bench number; pairwise-vs-baseline table
-  with the TB2-only delta in small print when the union is paired; solve-rate/tokens charts),
-  `overall.html` (all comparison + authored runs pooled per agent, same tables/scoring/authored section),
+  pairwise-vs-baseline table; solve-rate/tokens charts),
+  `overall.html` (all comparison runs pooled per agent, same tables/scoring),
   `history.html` (moca **release timeline, instrument-aware**: one row per (version, core instrument)
-  — overall + CI, TB2 core, authored, tokens/solved, median/p90, run links, incomplete marker — with
-  `core-v1`/`core-v2` never pooled, `-confirm` subset jobs skipped, and a line + CI-whisker SVG
-  trend), `runs.html` and `runs/<job>.html` (per-run summary, per-task table, charts; notes for core and
-  authored kinds). Job kinds come from the job-name profile: `comparison` (`subset`/`full`), `core`,
-  `authored`, `smoke`, `other`; `core`/`authored` never appear as comparison arms on the summary, only as
-  the release timeline, authored paired component and run pages. An arm's **overall score (D11)** is the
-  equal-weight union of its TB2 and authored-v1 cells (`merge_arm_cells`); an arm with no authored job for
-  its version shows **"authored run missing"** instead of a TB2-only overall. Rules the builder enforces:
-  task-side cells excluded; no-verdict trials leave the denominator; ollama-model jobs, local-dataset jobs
-  other than `authored`-profile runs, and oracle/nop audits are never shown; Hermes is named as "not yet
-  measured" until its first comparison run; output is deterministic (no wall-clock stamp). `site/` is
+  — score + CI, tokens/solved, median/p90, run link — with `core-v1`/`core-v2` never pooled,
+  `-confirm` subset jobs skipped, and a line + CI-whisker SVG trend), `runs.html` and `runs/<job>.html`
+  (per-run summary, per-task table, charts; notes for core and smoke kinds). Job kinds come from the
+  job-name profile: `comparison` (`subset`/`full`), `core`, `smoke`, `other`; `core` never appears as a
+  comparison arm on the summary, only on the release timeline and run pages. Scores are **TB2-only** —
+  the authored arm was dropped 2026-12-26: no authored section, no components column, no authored run
+  pages (a local-dataset job is never shown). Rules the builder enforces:
+  task-side cells excluded; no-verdict trials leave the denominator; ollama-model jobs, every
+  local-dataset job, and oracle/nop audits are never shown; Hermes is named as "not yet measured" until
+  its first comparison run; output is deterministic (no wall-clock stamp). `site/` is
   committed and deployed to GitHub Pages on push to `main`; never hand-edit it. `test/build_site_test.py`
-  pins the D11 equal-weight rule (one attempt flip on a TB2 or authored cell moves the overall by
-  1/(3·(N+A))), the authored section, History rows/incomplete state and the verdict chips.
+  pins the TB2-only rule (one attempt flip moves the score by 1/(3·N); a local job never enters a page
+  or score), History rows and the verdict chips.
 - **Frozen instruments & records (`docs/`)** — `docs/tb2-core-v1.txt` (12 cells: 5 anchors + 7 signal,
   frozen 2026-12-19 — history), `docs/tb2-core-v2.txt` (FROZEN 2026-12-25: 14 cells = 6 anchors
   [fix-git, mailman, overfull-hbox, multi-source-data-merger, password-recovery, custom-memory-heap-crash]
   + 8 signals; roles parsed and frozen by `regress.py`; replaces extract-elf, `mteb-retrieve` swapped
   for `torch-pipeline-parallelism`), `docs/tb2-full-v1.txt`
   (byte-identical to the 27-cell comparison set; stock baseline), `docs/tb2-full-v2.txt` (full-v1 + 14
-  screened candidates, 41 rendered → 39 scoreable), `docs/authored-v1.txt` (6 Go/.NET cells, validated
-  against local task dirs), `docs/authored-v2.txt` (PROPOSED 2026-12-25: the 6 v1 anchors + 7 new harder
-  Go/.NET cells, validated against local task dirs; freezes only after the paid difficulty screen), `docs/prereg-core-v1.md` / `docs/prereg-core-v2.md` / `docs/prereg-full-v1.md` / `docs/prereg-full-v2.md` / `docs/prereg-authored-v1.md`
+  screened candidates, 41 rendered → 39 scoreable), `docs/authored-v1.txt` (6 Go/.NET cells, frozen
+  2026-12-19, history), `docs/authored-v2.txt` (SHELVED 2026-12-26: 6 v1 anchors + 7 hardened cells,
+  never frozen), `docs/prereg-core-v1.md` / `docs/prereg-core-v2.md` / `docs/prereg-full-v1.md` / `docs/prereg-full-v2.md` / `docs/prereg-authored-v1.md` / `docs/prereg-authored-v2.md`
   (frozen before first paid trials; the composite arrangement, top-up rule, δ=5 pts and gate thresholds
   live there; full-v2's parity arm configuration was frozen 2026-12-21 and the plan is
   `docs/plans/2026-12-21-agent-parity.md`), `docs/screen-2026-12-20.md` (the generated screen report),
   `docs/authored-tasks.json` (provenance: failure class only, no repository/package names; audit
-  job ids, oracle/nop rewards, base-image digest), `docs/moca-baseline.json` (the accepted moca release
-  baseline for `regress.py`, seeded only with `--update-baseline` on acceptance; schema 2 for
-  core-v2, seeded 2026-12-26 at k=6 on moca v0.9.5 — TB2 72.6 %, authored 100.0 %, overall 80.8 %,
-  3 contaminated moca trials recorded),
+  job ids, oracle/nop rewards, base-image digest; lists marked authored-v2 SHELVED), `docs/moca-baseline.json`
+  (the accepted moca release baseline for `regress.py`, seeded only with `--update-baseline` on acceptance;
+  **schema 3, TB2-only**, migrated 2026-12-26 from the schema-2 seed's k=6 core job on moca v0.9.5 —
+  TB2 72.6 %, 3 contaminated moca trials recorded),
   `docs/tb2-screen-candidates.txt` (51 measurable cells outside the 27 set; screen input). Change a list
   = new version file, never a hand edit.
 - **`archive/`** — superseded docs, scripts and notes (`archive/README.md`): the Claude Code-era
@@ -277,8 +273,8 @@ make -n <target>             # show what a target would run, without running it
   and it resolves ~3.4× finer than binary on this set (82 tests vs 24 cells).
 - **`Makefile`** — thin wrappers; each target documented with a `## ` comment (that feeds `make help`).
   `make local-audit` runs the oracle/nop audit of `tasks/` through `scripts/audit-local.sh` (zero tokens);
-  `make authored` runs the authored-v1 profile; `make release` runs `core` then `authored` (the two
-  release-gate jobs); `make regress ARGS="<core-job> <authored-job>"` invokes `scripts/regress.py`.
+  `make release` runs the core-v2 release-gate job; `make regress ARGS="<core-job>"` invokes
+  `scripts/regress.py` (no `authored` target since 2026-12-26).
 - **`results/`** — gitignored output; `results/jobs` holds the current round only. `results/archive/`
   holds the old rounds, slimmed: audit jobs and repair/authored local audits in full, the
   `configure-git-webserver` trials cited by `docs/task-repairs.json` in full, every other old job as

@@ -1,6 +1,8 @@
-# docs/authored-v2.txt — authored-v2, PROPOSED 2026-12-25 (not frozen).
-# Change = new version file, never a hand edit. docs/authored-v1.txt stays frozen
-# for the authored-v1 round / core-v2 gates.
+# docs/authored-v2.txt — authored-v2, SHELVED 2026-12-26 (never frozen).
+# The authored arm was dropped 2026-12-26 (decision record:
+# docs/decision-2026-12-26-drop-authored-arm.md): this list is kept as history
+# and as local audit/regression material only — it is not rendered, not a gate
+# slot, and not a score component. docs/authored-v1.txt stays frozen for history.
 #
 # authored-v2 = the 6 authored-v1 cells kept as anchors + 7 new harder cells
 # authored 2026-12-25. All 7 new cells passed ./scripts/audit-local.sh

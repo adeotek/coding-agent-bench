@@ -1,6 +1,6 @@
-# authored-v2 — pre-registration (DRAFT, 2026-12-25; not frozen)
+# authored-v2 — pre-registration (SHELVED 2026-12-26; never frozen)
 
-**Status: DRAFT / PROPOSED.** The seven new `authored-v2` cells are authored and have passed the
+**Status: SHELVED 2026-12-26 — the authored arm was dropped.** The seven new `authored-v2` cells are authored and have passed the
 zero-spend gates (`./scripts/audit-local.sh` oracle 1.0 / nop 0.0 and a mutated-solution negative
 control each — § Calibration). The list is **not frozen** until the pre-freeze difficulty screen
 below has been run and passed; the `authored` profile still renders `docs/authored-v1.txt`, and
@@ -93,5 +93,12 @@ screen is never repeated on an unchanged list to fish for a better draw.
 
 ## Outcome
 
-**Pending.** Cells authored and locally audited 2026-12-25; difficulty screen not yet run; no
-baseline or instrument switched.
+**Shelved 2026-12-26.** Two paid pre-freeze screens (13 cells × 3 attempts × 4 arms) were run on
+this list and its hardened rework: screen #1 saturated 156/156 (0 exceptions, 0 contamination);
+screen #2 came back 145/156, and triage showed all 11 failures were two verifier defects (a hidden
+helper-name collision and a submit/Close race), not difficulty — after fixing the verifiers the
+cells read 3/3 per arm. None landed in the 30–80 % band.
+
+**Decision (2026-12-26):** the authored arm was dropped from the instrument altogether — see
+`docs/decision-2026-12-26-drop-authored-arm.md` (D13). The authored-v2 cells stay in
+`tasks/authored/` as local audit/regression material; this list is never frozen and never rendered.

@@ -99,13 +99,13 @@ def main() -> int:
         check("TASK_FILE points at the written list", f"TASK_FILE={out}" in stdout, stdout)
         check("pooled compare line names each arm", "moca=cab-full-20261218-000001-1+" in stdout, stdout)
 
-        # an authored job prints `run authored`
+        # an authored job is refused: the authored arm was dropped 2026-12-26
         auth_job = make_job(root, "cab-authored-20261218-000002-2",
                             {"goos-suffix-trap": {"moca": (1.0, 0.0, 0.0)}})
         out2 = root / "topup-auth.txt"
-        rc2, stdout2, _, _ = run_main([str(auth_job), "--out", str(out2)])
-        check("authored job prints run authored", rc2 == 0 and "run authored -y" in stdout2, stdout2)
-        check("authored job selection works", out2.read_text().splitlines() == ["goos-suffix-trap"])
+        rc2, _, err2, _ = run_main([str(auth_job), "--out", str(out2)])
+        check("authored job is refused (not a full job)",
+              rc2 == 2 and "not a full job" in err2 and not out2.exists(), f"{rc2} {err2}")
 
         # an all-decided job selects nothing and writes no list
         decided = make_job(root, "cab-full-20261218-000003-3",
@@ -127,7 +127,7 @@ def main() -> int:
         # wrong profile refused
         subset = make_job(root, "cab-subset-20261218-000005-5", {"task-mixed": {"moca": (1.0, 0.0, 0.0)}})
         rc6, _, err6, _ = run_main([str(subset), "--out", str(root / "y.txt")])
-        check("non-full/authored profile exits 2", rc6 == 2 and "not a full or authored job" in err6, f"{rc6} {err6}")
+        check("non-full profile exits 2", rc6 == 2 and "not a full job" in err6, f"{rc6} {err6}")
 
         # pooled base jobs: selection reads every arm's rate across the pool,
         # excludes task-side cells, and prints sharded commands

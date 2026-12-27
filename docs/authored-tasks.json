@@ -185,8 +185,9 @@
     },
     "authored-v2": {
       "file": "docs/authored-v2.txt",
-      "status": "PROPOSED 2026-12-25 \u2014 cells audited; pre-freeze difficulty screen pending (docs/prereg-authored-v2.md)"
+      "status": "SHELVED 2026-12-26 \u2014 the authored arm was dropped (docs/decision-2026-12-26-drop-authored-arm.md); cells kept as local audit/regression material"
     }
   },
-  "authored_v2_at": "2026-12-25"
+  "authored_v2_at": "2026-12-25",
+  "authored_arm_decision": "dropped 2026-12-26 (D13: docs/decision-2026-12-26-drop-authored-arm.md)"
 }

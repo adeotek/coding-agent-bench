@@ -7,6 +7,8 @@ Pins what the published pages are allowed to say:
   * ollama-model jobs never reach a page (the bench archives them);
   * screen shards are analysis inputs, never pooled into Summary/Overall;
   * a cell in docs/task-side.json is excluded from the score, not scored as 0;
+  * scores are TB2-only — the authored arm was dropped 2026-12-26: a local
+    (authored) job never reaches a page, a column or a score;
   * Hermes is named on the summary even before its first run — as not measured;
   * the output is deterministic (same store, same bytes).
 
@@ -125,8 +127,8 @@ def main() -> int:
         make_job(root, "cab-subset-s1of4-screen-opencode-20261221-000005-5", agent="opencode",
                  version="2.5.1", model="opencode-go/deepseek-v4.1-flash", tasks=["task-a"],
                  trials=[("task-a", 1.0), ("task-a", 1.0), ("task-a", 1.0)])
-        # authored job for moca only (same agent/version as the comparison arm):
-        # auth-one 3/3, auth-two 0/3 → authored 50.0 %; union with TB2 (66.7 %) = 58.3 %
+        # a local (authored) job must never reach a page: the authored arm was
+        # dropped 2026-12-26 — it is not a comparison arm, a column or a score
         make_job(root, "cab-authored-20261217-000005-5", agent="moca", version="v0.9.2",
                  model="opencode-go/deepseek-v4.1-flash", tasks=["auth-one", "auth-two"],
                  trials=[("auth-one", 1.0), ("auth-one", 1.0), ("auth-one", 1.0),
@@ -141,11 +143,14 @@ def main() -> int:
         moca_page = (out / "runs" / "cab-subset-moca-off-20261217-000001-1.html").read_text()
 
     check("index.html written", "moca" in index and "Pi" in index)
-    # moca score = mean(1.0, 1/3) = 66.7 %; pi = mean(2/3, 0) = 33.3 %
-    check("moca score is the mean of per-cell rates", "58.3 %" in index, index[:400])
-    check("overall = union of TB2 + authored cells (58.3 %)", "58.3 %" in index and "66.7 %" in index)
-    check("components shown (TB2 · authored)", "TB2 66.7 % · authored 50.0 %" in index)
-    check("pi (no authored job) has no overall", "33.3 %" in index and "authored run missing" in index)
+    # moca score = TB2-only mean(1.0, 1/3) = 66.7 %; pi = mean(2/3, 0) = 33.3 %
+    check("moca score is the mean of TB2 per-cell rates (66.7 %)", "66.7 %" in index, index[:400])
+    check("no 58.3 % union score any more", "58.3 %" not in index)
+    check("pi score is the mean of its per-cell rates (33.3 %)", "33.3 %" in index)
+    check("the authored arm is gone from summary and overall",
+          "authored" not in index.lower() and "authored" not in overall.lower()
+          and "authored run missing" not in index)
+    check("no components column", "components (" not in index and "components (" not in overall)
     check("task-side cell is excluded from the score",
           task_side_name is None or "66.7 %" in index)
     check("ollama job is absent from the summary", "moca-ollama" not in index and "qwen4" not in index)
@@ -154,19 +159,17 @@ def main() -> int:
           and "screen-opencode" not in runs
           and not any("screen-opencode" in p for p in run_pages))
     check("hermes is named as not measured", "Hermes" in index and "not yet measured" in index)
-    check("authored section has the required heading",
-          "Authored Go/.NET cells (local-only) — included in the overall score, not a Terminal-Bench number" in index)
-    check("authored section lists its cells", "auth-one" in index and "auth-two" in index)
-    check("overall page includes the authored section", "Authored Go/.NET cells (local-only)" in overall)
+    check("authored section is gone",
+          "Authored Go/.NET cells" not in index and "Authored Go/.NET cells" not in overall)
     check("verdict: summary carries the shared verdict label", "undetermined (underpowered)" in index, index[:400])
     check("verdict: undetermined renders as a muted chip", 'class="chip muted"' in index, "")
     check("verdict: better maps to the good chip", 'class="chip good">better' in bs.verdict_chip("better"), bs.verdict_chip("better"))
     # bench score = 50 x cell-rate + 25 x fastest/arm median + 25 x leanest/arm tokens-per-solved.
-    # moca (overall 58.3 % → 29.2) + 25 speed (60 s) + 25 tokens (1885.7 vs 3300 /solved) = 79.2
-    # pi (TB2 33.3 % → 16.7) + 25 speed + 14.3 tokens = 56.0
+    # moca (TB2 66.7 % → 33.3) + 25 speed (60 s) + 25 tokens (2 k vs 3 k /solved) = 83.3
+    # pi (TB2 33.3 % → 16.7) + 25 speed + 12.5 tokens = 54.2
     check("scoring section is on the summary", "Bench score — 100 points divided" in index)
-    check("moca bench score is 50/25/25 of its combined components", "<strong>79.2</strong>" in index, "")
-    check("pi bench score is 50/25/25 of its components", "<strong>56.0</strong>" in index, "")
+    check("moca bench score is 50/25/25 of its TB2 cells", "<strong>83.3</strong>" in index, "")
+    check("pi bench score is 50/25/25 of its TB2 cells", "<strong>54.2</strong>" in index, "")
     check("overall page carries the scoring section", "Bench score — 100 points divided" in overall)
     check("overall page has the stacked score chart", "Bench score by arm — 100 points divided" in overall)
     check("overall page exists and pools the agents", "Overall comparison" in overall and "Pi" in overall)
@@ -177,8 +180,10 @@ def main() -> int:
     check("smoke run has a page", "cab-smoke-20261217-000004-4.html" in run_pages)
     check("comparison runs have pages",
           "cab-subset-moca-off-20261217-000001-1.html" in run_pages and "cab-subset-pi-20261217-000002-2.html" in run_pages)
-    check("authored run is listed with its own page",
-          "cab-authored-20261217-000005-5" in runs and "cab-authored-20261217-000005-5.html" in run_pages)
+    check("a local (authored) job has no page and is not listed",
+          "cab-authored-20261217-000005-5" not in runs
+          and not any("cab-authored" in p for p in run_pages)
+          and "auth-one" not in index and "auth-one" not in overall)
     check("run pages hide retired knobs and kwargs",
           "RETIRED_KNOB" not in moca_page and "legacy_switch" not in moca_page
           and "N_ATTEMPTS=3" in moca_page, moca_page[:300])
@@ -195,39 +200,35 @@ def main() -> int:
         second = (out / "index.html").read_bytes()
     check("output is deterministic", first == second)
 
-    # D11 equal-weight pin: one attempt flip on a TB2 cell and on an authored cell
-    # must move the overall score by the same amount, 1/(3·(N+A)) = 1/12 here.
+    # TB2-only equal-weight pin: one attempt flip on a TB2 cell moves the arm
+    # score by 1/(3·N) = 1/6 here; a local (authored) job never enters the score.
     def overall_fixture(flip: str) -> float:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "jobs"
             root.mkdir()
             tb2_b = [1.0, 1.0, 0.0] if flip == "tb2" else [1.0, 1.0, 1.0]
-            auth_b = [1.0, 1.0, 0.0] if flip == "authored" else [1.0, 1.0, 1.0]
             model = "opencode-go/deepseek-v4.1-flash"
             make_job(root, "cab-subset-moca-off-20261217-100001-1", agent="moca", version="v0.9.2",
                      model=model, tasks=["task-a", "task-b"],
                      trials=[("task-a", 1.0)] * 3 + [("task-b", r) for r in tb2_b])
             make_job(root, "cab-authored-20261217-100002-2", agent="moca", version="v0.9.2",
                      model=model, tasks=["auth-a", "auth-b"],
-                     trials=[("auth-a", 1.0)] * 3 + [("auth-b", r) for r in auth_b], local=True)
+                     trials=[("auth-a", 1.0)] * 3 + [("auth-b", 0.0)] * 3, local=True)
             jobs = bs.load_jobs(root)
             task_side = bs.br.task_side_tasks(REPO)
             comp = [j for j in jobs if j["kind"] == "comparison"]
-            arms = bs.attach_authored_arms(bs.latest_version_arms(comp, task_side), jobs, task_side)
-            assert arms and arms[0].get("overall") is True
+            arms = bs.latest_version_arms(comp, task_side)
+            assert arms and arms[0]["stats"]["cells"] == 2
             return arms[0]["stats"]["score"]
 
     base_score = overall_fixture("none")
     flip_tb2 = base_score - overall_fixture("tb2")
-    flip_auth = base_score - overall_fixture("authored")
-    check("D11 pin: base overall is 1.0", abs(base_score - 1.0) < 1e-9, str(base_score))
-    check("D11 pin: one TB2 attempt flip moves overall by 1/(3·4)",
-          abs(flip_tb2 - 1 / 12) < 1e-9, str(flip_tb2))
-    check("D11 pin: one authored attempt flip moves overall by the same 1/(3·4)",
-          abs(flip_auth - 1 / 12) < 1e-9 and abs(flip_auth - flip_tb2) < 1e-12,
-          f"{flip_auth} vs {flip_tb2}")
+    check("TB2-only pin: base score is 1.0 and ignores the local authored job",
+          abs(base_score - 1.0) < 1e-9, str(base_score))
+    check("TB2-only pin: one TB2 attempt flip moves the score by 1/(3·2)",
+          abs(flip_tb2 - 1 / 6) < 1e-9, str(flip_tb2))
 
-    # overall page: multiple authored versions pool with the comparison arm (agent match)
+    # overall page: local (authored) jobs never pool into the comparison page
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "jobs"
         out = Path(tmp) / "site"
@@ -237,14 +238,12 @@ def main() -> int:
                  model=model, tasks=["task-a"], trials=[("task-a", 1.0)] * 3)
         make_job(root, "cab-authored-20261217-110002-2", agent="moca", version="v0.9.2",
                  model=model, tasks=["auth-a"], trials=[("auth-a", 1.0)] * 3, local=True)
-        make_job(root, "cab-authored-20261217-110003-3", agent="moca", version="v0.9.3",
-                 model=model, tasks=["auth-b"], trials=[("auth-b", 1.0)] * 3, local=True)
         bs.build(root, out)
         ov = (out / "overall.html").read_text()
-        check("overall page pools multiple authored versions with the comparison pool",
-              "v0.9.2, v0.9.3" in ov and "auth-a" in ov and "auth-b" in ov, ov[:400])
+        check("overall page ignores local (authored) jobs",
+              "v0.9.2" in ov and "auth-a" not in ov and "authored" not in ov.lower(), ov[:400])
 
-    # history page: core-v1 + authored jobs measured per moca version
+    # history page: core jobs per moca version (the authored job is ignored)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "jobs"
         out = Path(tmp) / "site"
@@ -264,16 +263,20 @@ def main() -> int:
         hist = (out / "history.html").read_text()
         idx = (out / "index.html").read_text()
         runs_txt = (out / "runs.html").read_text()
-        check("history page lists the version row", "v0.9.3" in hist and "58.3 %" in hist, hist[:300])
-        check("history shows components (TB2 66.7 % · authored 50.0 %)",
-              "66.7 %" in hist and "50.0 %" in hist)
-        check("history marks a version without authored as incomplete",
-              "v0.9.4" in hist and "incomplete" in hist)
+        check("history page lists the version row with its core score (66.7 %)",
+              "v0.9.3" in hist and "66.7 %" in hist, hist[:300])
+        check("history has no authored column or incomplete marker",
+              ">authored<" not in hist and "authored (" not in hist
+              and "incomplete" not in hist)
+        check("history lists the version without an authored job too (v0.9.4)",
+              "v0.9.4" in hist)
         check("history links the run pages", "runs/cab-core-v0.9.3-20261218-000001-1.html" in hist)
-        check("core and authored jobs are not comparison arms", "v0.9.3" not in idx)
-        check("runs page includes core and authored jobs",
+        check("core jobs are not comparison arms", "v0.9.3" not in idx)
+        check("runs page includes the core job, not the authored job",
               "cab-core-v0.9.3-20261218-000001-1" in runs_txt
-              and "cab-authored-v0.9.3-20261218-000002-2" in runs_txt)
+              and "cab-authored-v0.9.3-20261218-000002-2" not in runs_txt)
+        check("no authored run page is written",
+              not any("authored" in x.name for x in (out / "runs").glob("*.html")))
 
     # history page: core instruments are labelled and never pooled into one row
     def frozen_names(path: Path) -> list[str]:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Adaptive top-up for full rounds: the second leg of a base k=3 comparison job.
 
-A base `full` (or `authored`) job decides most cells already; only the cells
+A base `full` job decides most cells already; only the cells
 where some arm is mixed, where two arms sit on opposite sides of the 0.5 line,
 or where a trial produced no verdict get more attempts. This script selects
 those cells from the job store and prints the commands for each arm.
@@ -75,9 +75,9 @@ def profile_of(name: str) -> str:
     """The bench profile encoded in a Harbor job name (`cab-<profile>[-…]-<stamp>-<pid>`)."""
     parts = name.split("-")
     profile = parts[1] if len(parts) > 1 and parts[0] == "cab" else ""
-    if profile in ("full", "authored"):
+    if profile == "full":
         return profile
-    fail(f"{name!r} is not a full or authored job (profile {profile!r})")
+    fail(f"{name!r} is not a full job (profile {profile!r})")
 
 
 def base_k_of(job_dir: Path) -> int:
@@ -149,7 +149,7 @@ def load_rows(job_arg: str, jobs_dir: Path) -> tuple[Path, str, list[dict]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Adaptive top-up selection for a full/authored base job or pooled shards.")
+    ap = argparse.ArgumentParser(description="Adaptive top-up selection for a full base job or pooled shards.")
     ap.add_argument("jobs", nargs="+", help="base job name(s) in --jobs-dir (or job directory path(s)); pass all pooled shards/arms")
     ap.add_argument("--target-k", type=int, default=10, help="total attempts per selected cell (default 10)")
     ap.add_argument("--out", help="task-list output path (default results/topup-<job>.txt)")
