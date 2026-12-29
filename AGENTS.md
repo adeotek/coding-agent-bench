@@ -191,7 +191,12 @@ make -n <target>             # show what a target would run, without running it
   regenerated from the job store — the 2026-12-17 five-arm round write-up in `docs/` (27 cells; its
   ollama arm is archived and outside the site) and
   `docs/bench-2026-12-22-full-v2.md` (the four-arm parity link on 41 rendered / 39 scoreable cells,
-  base leg + adaptive top-up complete; final pooled outcome 2026-12-24). The earlier round's SVGs are in `archive/docs/charts/`.
+  base leg + adaptive top-up complete; final pooled outcome 2026-12-24) and
+  `docs/bench-2026-12-29-full-v3.md` (the full-v3 four-arm round on 28 cells — interleaved base
+  leg 336 trials + priority top-up on 12 cells 336 trials, 672 raw trials, 0 contaminated; final
+  pooled moca 64.4 %, OpenCode 68.5 %, Pi 63.7 %, Hermes 63.8 %, all six pairwise correctness
+  verdicts undetermined; 11 no-verdict trials — 9 Pi npm-registry install failures + 2 verifier
+  timeouts). The earlier round's SVGs are in `archive/docs/charts/`.
 - **`docs/tb2-subset-24.txt`** — the comparison set for post-screening rounds: the fixed 12 (byte-identical
   prefix, so `grep -v '^#' … | head -12` reproduces the old set) plus 12 cells chosen from the screening
   sweep because moca fails them or only passes them by grinding. Expected moca score ~18–20/24; the

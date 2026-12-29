@@ -41,6 +41,7 @@ docs/tb2-full-v2.txt         full-v2 frozen history: full-v1 + 14 screened candi
 docs/tb2-full-v3.txt         full-v3 frozen instrument: 22 full-v2 discriminators + 6 anchors (28 cells; 79 % signal-dense)
 docs/prereg-full-v3.md       pre-registration of full-v3: list, interleaved execution, priority top-up, verdict v2 stats
 docs/topup-full-v2.txt        full-v2 adaptive top-up cells selected from the base round (22 cells; executed 2026-12-22/24)
+docs/topup-full-v3.txt        full-v3 priority-ranked top-up cells selected from the base round (12 cells; executed 2026-12-28/29)
 docs/screen-2026-12-20.md    generated 51-cell screen report (moca + opencode, k=3) behind full-v2
 docs/prereg-core-v1.md       pre-registration of core-v1 and the release-regression thresholds
 docs/prereg-core-v2.md       pre-registration of core-v2 (frozen 2026-12-25): cell roles, two-stage gate, web policy, k=6 baseline
@@ -58,6 +59,7 @@ docs/task-side.json          cells with a demonstrated verifier defect — exclu
 docs/task-notes.json         cells with a non-defect note (ambiguous prompt / known noise) — a curation aid, nothing is excluded automatically
 docs/task-repairs.json       evidence for the repaired cells under tasks/repairs
 docs/bench-2026-12-22-full-v2.md  full-v2 parity round write-up: base leg + adaptive top-up, final pooled outcome (2026-12-21/24)
+docs/bench-2026-12-29-full-v3.md  full-v3 four-arm round write-up: interleaved base leg + priority top-up, final pooled outcome (2026-12-28/29)
 archive/                superseded docs, scripts and the pre-round notes (see archive/README.md)
 Makefile                thin wrappers around bench.sh (make help)
 results/                job results + rendered configs (gitignored; results/archive/ holds the slimmed old rounds)
@@ -150,7 +152,7 @@ The **authored arm was dropped on 2026-12-26** — there is no `authored` profil
 
 ```bash
 make core           # core-v2 instrument (14 cells × 3 attempts; moca release gate)
-make full           # full-v2 comparison instrument (41 rendered cells × 3 attempts)
+make full           # full-v3 comparison instrument (28 cells × 3 attempts)
 make release        # core-v2 — the release-gate input
 make all            # all 89 Terminal-Bench 2.0 tasks (expensive)
 make subset         # legacy: first N_TASKS tasks (default 20) × 4 agents
@@ -504,7 +506,7 @@ matrix, paired verdicts, flip rate) and **excludes cells listed in
 
 ## Status & history
 
-Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.8 · OpenCode 2.6.7 · Pi 1.11.0 · Hermes Agent v1.1.0 · dataset `terminal-bench@2.0`, full-v2 comparison set (41 rendered → 39 scoreable cells). `docs/moca-baseline.json` is the **schema-3, TB2-only `core-v2` baseline, seeded 2026-12-27 at k=6 on moca v0.9.8** (`cab-core-v0.9.8-core2-baseline-20261227-145443-1352817`, web toggle active): TB2 **77.4 %** (95 % CI 64.3–88.1), 0 contaminated trials, k_min 6; it supersedes the schema-3 migration of the v0.9.5 seed (72.6 %, 3 contaminated moca trials — two passing on `torch-pipeline-parallelism`); `docs/tb2-core-v2.txt` is frozen 2026-12-25. The v0.9.8 pin wires moca's new `web.enabled` switch (D14, `docs/decision-2026-12-27-web-parity-complete.md`): `WEB_POLICY=disabled` now reaches all four arms.
+Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.8 · OpenCode 2.6.7 · Pi 1.11.0 · Hermes Agent v1.1.0 · dataset `terminal-bench@2.0`, full-v3 comparison set (28 cells); latest full-v3 pooled reading in `docs/bench-2026-12-29-full-v3.md`. `docs/moca-baseline.json` is the **schema-3, TB2-only `core-v2` baseline, seeded 2026-12-27 at k=6 on moca v0.9.8** (`cab-core-v0.9.8-core2-baseline-20261227-145443-1352817`, web toggle active): TB2 **77.4 %** (95 % CI 64.3–88.1), 0 contaminated trials, k_min 6; it supersedes the schema-3 migration of the v0.9.5 seed (72.6 %, 3 contaminated moca trials — two passing on `torch-pipeline-parallelism`); `docs/tb2-core-v2.txt` is frozen 2026-12-25. The v0.9.8 pin wires moca's new `web.enabled` switch (D14, `docs/decision-2026-12-27-web-parity-complete.md`): `WEB_POLICY=disabled` now reaches all four arms.
 
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).
