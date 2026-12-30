@@ -138,5 +138,13 @@ round starts only after explicit spend approval; nothing in this prereg authoris
 
 ## Outcome
 
-**Pending.** List, configuration, statistics and rules frozen 2026-12-27; no paid full-v3 trial
-has run. Next: `make dry-run ARGS=full`, then (after spend approval) the interleaved base round.
+**Complete (2026-12-28/29).** List, configuration, statistics and rules frozen 2026-12-27;
+base leg 16 jobs interleaved (336 trials, 20 h 44 m) + priority top-up on the 12 selected
+cells ([`topup-full-v3.txt`](topup-full-v3.txt), 4 jobs, 336 trials, 24 h 22 m); 672 raw
+trials, 661 with a verifier verdict, 0 contaminated. Final pooled (12 cells at k=10, 16 at
+k=3): moca 64.4 % (52.3–76.6), OpenCode 68.5 % (57.6–79.3), Pi 63.7 % (51.3–76.5), Hermes
+63.8 % (51.0–77.3); all six pairwise correctness verdicts **undetermined** (CI includes 0
+and permutation p ≥ 0.296). Recorded deviations: one aborted first launch (removed before
+trials counted), 11 no-verdict trials (Pi 10 — 9 npm-registry install failures at
+19:54–19:56 EET 2026-12-29 + 1 verifier timeout; OpenCode 1 verifier timeout), top-up run
+per arm. Write-up: [`bench-2026-12-29-full-v3.md`](bench-2026-12-29-full-v3.md).
