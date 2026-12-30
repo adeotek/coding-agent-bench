@@ -150,6 +150,34 @@ sys.exit(0 if sys.argv[1] in ids else 1)
   fi
 }
 
+# Pre-flight capability parity (non-fatal): reads the same catalog payload and
+# reports whether the model's vision capability reads the same to every arm.
+# The provider catalog lists image input as image/* MIME types, while moca's
+# discovery matches only the literal "image" token — an arm mismatch that
+# shows up as a large token gap on image-bearing tasks. See
+# scripts/model_capabilities.py.
+check_model_capabilities() {
+  local model="${ZEN_MODEL:-opencode-go/deepseek-v4.1-flash}" provider id url key body
+  provider="${model%%/*}"
+  id="${model#*/}"
+  key="$(zen_key)"
+  if ! url="$(zen_models_url "$provider")"; then
+    echo "skip: $provider is not a zen gateway (no public /models probe)"
+    return
+  fi
+  if [ -z "$key" ]; then
+    echo "skip: no zen key set"
+    return
+  fi
+  local hdr="Authorization: Bearer ${key}"
+  if ! body="$(printf 'header = "%s"\n' "$hdr" |
+      curl -fsS -m 15 --config - "$url" 2>/dev/null)"; then
+    echo "WARN: could not read $url (network or auth) — capability parity unverified"
+    return
+  fi
+  printf '%s' "$body" | "$PYTHON" "$REPO/scripts/model_capabilities.py" --model "$id" || true
+}
+
 cmd_setup() {
   command -v uv >/dev/null 2>&1 ||
     die "uv is required — https://docs.astral.sh/uv/"
@@ -222,6 +250,10 @@ cmd_doctor() {
   echo
   echo "== model id (provider catalog)"
   check_model_id
+
+  echo
+  echo "== model capability parity (pre-flight, non-fatal)"
+  check_model_capabilities
 
   if [ "$probe" = 1 ]; then
     echo

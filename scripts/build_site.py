@@ -909,9 +909,55 @@ def score_section(arms: list[dict], pairs: list[dict] | None = None) -> str:
     return "\n".join(out)
 
 
+def telemetry_cell(s: dict) -> str:
+    """Compact 'missing telemetry' cell for the reliability strip."""
+    bits = []
+    timeouts = s.get("zero_token_timeouts") or 0
+    zero_scored = s.get("zero_token_scored_trials") or 0
+    legacy = s.get("reasoning_underreported_trials") or 0
+    if timeouts:
+        bits.append(f"{timeouts} timeout 0-tok")
+    other = max(zero_scored - timeouts, 0)
+    if other:
+        bits.append(f"{other} scored 0-tok")
+    if legacy:
+        bits.append(f"{legacy} legacy out&lt;reasoning")
+    return "; ".join(bits) or "—"
+
+
+def telemetry_notice(arms: list[dict]) -> str:
+    """Warning note when any arm's token totals are a lower bound / not comparable."""
+    parts = []
+    for a in arms:
+        s = a["stats"]
+        timeouts = s.get("zero_token_timeouts") or 0
+        zero_scored = s.get("zero_token_scored_trials") or 0
+        legacy = s.get("reasoning_underreported_trials") or 0
+        if timeouts:
+            parts.append(
+                f'<strong>{esc(a["label"])}</strong>: {timeouts} timeout trial(s) missing token telemetry '
+                "(0 tokens recorded) — its token totals are a lower bound."
+            )
+        elif zero_scored:
+            parts.append(
+                f'<strong>{esc(a["label"])}</strong>: {zero_scored} scored trial(s) recorded 0 tokens — '
+                "its token totals are a lower bound."
+            )
+        if legacy:
+            parts.append(
+                f'<strong>{esc(a["label"])}</strong>: {legacy} legacy trial(s) report '
+                "<code>n_output_tokens &lt; reasoning_tokens</code> — output excludes reasoning "
+                "(adapter defect), so its output ratios are not apples-to-apples."
+            )
+    if not parts:
+        return ""
+    return '<div class="note"><strong>Telemetry:</strong> ' + " ".join(parts) + "</div>"
+
+
 def reliability_section(arms: list[dict], pairs: list[dict] | None = None) -> str:
     """Reliability strip (v2): descriptive only, not scored — no-verdict trials, exception
-    classes, mixed cells (0 < rate < 1), contaminated trials and the secondary-axis chips."""
+    classes, mixed cells (0 < rate < 1), contaminated trials, missing token telemetry and
+    the secondary-axis chips."""
     readings = {p["other"]["label"]: p for p in (pairs or [])}
     rows = []
     for a in arms:
@@ -938,6 +984,7 @@ def reliability_section(arms: list[dict], pairs: list[dict] | None = None) -> st
                 esc(exc_txt),
                 mix_txt,
                 f'{contam}' if contam else "0",
+                telemetry_cell(s),
                 sec_txt,
             ]
         )
@@ -946,10 +993,12 @@ def reliability_section(arms: list[dict], pairs: list[dict] | None = None) -> st
         '0 &lt; rate &lt; 1; no-verdict trials leave the denominator; contaminated trials are excluded from '
         'the gate’s clean score. Secondary axes: a ratio call needs its CI clear of 1.0 and ≥ 20 % separation.</div>'
         + table(
-            ["arm", "trials", "no verdict", "exceptions", "mixed cells", "contaminated", "secondary axes (vs moca)"],
+            ["arm", "trials", "no verdict", "exceptions", "mixed cells", "contaminated",
+             "missing telemetry", "secondary axes (vs moca)"],
             rows,
             num_cols={1, 2, 5},
         )
+        + telemetry_notice(arms)
     )
 
 
@@ -1564,6 +1613,9 @@ def render_run_page(job: dict, task_side: dict[str, str]) -> str:
             rows, num_cols={3, 4, 5, 6, 7, 9, 10},
         )
     )
+    notice = telemetry_notice(arms)
+    if notice:
+        body.append(notice)
     if job["kind"] == "core":
         body.append(
             '<div class="note"><strong>Core release gate</strong> run — frozen core-v2 cells; the regression gate '

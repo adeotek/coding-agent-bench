@@ -297,6 +297,22 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
     consistent_cells = sum(1 for t in scored_cells if cells[t]["rate"] == 1)
     maybe_cells = sum(1 for t in scored_cells if cells[t]["rate"] is not None and cells[t]["rate"] > 0)
     contaminated_trials = sum(1 for r in rows if r.get("contaminated"))
+    # telemetry integrity: scored trials that recorded no tokens at all (a
+    # timeout killed before the session was captured, or an install crash) and
+    # legacy rows whose completion total excludes the reasoning they billed.
+    zero_token_scored = [
+        r for r in rows
+        if (r.get("input_tokens") or 0) == 0 and (r.get("output_tokens") or 0) == 0
+        and br.verdict(r) != "?"
+    ]
+    zero_token_timeouts = [
+        r for r in zero_token_scored if r.get("exception") == "AgentTimeoutError"
+    ]
+    reasoning_underreported = [
+        r for r in rows
+        if r.get("reasoning_tokens") is not None
+        and (r.get("output_tokens") or 0) < (r.get("reasoning_tokens") or 0)
+    ]
     clean_rates: list[float] = []
     clean_solved = 0
     clean_attempts = 0
@@ -356,6 +372,10 @@ def arm_stats(arm: dict, cells: dict[str, dict], task_side: dict[str, str]) -> d
         "clean_solved": clean_solved,
         "clean_attempts": clean_attempts,
         "clean_score": clean_score,
+        # telemetry audit: zero-token scored trials (timeouts are the common cause)
+        "zero_token_scored_trials": len(zero_token_scored),
+        "zero_token_timeouts": len(zero_token_timeouts),
+        "reasoning_underreported_trials": len(reasoning_underreported),
     }
 
 
@@ -627,6 +647,47 @@ def fmt_tok(x: float | None) -> str:
     return f"{x / 1_000:.0f} k"
 
 
+def telemetry_audit(stats_row: dict) -> str:
+    """One-cell telemetry audit label for the tokens table."""
+    bits = []
+    timeouts = stats_row.get("zero_token_timeouts") or 0
+    zero_scored = stats_row.get("zero_token_scored_trials") or 0
+    legacy = stats_row.get("reasoning_underreported_trials") or 0
+    if timeouts:
+        bits.append(f"{timeouts} timeout 0-tok")
+    other_zero = max(zero_scored - timeouts, 0)
+    if other_zero:
+        bits.append(f"{other_zero} scored 0-tok")
+    if legacy:
+        bits.append(f"{legacy} legacy out<reasoning")
+    return "; ".join(bits) or "—"
+
+
+def telemetry_warnings(stats: list[dict]) -> list[str]:
+    """One warning sentence per arm with incomplete token telemetry."""
+    warnings = []
+    for s in stats:
+        timeouts = s.get("zero_token_timeouts") or 0
+        zero_scored = s.get("zero_token_scored_trials") or 0
+        legacy = s.get("reasoning_underreported_trials") or 0
+        if timeouts:
+            warnings.append(
+                f"**{s['label']}**: {timeouts} timeout trial(s) missing token telemetry "
+                "(0 tokens recorded) — its token totals are a lower bound."
+            )
+        elif zero_scored:
+            warnings.append(
+                f"**{s['label']}**: {zero_scored} scored trial(s) recorded 0 tokens — "
+                "its token totals are a lower bound."
+            )
+        if legacy:
+            warnings.append(
+                f"**{s['label']}**: {legacy} legacy trial(s) report `n_output_tokens < reasoning_tokens` "
+                "(output excludes reasoning, adapter defect) — its output ratios are not apples-to-apples."
+            )
+    return warnings
+
+
 def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], correctness: list[dict],
                     token_ratios: list[dict], speed_ratios: list[dict], cells_by_arm: dict[str, dict],
                     charts: dict[str, Path], delta_equiv: float = DELTA_EQUIVALENCE) -> str:
@@ -702,8 +763,8 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
 
     L.append("## Tokens and cost\n")
     L.append("![Tokens per solved task](charts/comparison-tokens.svg)\n")
-    L.append("| arm | input tokens (incl. cache) | fresh in (cache %) | output tokens | tokens per solved task | output per solved | cost | $ / solved |")
-    L.append("|---|---|---|---|---|---|---|---|")
+    L.append("| arm | input tokens (incl. cache) | fresh in (cache %) | output tokens | tokens per solved task | output per solved | cost | $ / solved | telemetry audit |")
+    L.append("|---|---|---|---|---|---|---|---|---|")
     for s in stats:
         cache_pct = f"{s['cache_hit_rate'] * 100:.1f} %" if s.get("cache_hit_rate") is not None else "—"
         complete_cost = s.get("cost_reported_complete", True)
@@ -717,10 +778,21 @@ def render_markdown(arms: list[dict], stats: list[dict], shared: list[str], corr
             if complete_cost and s.get("cost_per_solved") is not None
             else (f"~{fmt_money(s['est_cost_per_solved'])} est." if s.get("est_cost_per_solved") is not None else "—")
         )
+        audit_txt = telemetry_audit(s)
         L.append(
             f"| **{s['label']}** | {fmt_tok(s['input_tokens'])} | {fmt_tok(s['fresh_input_tokens'])} ({cache_pct}) | {fmt_tok(s['output_tokens'])} "
-            f"| {fmt_tok(s['tokens_per_solved'])} | {fmt_tok(s['output_per_solved'])} | {cost_txt} | {cps_txt} |"
+            f"| {fmt_tok(s['tokens_per_solved'])} | {fmt_tok(s['output_per_solved'])} | {cost_txt} | {cps_txt} | {audit_txt} |"
         )
+    L.append("")
+    L.append(
+        "> Costs marked `~… est.` are computed on the standardized `docs/model-pricing.json` rate card "
+        "(fresh input · cache read · output incl. reasoning) so every arm is priced on one card even when a "
+        "harness reports no cost (`~` cost / $ per solved columns)."
+    )
+    warnings = telemetry_warnings(stats)
+    if warnings:
+        L.append(">")
+        L.append("> **Telemetry warning:** " + " ".join(warnings))
     L.append("")
     L.append("| pair | tokens ratio (all tokens) | 95 % CI | output ratio | reading |")
     L.append("|---|---|---|---|---|")
@@ -783,6 +855,8 @@ def main() -> int:
 
     cells_by_arm = {a["label"]: cells_of(a, task_side) for a in arms}
     stats = [arm_stats(a, cells_by_arm[a["label"]], task_side) for a in arms]
+    for warning in telemetry_warnings(stats):
+        print(f"WARN: {warning}", file=sys.stderr)
     shared, correctness, token_ratios, speed_ratios = pair_outcomes(arms, cells_by_arm, task_side)
 
     labels = [a["label"] for a in arms]

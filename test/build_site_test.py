@@ -37,14 +37,15 @@ def check(name: str, cond: bool, detail: str = "") -> None:
 
 
 def trial(job_dir: Path, task: str, reward: float | None, *, agent: str, version: str, model: str,
-          i: int = 0, exception: str | None = None) -> None:
+          i: int = 0, exception: str | None = None, tokens: tuple[int, int] = (1000, 100),
+          reasoning: int | None = None) -> None:
     d = job_dir / f"{task}__t{i}"
     d.mkdir(parents=True)
     payload = {
         "task_name": task,
         "trial_name": f"{task}__t{i}",
         "agent_info": {"name": agent, "version": version, "model_info": {"name": model}},
-        "agent_result": {"n_input_tokens": 1000, "n_output_tokens": 100, "cost_usd": 0.002, "n_cache_tokens": 0},
+        "agent_result": {"n_input_tokens": tokens[0], "n_output_tokens": tokens[1], "cost_usd": 0.002, "n_cache_tokens": 0},
         "verifier_result": {"rewards": {"reward": reward}} if reward is not None else None,
         "exception_info": {"exception_type": exception} if exception else None,
         "agent_execution": {"started_at": "2026-12-17T00:00:00Z", "finished_at": "2026-12-17T00:01:00Z"},
@@ -52,6 +53,15 @@ def trial(job_dir: Path, task: str, reward: float | None, *, agent: str, version
         "finished_at": "2026-12-17T00:02:00Z",
     }
     (d / "result.json").write_text(json.dumps(payload))
+    if reasoning is not None:
+        agent_dir = d / "agent"
+        agent_dir.mkdir(exist_ok=True)
+        (agent_dir / "trajectory.json").write_text(json.dumps({
+            "schema_version": "ATIF-v1.7",
+            "steps": [],
+            "final_metrics": {"total_completion_tokens": tokens[1],
+                              "extra": {"reasoning_tokens": reasoning}},
+        }))
 
 
 def make_job(root: Path, name: str, *, agent: str, version: str, model: str, tasks: list[str],
@@ -361,6 +371,35 @@ def main() -> int:
         check("category table splits correctness by task category",
               "Scoring by task category" in cat_index
               and "software-engineering" in cat_index and "scientific-computing" in cat_index)
+
+    # telemetry integrity indicators: zero-token timeout + legacy reasoning accounting
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "jobs"
+        out = Path(tmp) / "site"
+        root.mkdir()
+        model = "opencode-go/deepseek-v4.1-flash"
+        make_job(root, "cab-subset-hermes-20261230-000001-1", agent="hermes", version="v1.1.0",
+                 model=model, tasks=["task-a"], trials=[])
+        job = root / "cab-subset-hermes-20261230-000001-1"
+        trial(job, "task-a", 1.0, agent="hermes", version="v1.1.0", model=model, i=0)
+        trial(job, "task-a", 0.0, agent="hermes", version="v1.1.0", model=model, i=1,
+              exception="AgentTimeoutError", tokens=(0, 0))
+        trial(job, "task-a", 1.0, agent="hermes", version="v1.1.0", model=model, i=2,
+              reasoning=5000)
+        bs.build(root, out)
+        idx = (out / "index.html").read_text()
+        run_page = (out / "runs" / "cab-subset-hermes-20261230-000001-1.html").read_text()
+        check("reliability strip carries a missing-telemetry column",
+              "missing telemetry" in idx and "1 timeout 0-tok" in idx
+              and "1 legacy out&lt;reasoning" in idx, idx[:400])
+        check("summary warns that the timeout arm's tokens are a lower bound",
+              "1 timeout trial(s) missing token telemetry" in idx and "lower bound" in idx)
+        check("summary flags legacy output < reasoning accounting",
+              "n_output_tokens &lt; reasoning_tokens" in idx
+              and "not apples-to-apples" in idx)
+        check("run page carries the telemetry notice",
+              "Telemetry:" in run_page and "1 timeout trial(s) missing token telemetry" in run_page
+              and "1 legacy trial(s)" in run_page, run_page[:400])
 
     print()
     if FAILS:
