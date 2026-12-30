@@ -15,8 +15,8 @@ Harbor runs every trial in a Docker container: it installs the agent CLI *inside
 
 ```
 agents/moca.py          Harbor integration (BaseInstalledAgent) for moca
-agents/opencode_v2.py   Harbor integration for OpenCode v2 (@opencode/cli)
-agents/hermes.py        Harbor Hermes adapter subclass (fixes its `hermes version` install check)
+agents/opencode_v2.py   Harbor integration for OpenCode v2 (@opencode/cli), output+reasoning token normalization
+agents/hermes.py        Harbor Hermes adapter subclass (install fix, timeout session mirror, token accounting)
 scripts/bench.sh        main entry point (setup | doctor | probe | dry-run | run | view | prune)
 scripts/render_config.py renders the effective Harbor JobConfig JSON per profile
 scripts/bench_report.py re-derives the report tables from results/jobs (runs|summary|matrix|steps|compare|json)
@@ -26,6 +26,7 @@ scripts/topup_cells.py  adaptive top-up selector for a full base job or pooled s
 scripts/screen_cells.py candidate cells from a screen job (band/spread; watch/task-side excluded)
 scripts/build_site.py   builds the static site in site/ from results/jobs (make site; run after every run)
 scripts/probe-auth.sh   live 1-token credential probes (local binaries, scratch state)
+scripts/model_capabilities.py  pre-flight vision-capability parity check used by `make doctor` (non-fatal)
 test/                   unit tests for the moca run line, the report parsers, the gate, the tools and the site builder (make test)
 site/                   the published static site (index, overall, history, runs, runs/<job>) — built, never hand-edited
 .github/workflows/pages.yml  deploys site/ to GitHub Pages on push to main
@@ -78,6 +79,21 @@ and checks `hermes --version` (not `hermes version`, not a CLI subcommand), spli
 `opencode-go/` model alias for the custom provider (the gateway wants the bare model
 id), and reads Hermes' token totals from the session record (the v1.0.x–v1.1.0 export
 has no per-message `usage`). The agent name stays `hermes`.
+
+**Metric-accounting contract (all four arms):** `n_output_tokens` = every billed
+completion token, **including reasoning**; `n_input_tokens` = prompt tokens including
+cache read + cache write; `n_cache_tokens` = cache read. moca, Pi and Hermes already
+report that way; OpenCode v2 reports `tokens.output` (visible only) and
+`tokens.reasoning` separately, so `agents/opencode_v2.py` overlays the wire totals into
+`n_output_tokens` / `final_metrics` and keeps the breakdown in `final_metrics.extra`
+(`reasoning_tokens`, `visible_output_tokens`, `cache_write_tokens`). The Hermes run line
+also wraps `hermes chat` with a live session mirror (bare `hermes sessions export` +
+`state.db` snapshot every 10 s) and a `populate_context_post_run` fallback, because
+Harbor cancels the agent phase on `AgentTimeoutError` before upstream's post-exit export
+runs — without it every timed-out Hermes trial reported 0 tokens. Jobs recorded before
+these fixes keep their old numbers; `compare_arms.py`, `bench_report.py steps` and the
+site flag those rows (`n_output_tokens < reasoning_tokens`, or 0-token timeouts)
+instead of presenting them as comparable.
 
 ## Prerequisites
 
@@ -218,7 +234,7 @@ make view           # Harbor's web viewer over results/jobs (localhost only)
 make net-view       # same viewer bound to 0.0.0.0 (network access — mind your firewall; the viewer is unauthenticated)
 ```
 
-`scripts/audit_contamination.py` (`make contamination`) scans each trial's `agent/` logs for remote benchmark-solution/test URLs (`solution/solve.sh`, `tests/test_outputs.py`, and Terminal-Bench repository URLs; standalone canary strings in `/app` starter files are ignored). `docs/model-pricing.json` provides standardized token pricing so `compare_arms.py` and `build_site.py` display estimated `$/solved` (`~$… est.`) for harnesses that report `$0.00`, alongside fresh-input and cache-hit percentages.
+`scripts/audit_contamination.py` (`make contamination`) scans each trial's `agent/` logs for remote benchmark-solution/test URLs (`solution/solve.sh`, `tests/test_outputs.py`, and Terminal-Bench repository URLs; standalone canary strings in `/app` starter files are ignored). `docs/model-pricing.json` provides standardized token pricing so `compare_arms.py` and `build_site.py` display estimated `$/solved` (`~$… est.`) for harnesses that report `$0.00`, alongside fresh-input and cache-hit percentages. The same rate card (fresh input · cache read · output incl. reasoning) backs the `~… est.` values in `compare_arms.py` tables, which also carry a **telemetry audit** column: a scored trial that recorded 0 tokens (typically an `AgentTimeoutError` killed before the session captured) makes its arm's token totals a *lower bound*, and a legacy trial with `n_output_tokens < reasoning_tokens` (pre-fix OpenCode accounting) has non-comparable output ratios. The site's reliability strip and per-run pages print the same warning, and `bench_report.py steps` flags the legacy rows. `make doctor` adds a non-fatal **model capability parity** check (`scripts/model_capabilities.py`): the provider catalog lists image input as `image/*` MIME types, which OpenCode/Pi/Hermes pass through but moca's discovery (literal `"image"` match) reads as `SupportsVision=false` — a mismatch that explodes token use on image-bearing tasks.
 
 `make site` (also run automatically at the end of every `bench.sh run`) writes the site:
 
@@ -230,7 +246,7 @@ make net-view       # same viewer bound to 0.0.0.0 (network access — mind your
 
 Job outputs live under `results/jobs/<job-name>/`: per-trial agent logs (`agent/moca.txt`, `agent/moca-session.jsonl`, `opencode.txt`, `pi.txt`, `hermes.txt`), verifier output, and reward. Handy extras: `harbor job list`, `harbor analyze <job>`.
 
-moca's token/cost usage is backfilled by the adapter from its session JSONL, so the viewer and job metrics show it next to the other agents.
+moca's token/cost usage is backfilled by the adapter from its session JSONL, so the viewer and job metrics show it next to the other agents; OpenCode's completion total includes reasoning tokens (the wire reports them separately), and Hermes keeps a live session mirror so a timed-out trial still records the tokens it burned.
 
 ## Knobs (`.env`)
 
@@ -398,6 +414,8 @@ LOCAL_TASKS=tasks/authored/csv-normalizer ./scripts/audit-local.sh
 | Job failed halfway / rate limits | Re-run; Harbor resumes what's cached. Add `--max-retries 1` for transient API errors. |
 | Two legs launched in the same second | Handled: `run` passes a unique `--job-name` because Harbor names job directories by second — without it one leg dies instantly with `Job directory … already exists and cannot be resumed with a different config`. |
 | Harbor hangs in `Collecting main service artifacts` after an agent-phase timeout | The trial's files are already complete on disk (`agent/moca-session.jsonl`, `agent/moca.txt`, `exception.txt`, `verifier/`): kill the harbor process and read them — a leg stuck there does not finish on its own. |
+| An arm's tokens/solved looks suspiciously low, or `missing telemetry` shows on the site | A scored trial recorded 0 tokens: an `AgentTimeoutError` killed before the session was captured (Hermes now mirrors its session every 10 s, `hermes-state.db` is the sqlite fallback), or an install/exit crash (`check <trial>/setup/`). Legacy OpenCode jobs before the v2 accounting fix also report output excluding reasoning (`n_output_tokens < reasoning_tokens`) — the audit column/site note marks them, and their output ratios are not comparable until re-run. |
+| `make doctor` warns `capability mismatch` for the model | The provider catalog advertises image inputs with `image/*` MIME types; OpenCode/Pi/Hermes pass images to the model, while moca's discovery only matches the literal `"image"` token in `modalities.input`, so it runs with `SupportsVision=false`. Expect a large token gap on image-bearing tasks (measured on full-v3) until moca's discovery (or the catalog) changes; the check is a pre-flight warning, never a gate. |
 
 ## Reports
 

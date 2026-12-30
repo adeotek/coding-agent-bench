@@ -33,7 +33,7 @@ def check(name: str, cond: bool, detail: str = "") -> None:
 
 
 def trial(job_dir: Path, task: str, n: int, reward: float, in_tok: int, out_tok: int, seconds: float,
-          agent: str | None = None) -> None:
+          agent: str | None = None, exception: str | None = None, reasoning: int | None = None) -> None:
     d = job_dir / f"{task}__{n:04d}"
     d.mkdir(parents=True, exist_ok=True)
     start = "2026-12-17T00:00:00+00:00"
@@ -44,11 +44,20 @@ def trial(job_dir: Path, task: str, n: int, reward: float, in_tok: int, out_tok:
         "agent_result": {"n_input_tokens": in_tok, "n_cache_tokens": in_tok // 2,
                          "n_output_tokens": out_tok, "cost_usd": 0.001},
         "verifier_result": {"rewards": {"reward": reward}},
-        "exception_info": None,
+        "exception_info": {"exception_type": exception} if exception else None,
         "started_at": start,
         "finished_at": start,
         "agent_execution": {"started_at": start, "finished_at": f"2026-12-17T00:{int(seconds // 60):02d}:{int(seconds % 60):02d}+00:00"},
     }))
+    if reasoning is not None:
+        agent_dir = d / "agent"
+        agent_dir.mkdir(exist_ok=True)
+        (agent_dir / "trajectory.json").write_text(json.dumps({
+            "schema_version": "ATIF-v1.7",
+            "steps": [],
+            "final_metrics": {"total_completion_tokens": out_tok,
+                              "extra": {"reasoning_tokens": reasoning}},
+        }))
 
 
 def make_store(tmp: Path) -> None:
@@ -208,6 +217,43 @@ def main() -> int:
         ca.svg_heatmap(tmp / "m.svg", "T", "S", ["task-one"], ["A", "B"], {("task-one", "A"): 1.0, ("task-one", "B"): 0.0})
         h = (tmp / "m.svg").read_text()
         check("heatmap: draws rate labels", "3/3" in h and "0/3" in h, h[:200])
+
+    # telemetry integrity: zero-token timeouts + legacy output<reasoning flags
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        job = tmp / "arm-telemetry"
+        trial(job, "task-one", 0, 1.0, 1000, 100, 60.0, agent="arm-t")
+        trial(job, "task-one", 1, 0.0, 0, 0, 30.0, agent="arm-t", exception="AgentTimeoutError")
+        trial(job, "task-two", 0, 1.0, 1000, 100, 60.0, agent="arm-t", reasoning=5000)
+        trial(job, "task-two", 1, 0.0, 0, 0, 30.0, agent="arm-t")  # scored zero-token, not a timeout
+        ca.JOBS = tmp
+        arms_t, task_side_t = ca.load_arms([("T", "arm-telemetry")])
+        cells_t = ca.cells_of(arms_t[0], task_side_t)
+        st = ca.arm_stats(arms_t[0], cells_t, task_side_t)
+        check("telemetry: zero_token_scored_trials counts scored all-zero rows (2)",
+              st["zero_token_scored_trials"] == 2, str(st["zero_token_scored_trials"]))
+        check("telemetry: zero_token_timeouts counts only AgentTimeoutError rows (1)",
+              st["zero_token_timeouts"] == 1, str(st["zero_token_timeouts"]))
+        check("telemetry: reasoning_underreported_trials counts output < reasoning (1)",
+              st["reasoning_underreported_trials"] == 1, str(st["reasoning_underreported_trials"]))
+        check("telemetry audit label reports both findings",
+              ca.telemetry_audit(st) == "1 timeout 0-tok; 1 scored 0-tok; 1 legacy out<reasoning",
+              ca.telemetry_audit(st))
+        warnings = ca.telemetry_warnings([st])
+        check("telemetry warnings: timeout sentence says lower bound",
+              any("1 timeout trial(s) missing token telemetry" in w and "lower bound" in w
+                  for w in warnings), str(warnings))
+        check("telemetry warnings: legacy sentence calls out non-comparable output",
+              any("n_output_tokens < reasoning_tokens" in w and "not apples-to-apples" in w
+                  for w in warnings), str(warnings))
+        md = ca.render_markdown(arms_t, [st], ["task-one", "task-two"], [], [], [], {"T": cells_t}, {})
+        check("markdown tokens table carries the telemetry audit column",
+              "telemetry audit" in md and "1 timeout 0-tok; 1 scored 0-tok; 1 legacy out<reasoning" in md,
+              md)
+        check("markdown warns about missing telemetry",
+              "**Telemetry warning:**" in md and "lower bound" in md, md)
+        check("markdown labels standardized estimated cost on the model-pricing rate card",
+              "docs/model-pricing.json" in md and "standardized" in md, md)
 
     print()
     if FAILS:

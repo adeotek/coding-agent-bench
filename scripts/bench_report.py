@@ -132,6 +132,53 @@ def seconds(start: str | None, end: str | None) -> float | None:
     return (b - a).total_seconds() if a and b else None
 
 
+_REASONING_CACHE: dict[str, int | None] = {}
+
+
+def trajectory_reasoning_tokens(trial_dir: Path) -> int | None:
+    """Billed reasoning tokens recorded in a trial's ATIF trajectory.json.
+
+    Prefers ``final_metrics.extra.reasoning_tokens`` (written by the fixed
+    OpenCode/Hermes adapters) and falls back to the per-step
+    ``metrics.extra.reasoning_tokens`` sums the stock Harbor 0.25.0 OpenCode
+    adapter wrote. None when the trajectory carries no reasoning figure.
+    Legacy OpenCode jobs surface as rows where ``n_output_tokens <
+    reasoning_tokens``: their completion total excludes the reasoning the
+    provider billed, so their output ratios are not apples-to-apples until
+    re-measured with the fixed adapter. Cached per trial path so a report or
+    site build parses each trajectory once.
+    """
+    key = str(trial_dir)
+    if key in _REASONING_CACHE:
+        return _REASONING_CACHE[key]
+    result: int | None = None
+    path = trial_dir / "agent" / "trajectory.json"
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            data = None
+        if isinstance(data, dict):
+            final = data.get("final_metrics")
+            final_extra = final.get("extra") if isinstance(final, dict) else None
+            value = final_extra.get("reasoning_tokens") if isinstance(final_extra, dict) else None
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                result = int(value)
+            else:
+                total = 0
+                seen = False
+                for step in data.get("steps") or []:
+                    metrics = step.get("metrics") if isinstance(step, dict) else None
+                    extra = metrics.get("extra") if isinstance(metrics, dict) else None
+                    step_value = extra.get("reasoning_tokens") if isinstance(extra, dict) else None
+                    if isinstance(step_value, (int, float)) and not isinstance(step_value, bool):
+                        total += int(step_value)
+                        seen = True
+                result = total if seen else None
+    _REASONING_CACHE[key] = result
+    return result
+
+
 def trial_rows(job_dir: Path) -> list[dict]:
     pricing = load_pricing()
     rows = []
@@ -151,6 +198,7 @@ def trial_rows(job_dir: Path) -> list[dict]:
         in_tok = agent_result.get("n_input_tokens") or 0
         cache_tok = agent_result.get("n_cache_tokens") or 0
         out_tok = agent_result.get("n_output_tokens") or 0
+        reasoning_tok = trajectory_reasoning_tokens(trial_dir)
         hits = _CONTAMINATION.scan_trial(trial_dir) if _CONTAMINATION is not None else []
         rows.append(
             {
@@ -165,6 +213,8 @@ def trial_rows(job_dir: Path) -> list[dict]:
                 "cache_tokens": cache_tok,
                 "fresh_input_tokens": max(in_tok - cache_tok, 0),
                 "output_tokens": out_tok,
+                # billed reasoning recorded by the agent's ATIF trajectory (None when absent)
+                "reasoning_tokens": reasoning_tok,
                 "cost_usd": agent_result.get("cost_usd") or 0.0,
                 "est_cost_usd": estimate_cost_usd(model, in_tok, cache_tok, out_tok, pricing),
                 "contaminated": bool(hits),
@@ -422,11 +472,13 @@ def _atif_steps(path: Path) -> dict | None:
         return int(sum(int(m.get(key) or 0) for m in metrics))
 
     input_tokens = int(final.get("total_prompt_tokens") or total("prompt_tokens"))
+    reasoning_tokens = trajectory_reasoning_tokens(path.parent.parent)
     return {
         "turns": len(steps),
         "tools": sum(len(s.get("tool_calls") or []) for s in steps),
         "input_tokens": input_tokens,
         "output_tokens": int(final.get("total_completion_tokens") or total("completion_tokens")),
+        "reasoning_tokens": reasoning_tokens,
         "cost": float(final.get("total_cost_usd") or sum(float(m.get("cost_usd") or 0) for m in metrics)),
     }
 
@@ -522,6 +574,15 @@ def cmd_steps(jobs_dir: Path, args: list[str]) -> None:
                 print(f"- {r['task']} / {r['agent']}: {r['turns']} turns, "
                       f"{r['tools']} tools, {r['input_tokens'] / 1e6:.2f} M in, "
                       f"{_short_exc(r['exception'])}")
+        legacy = [r for r in rows if r.get("reasoning_tokens") is not None
+                  and r["output_tokens"] < r["reasoning_tokens"]]
+        if legacy:
+            print(f"\nreasoning accounting: {len(legacy)} trial(s) report n_output_tokens < "
+                  "reasoning_tokens — legacy agent accounting (output excludes reasoning); "
+                  "output ratios from this job are not apples-to-apples:")
+            for r in sorted(legacy, key=lambda r: -(r["reasoning_tokens"] or 0)):
+                print(f"- {r['task']} / {r['agent']}: output {r['output_tokens']:,} "
+                      f"< reasoning {r['reasoning_tokens']:,}")
         print()
 
 
