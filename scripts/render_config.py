@@ -88,7 +88,7 @@ def agents(profile: str) -> list[dict]:
     # the key (strict config decode) — the adapter warns and omits it, and the
     # renderer warns below.
     moca_kwargs: dict = {
-        "version": env("MOCA_VERSION", "v0.9.8"),
+        "version": env("MOCA_VERSION", "v0.9.9"),
         "max_steps": max_steps,
         "effort": zen_effort,
         # Rendered, not inherited: v0.7.2 changed moca's default

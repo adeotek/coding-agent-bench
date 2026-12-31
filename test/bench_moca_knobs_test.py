@@ -67,7 +67,7 @@ def main() -> int:
     kw = moca_kwargs(cfg)
     check("default kwargs carry only the supported knobs",
           set(kw) == {"version", "max_steps", "mode", "effort", "disable_web_search"}, str(kw))
-    check("default pin is v0.9.8", kw.get("version") == "v0.9.8", str(kw))
+    check("default pin is v0.9.9", kw.get("version") == "v0.9.9", str(kw))
     check("mode is rendered", kw.get("mode") == "yolo", str(kw))
     check("parity effort is rendered", kw.get("effort") == "low", str(kw))
 

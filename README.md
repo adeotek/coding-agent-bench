@@ -174,7 +174,7 @@ make all            # all 89 Terminal-Bench 2.0 tasks (expensive)
 make subset         # legacy: first N_TASKS tasks (default 20) × 4 agents
 ```
 
-`make release` runs the single job a moca release gate is made of (`cab-core-*`). For a specific release pass the version and label: `AGENTS=moca MOCA_VERSION=v0.9.8 JOB_LABEL=v0.9.8 make release`.
+`make release` runs the single job a moca release gate is made of (`cab-core-*`). For a specific release pass the version and label: `AGENTS=moca MOCA_VERSION=v0.9.9 JOB_LABEL=v0.9.9 make release`.
 
 ### Local authored cells (not a bench instrument)
 
@@ -207,7 +207,7 @@ A difference whose CI includes zero is not a finding. Secondary axes (tokens rat
 A moca release is **one core slot** — a `cab-core-*` job, or a `+`-pooled set such as base + Stage-2 confirmation — gated against `docs/moca-baseline.json` (schema 3, TB2-only, seeded at k ≥ 6 per core cell). The authored arm was dropped 2026-12-26; `cab-authored-*` jobs are refused, and the schema-1 (core-v1) and schema-2 (core-v2 + authored) baselines cannot gate this instrument:
 
 ```bash
-AGENTS=moca MOCA_VERSION=v0.9.8 JOB_LABEL=v0.9.8 ./scripts/bench.sh run core -y --max-retries 1
+AGENTS=moca MOCA_VERSION=v0.9.9 JOB_LABEL=v0.9.9 ./scripts/bench.sh run core -y --max-retries 1
 make regress ARGS="<core-job>"                 # PASS / WARN / CONFIRM_NEEDED / FAIL
 make site
 ```
@@ -217,7 +217,7 @@ make site
 A baseline is seeded at **k = 6** per core cell (one `N_ATTEMPTS=6` job, or two pooled k=3 jobs) and records per-cell rates, medians, fresh tokens, estimated cost, roles, model/effort/`web_policy` and `schema: 3`. Seed or update it only on acceptance — explicit, in the same PR as the release:
 
 ```bash
-N_ATTEMPTS=6 AGENTS=moca MOCA_VERSION=v0.9.8 JOB_LABEL=v0.9.8 ./scripts/bench.sh run core
+N_ATTEMPTS=6 AGENTS=moca MOCA_VERSION=v0.9.9 JOB_LABEL=v0.9.9 ./scripts/bench.sh run core
 python3 scripts/regress.py <core-job> --baseline docs/moca-baseline.json --update-baseline
 ```
 
@@ -234,7 +234,7 @@ make view           # Harbor's web viewer over results/jobs (localhost only)
 make net-view       # same viewer bound to 0.0.0.0 (network access — mind your firewall; the viewer is unauthenticated)
 ```
 
-`scripts/audit_contamination.py` (`make contamination`) scans each trial's `agent/` logs for remote benchmark-solution/test URLs (`solution/solve.sh`, `tests/test_outputs.py`, and Terminal-Bench repository URLs; standalone canary strings in `/app` starter files are ignored). `docs/model-pricing.json` provides standardized token pricing so `compare_arms.py` and `build_site.py` display estimated `$/solved` (`~$… est.`) for harnesses that report `$0.00`, alongside fresh-input and cache-hit percentages. The same rate card (fresh input · cache read · output incl. reasoning) backs the `~… est.` values in `compare_arms.py` tables, which also carry a **telemetry audit** column: a scored trial that recorded 0 tokens (typically an `AgentTimeoutError` killed before the session captured) makes its arm's token totals a *lower bound*, and a legacy trial with `n_output_tokens < reasoning_tokens` (pre-fix OpenCode accounting) has non-comparable output ratios. The site's reliability strip and per-run pages print the same warning, and `bench_report.py steps` flags the legacy rows. `make doctor` adds a non-fatal **model capability parity** check (`scripts/model_capabilities.py`): the provider catalog lists image input as `image/*` MIME types, which OpenCode/Pi/Hermes pass through but moca's discovery (literal `"image"` match) reads as `SupportsVision=false` — a mismatch that explodes token use on image-bearing tasks.
+`scripts/audit_contamination.py` (`make contamination`) scans each trial's `agent/` logs for remote benchmark-solution/test URLs (`solution/solve.sh`, `tests/test_outputs.py`, and Terminal-Bench repository URLs; standalone canary strings in `/app` starter files are ignored). `docs/model-pricing.json` provides standardized token pricing so `compare_arms.py` and `build_site.py` display estimated `$/solved` (`~$… est.`) for harnesses that report `$0.00`, alongside fresh-input and cache-hit percentages. The same rate card (fresh input · cache read · output incl. reasoning) backs the `~… est.` values in `compare_arms.py` tables, which also carry a **telemetry audit** column: a scored trial that recorded 0 tokens (typically an `AgentTimeoutError` killed before the session captured) makes its arm's token totals a *lower bound*, and a legacy trial with `n_output_tokens < reasoning_tokens` (pre-fix OpenCode accounting) has non-comparable output ratios. The site's reliability strip and per-run pages print the same warning, and `bench_report.py steps` flags the legacy rows. `make doctor` adds a non-fatal **model capability parity** check (`scripts/model_capabilities.py`): it reads the provider `/models` payload and derives each arm's vision capability against the pinned moca release (`MOCA_VERSION`) — moca ≥ v0.9.9 matches the bare `"image"` word or an `image/*` MIME entry in `modalities.input` (the zen catalog publishes `image/jpeg`, `image/png`, …), while a pre-v0.9.9 pin matched only the literal `"image"` token and ran `SupportsVision=false` — the mismatch that inflated moca's token use on the image-bearing full-v3 cells. The check warns on a divergence and never gates.
 
 `make site` (also run automatically at the end of every `bench.sh run`) writes the site:
 
@@ -255,7 +255,7 @@ moca's token/cost usage is backfilled by the adapter from its session JSONL, so 
 | `ZEN_MODEL` | `opencode-go/deepseek-v4.1-flash` | model for moca, OpenCode, Pi and Hermes |
 | `ZEN_EFFORT` | `low` | reasoning effort pinned for all four arms in the parity contract (moca `modelEffort`, OpenCode `build.reasoningEffort`, Pi `--thinking`, Hermes `agent.reasoning_effort`); one of `off,minimal,low,medium,high,xhigh,max` — validated at render; moca pins below v0.7.11 predate the key and drop it, Hermes spells `off` as `none` |
 | `WEB_POLICY` | `disabled` | `disabled` turns off native web search/fetch: OpenCode/Hermes get Harbor's `disable_web_search`; moca ≥ v0.9.8 also gets `disable_web_search` and writes `web.enabled=false` (older moca pins predate the key — residual, render warns); Pi has none. `default` leaves the arms untouched (legacy reproduction). Recorded in the manifest knobs and checked by `regress.py` |
-| `MOCA_VERSION` | `v0.9.8` | pinned moca release package (latest — v0.9.8 adds the `web.enabled` / `--no-web` web-tool switch; the accepted gate baseline in `docs/moca-baseline.json` is v0.9.8, seeded 2026-12-27 at k=6) |
+| `MOCA_VERSION` | `v0.9.9` | pinned moca release package (latest — v0.9.9: MIME `modalities.input` vision discovery, `context.reserveTokens` 32768 default, warm-cache amortization, live-image cap; the accepted gate baseline in `docs/moca-baseline.json` is v0.9.8, seeded 2026-12-27 at k=6) |
 | `MOCA_MAX_STEPS` | `250` | shared step/turn cap of the parity contract: moca `context.maxSteps` (moca's own default is 40), OpenCode `build.steps`, Pi `max_turns`, Hermes `agent.max_turns` (cap semantics differ; declared residual) |
 | `MOCA_MODE` | `yolo` | moca permission mode, rendered into the job config (v0.7.2 made `auto` moca's default) |
 | `JOB_LABEL` | — | optional slug inserted into the job name (`cab-<profile>-<label>-<stamp>-<pid>`) so single-agent arms are distinguishable in the store |
@@ -415,7 +415,7 @@ LOCAL_TASKS=tasks/authored/csv-normalizer ./scripts/audit-local.sh
 | Two legs launched in the same second | Handled: `run` passes a unique `--job-name` because Harbor names job directories by second — without it one leg dies instantly with `Job directory … already exists and cannot be resumed with a different config`. |
 | Harbor hangs in `Collecting main service artifacts` after an agent-phase timeout | The trial's files are already complete on disk (`agent/moca-session.jsonl`, `agent/moca.txt`, `exception.txt`, `verifier/`): kill the harbor process and read them — a leg stuck there does not finish on its own. |
 | An arm's tokens/solved looks suspiciously low, or `missing telemetry` shows on the site | A scored trial recorded 0 tokens: an `AgentTimeoutError` killed before the session was captured (Hermes now mirrors its session every 10 s, `hermes-state.db` is the sqlite fallback), or an install/exit crash (`check <trial>/setup/`). Legacy OpenCode jobs before the v2 accounting fix also report output excluding reasoning (`n_output_tokens < reasoning_tokens`) — the audit column/site note marks them, and their output ratios are not comparable until re-run. |
-| `make doctor` warns `capability mismatch` for the model | The provider catalog advertises image inputs with `image/*` MIME types; OpenCode/Pi/Hermes pass images to the model, while moca's discovery only matches the literal `"image"` token in `modalities.input`, so it runs with `SupportsVision=false`. Expect a large token gap on image-bearing tasks (measured on full-v3) until moca's discovery (or the catalog) changes; the check is a pre-flight warning, never a gate. |
+| `make doctor` warns `capability mismatch` for the model | The provider catalog advertises image inputs with `image/*` MIME types. moca ≥ v0.9.9 reads those as vision (`isImageModality`), the same as OpenCode/Pi/Hermes; a **pre-v0.9.9 pin** (`MOCA_VERSION=v0.9.8`) only matched the literal `"image"` token in `modalities.input`, so it runs with `SupportsVision=false` and expects a large token gap on image-bearing tasks (measured on full-v3). The check is version-aware and a pre-flight warning, never a gate. |
 
 ## Reports
 
@@ -524,7 +524,7 @@ matrix, paired verdicts, flip rate) and **excludes cells listed in
 
 ## Status & history
 
-Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.8 · OpenCode 2.6.7 · Pi 1.11.0 · Hermes Agent v1.1.0 · dataset `terminal-bench@2.0`, full-v3 comparison set (28 cells); latest full-v3 pooled reading in `docs/bench-2026-12-29-full-v3.md`. `docs/moca-baseline.json` is the **schema-3, TB2-only `core-v2` baseline, seeded 2026-12-27 at k=6 on moca v0.9.8** (`cab-core-v0.9.8-core2-baseline-20261227-145443-1352817`, web toggle active): TB2 **77.4 %** (95 % CI 64.3–88.1), 0 contaminated trials, k_min 6; it supersedes the schema-3 migration of the v0.9.5 seed (72.6 %, 3 contaminated moca trials — two passing on `torch-pipeline-parallelism`); `docs/tb2-core-v2.txt` is frozen 2026-12-25. The v0.9.8 pin wires moca's new `web.enabled` switch (D14, `docs/decision-2026-12-27-web-parity-complete.md`): `WEB_POLICY=disabled` now reaches all four arms.
+Current pins (see [Knobs](#knobs-env)): Harbor 0.25.0 · moca v0.9.9 · OpenCode 2.6.7 · Pi 1.11.0 · Hermes Agent v1.1.0 · dataset `terminal-bench@2.0`, full-v3 comparison set (28 cells); latest full-v3 pooled reading in `docs/bench-2026-12-29-full-v3.md`. `docs/moca-baseline.json` is the **schema-3, TB2-only `core-v2` baseline, seeded 2026-12-27 at k=6 on moca v0.9.8** (`cab-core-v0.9.8-core2-baseline-20261227-145443-1352817`, web toggle active): TB2 **77.4 %** (95 % CI 64.3–88.1), 0 contaminated trials, k_min 6; it supersedes the schema-3 migration of the v0.9.5 seed (72.6 %, 3 contaminated moca trials — two passing on `torch-pipeline-parallelism`); `docs/tb2-core-v2.txt` is frozen 2026-12-25. The v0.9.8 pin wires moca's new `web.enabled` switch (D14, `docs/decision-2026-12-27-web-parity-complete.md`): `WEB_POLICY=disabled` now reaches all four arms.
 
 - `make doctor` validates docker, Harbor, the adapter import (with its default pin and key variable) and credential presence; it also reads the provider's `/models` catalog and warns when `ZEN_MODEL` is not listed there — moca ≥ v0.7.10 validates the configured model against its discovered list, so a retired id must be caught before a sweep, not during one.
 - `--dry-run` validates all four arms (smoke = 4 trials; subset = 4 agents × 20 tasks × 3 attempts).

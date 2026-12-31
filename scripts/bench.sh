@@ -152,10 +152,10 @@ sys.exit(0 if sys.argv[1] in ids else 1)
 
 # Pre-flight capability parity (non-fatal): reads the same catalog payload and
 # reports whether the model's vision capability reads the same to every arm.
-# The provider catalog lists image input as image/* MIME types, while moca's
-# discovery matches only the literal "image" token — an arm mismatch that
-# shows up as a large token gap on image-bearing tasks. See
-# scripts/model_capabilities.py.
+# The provider catalog publishes image input as image/* MIME entries; moca
+# reads them from v0.9.9 on (older pins matched only the literal "image" token
+# and ran SupportsVision=false — an arm mismatch that shows up as a large
+# token gap on image-bearing tasks). See scripts/model_capabilities.py.
 check_model_capabilities() {
   local model="${ZEN_MODEL:-opencode-go/deepseek-v4.1-flash}" provider id url key body
   provider="${model%%/*}"
